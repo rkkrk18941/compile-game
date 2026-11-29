@@ -20,6 +20,8 @@ class StockFeed extends Emitter {
     this.inflight = 0;
     this.queue = [];
     this.locks = new Map();
+    this.apiAt = 0;
+    this.apiBlockedUntil = 0;
   }
 
   // ---- URL
@@ -50,7 +52,11 @@ class StockFeed extends Emitter {
   }
 
   // ---- 最新のコミット（SHA）と meta.json
+  // GitHub API（未ログインは1時間に60回まで）で最新のコミットを調べると、すぐに新しい値が読める。
+  // 使いすぎないよう3分に1回まで。断られたら30分は使わず、ブランチ名のURL（最大5分ほど古い）で読む。
   async checkSha() {
+    if (Date.now() < this.apiBlockedUntil || Date.now() - this.apiAt < 3 * 60e3) return null;
+    this.apiAt = Date.now();
     try {
       const r = await fetch(`https://api.github.com/repos/${OWNER}/${REPO}/commits/${BRANCH}`, {
         headers: { Accept: "application/vnd.github.sha" },
@@ -58,6 +64,8 @@ class StockFeed extends Emitter {
       if (r.ok) {
         const t = (await r.text()).trim();
         if (/^[0-9a-f]{40}$/.test(t)) return t;
+      } else if (r.status === 403 || r.status === 429) {
+        this.apiBlockedUntil = Date.now() + 30 * 60e3;
       }
     } catch { /* ネットワーク */ }
     return null;
@@ -67,16 +75,25 @@ class StockFeed extends Emitter {
     const sha = await this.checkSha();
     this.status.checkedAt = Date.now();
     if (sha && sha === this.sha && this.meta) return false;
-    if (sha) this.sha = sha;
-    let meta;
+    let meta, fromSha = false;
     try {
-      meta = await fetchJSON(this.url("meta.json") + (this.sha ? "" : "?t=" + Math.floor(Date.now() / 60000)), { timeout: 20000 });
+      if (sha) {
+        meta = await fetchJSON(`https://raw.githubusercontent.com/${OWNER}/${REPO}/${sha}/meta.json`, { timeout: 20000 });
+        fromSha = true;
+      } else {
+        meta = await fetchJSON(`https://raw.githubusercontent.com/${OWNER}/${REPO}/${BRANCH}/meta.json?t=${Math.floor(Date.now() / 60000)}`, { timeout: 20000 });
+      }
     } catch (e) {
-      this.status.error = "株価データを読めませんでした（" + e.message + "）";
-      this.status.ok = false;
-      this.emit("status", this.status);
+      if (!this.meta) {
+        this.status.error = "株価データを読めませんでした（" + e.message + "）";
+        this.status.ok = false;
+        this.emit("status", this.status);
+      }
       return false;
     }
+    // ブランチ名のURLはキャッシュで古いことがある。手元より古ければ使わない
+    if (this.meta && !fromSha && (meta.t || 0) <= (this.meta.t || 0)) return false;
+    this.sha = fromSha ? sha : null;
     const changed = !this.meta || meta.t !== this.meta.t;
     this.meta = meta;
     this.status.ok = true;

@@ -2,19 +2,23 @@
 import { addRoute, route, liveUpdate, toast } from "./ui.js";
 import { market } from "./market.js";
 import { store } from "./store.js";
+import { startShared } from "./shared.js";
 import { processAll } from "./engine.js";
 import { loadJpNames, loadUsNames } from "./catalog.js";
 import { feed } from "./feed.js";
-import { threadList, createThread } from "./views/threads.js";
+import { threadList, createThread } from "./views/threads.js?v=20261129f";
 import { threadHome, watchList, addInstruments, tradeTop } from "./views/home.js";
 import { detail } from "./views/detail.js";
 import { orderView } from "./views/order.js";
 import { account } from "./views/account.js";
 import { menu, about } from "./views/menu.js";
+import { sharedDetail, sharedJoin } from "./views/shared.js";
 import * as ui from "./ui.js";
 
 addRoute(/^\/$/, threadList);
 addRoute(/^\/new$/, createThread, { back: "#/" });
+addRoute(/^\/share\/(?<shareId>[^/]+)\/(?<secret>[^/]+)$/, sharedJoin, { back: "#/" });
+addRoute(/^\/shared\/(?<shareId>[a-f0-9]{24})$/, sharedDetail, { back: "#/" });
 addRoute(/^\/about$/, about, { back: "#/" });
 addRoute(/^\/t\/(?<id>[^/]+)$/, threadHome, { tab: "home" });
 addRoute(/^\/t\/(?<id>[^/]+)\/market$/, watchList, { tab: "market" });
@@ -92,6 +96,7 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden) setT
 // 動作確認用（コンソールから見られるように）
 Promise.all([import("./feed.js"), import("./engine.js")]).then(([{ feed }, engine]) => { window.__kasou = { store, market, feed, engine, check }; });
 
+startShared(ui.softRefresh);
 market.start();
 watchOrders();
 // 日本株の名前と売買単位（同梱の一覧）を読んでから画面を出す。米国株の名前はあとから

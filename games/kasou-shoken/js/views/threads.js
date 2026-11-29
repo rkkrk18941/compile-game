@@ -3,6 +3,7 @@ import { $, esc, n, yen, signed, pct, cls, jdate, parseNum, price } from "../uti
 import { info, INDICES } from "../catalog.js";
 import { market } from "../market.js";
 import { store } from "../store.js";
+import { sharedAccounts } from "../shared.js";
 import { valuation } from "../engine.js";
 import { ICON, go, sheet, closeSheet, confirmSheet, toast, digitsFor } from "../ui.js";
 import { picker } from "./picker.js";
@@ -23,21 +24,35 @@ export function marketStrip(keys = STRIP, href = (k) => null) {
 
 export function threadList({ root }) {
   let unsub = () => {};
-  const keysOf = () => [...new Set(store.threads().flatMap((t) => Object.keys(t.pos)).concat(STRIP))];
-  function card(t) {
+  let subscribed = "";
+  function watchPositions() {
+    const threads = [...store.threads(), ...sharedAccounts().map((item) => item.thread)];
+    const keys = [...new Set(threads.flatMap((thread) => Object.keys(thread.pos)).concat(STRIP))].sort();
+    if (keys.join(",") === subscribed) return;
+    subscribed = keys.join(",");
+    unsub();
+    unsub = market.subscribe(keys);
+  }
+  function card(t, shareId = "") {
     const v = valuation(t);
-    return `<a class="tcard" href="#/t/${t.id}" style="--tc:${t.color}">
+    const href = shareId ? `#/shared/${shareId}` : `#/t/${t.id}`;
+    const color = shareId ? "#0b3d91" : t.color;
+    return `<a class="tcard" href="${href}" style="--tc:${color}">
       <div class="tcard-b">
         <div class="tcard-top"><b>${esc(t.name)}</b>
-          <button class="iconbtn menu" type="button" data-menu="${t.id}" aria-label="${esc(t.name)}のメニュー">${ICON.dots}</button></div>
+          ${shareId ? '<span class="small muted">共有・閲覧専用</span>' : `<button class="iconbtn menu" type="button" data-menu="${t.id}" aria-label="${esc(t.name)}のメニュー">${ICON.dots}</button>`}</div>
         <div class="muted small" style="font-weight:700">総資産</div>
         <div class="tot">${n(v.total)}<small>円</small></div>
         <div class="${cls(v.pnl)}" style="font-weight:800;font-size:14px">${signed(v.pnl)}円（${pct(v.pnlPct)}）</div>
         <div class="meta"><span>初期資金 ${n(t.initialCash)}円</span><span>銘柄 ${t.watch.length}</span><span>保有 ${Object.keys(t.pos).length}</span><span>${jdate(t.createdAt)} 作成</span></div>
       </div></a>`;
   }
+  function cards() {
+    return store.threads().map((t) => card(t)).concat(sharedAccounts().map((item) => card(item.thread, item.id))).join("")
+      || '<div class="card"><div class="empty">まだスレッドがありません。<br>「新しいスレッドを作る」から始めましょう。</div></div>';
+  }
   function paint() {
-    const ts = store.threads();
+    watchPositions();
     root.innerHTML = `
       <section class="hero">
         <h1>スレッド</h1>
@@ -46,14 +61,13 @@ export function threadList({ root }) {
         <svg class="deco" viewBox="0 0 200 120" aria-hidden="true"><g fill="#fff"><rect x="10" y="60" width="16" height="40"/><rect x="40" y="40" width="16" height="50"/><rect x="70" y="50" width="16" height="30"/><rect x="100" y="25" width="16" height="45"/><rect x="130" y="15" width="16" height="40"/><rect x="160" y="5" width="16" height="35"/></g></svg>
       </section>
       <div class="strip" id="strip">${marketStrip()}</div>
-      <div id="tl">${ts.length ? ts.map(card).join("") : `<div class="card"><div class="empty">まだスレッドがありません。<br>「新しいスレッドを作る」から始めましょう。</div></div>`}</div>
-      <div class="foot">これは仮想売買のアプリです。実際の注文は出ず、お金も動きません。株価はYahoo!ファイナンスの値（日本株・米国株とも約20分遅れ）、仮想通貨はbitbank・Binanceの公開データです。データはこの端末のブラウザに保存されます。<br><a href="#/about">データの出どころ・注意</a>　<a href="../">ゲームの棚にもどる</a></div>`;
+      <div id="tl">${cards()}</div>
+      <div class="foot">これは仮想売買のアプリです。実際の注文は出ず、お金も動きません。株価はYahoo!ファイナンスの値（日本株・米国株とも約20分遅れ）、仮想通貨はbitbank・Binanceの公開データです。自分のスレッドはこの端末のブラウザに保存されます。<br><a href="#/about">データの出どころ・注意</a>　<a href="../">ゲームの棚にもどる</a></div>`;
   }
   return {
     title: "スレッド一覧",
     render() {
       paint();
-      unsub = market.subscribe(keysOf());
       root.addEventListener("click", async (e) => {
         const b = e.target.closest("[data-menu]");
         if (!b) return;
@@ -63,7 +77,7 @@ export function threadList({ root }) {
     },
     update() {
       $("#strip", root).innerHTML = marketStrip();
-      $("#tl", root).innerHTML = store.threads().length ? store.threads().map(card).join("") : $("#tl", root).innerHTML;
+      $("#tl", root).innerHTML = cards();
     },
     refresh() { paint(); },
     destroy() { unsub(); },

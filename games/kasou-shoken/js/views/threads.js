@@ -65,6 +65,7 @@ export function threadList({ root }) {
       $("#strip", root).innerHTML = marketStrip();
       $("#tl", root).innerHTML = store.threads().length ? store.threads().map(card).join("") : $("#tl", root).innerHTML;
     },
+    refresh() { paint(); },
     destroy() { unsub(); },
   };
 }

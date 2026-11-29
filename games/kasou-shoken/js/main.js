@@ -3,6 +3,8 @@ import { addRoute, route, liveUpdate, toast } from "./ui.js";
 import { market } from "./market.js";
 import { store } from "./store.js";
 import { processAll } from "./engine.js";
+import { loadJpNames, loadUsNames } from "./catalog.js";
+import { feed } from "./feed.js";
 import { threadList, createThread } from "./views/threads.js";
 import { threadHome, watchList, addInstruments, tradeTop } from "./views/home.js";
 import { detail } from "./views/detail.js";
@@ -92,5 +94,8 @@ Promise.all([import("./feed.js"), import("./engine.js")]).then(([{ feed }, engin
 
 market.start();
 watchOrders();
-route();
+// 日本株の名前と売買単位（同梱の一覧）を読んでから画面を出す。米国株の名前はあとから
+const names = loadJpNames((p) => feed.urlAsync(p), () => ui.softRefresh());
+Promise.race([names, new Promise((r) => setTimeout(r, 4000))]).then(() => route());
+loadUsNames((p) => feed.urlAsync(p)).then(() => ui.softRefresh());
 setTimeout(() => check(), 4000);

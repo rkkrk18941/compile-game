@@ -115,14 +115,18 @@ const jp = new Map();     // code -> {name, seg, sector}
 const us = new Map();     // sym -> {name, en, type}
 let jpLoaded = null, usLoaded = null;
 
-/** 日本株の名前：まず同梱の一覧、フィードの新しい一覧があれば上書き */
-export function loadJpNames(feedUrl) {
+/**
+ * 日本株の名前：まず同梱の一覧（すぐ読める）、そのあとフィードの新しい一覧で上書き。
+ * 返す Promise は同梱の一覧を読み終えたら解決する（売買単位もここから分かる）。
+ */
+let jpFresh = null;
+export function loadJpNames(feedUrl, onFresh) {
   if (jpLoaded) return jpLoaded;
   const apply = (data) => {
     for (const [code, name, seg, sector] of data.d || []) jp.set(code, { name, seg, sector });
   };
-  jpLoaded = fetchJSON("data/jp-names.json").then(apply).catch(() => {})
-    .then(() => feedUrl && feedUrl("names/jp.json").then((u) => fetchJSON(u)).then(apply).catch(() => {}));
+  jpLoaded = fetchJSON("data/jp-names.json").then(apply).catch(() => {});
+  jpFresh = jpLoaded.then(() => feedUrl && feedUrl("names/jp.json").then((u) => fetchJSON(u)).then((d) => { apply(d); onFresh?.(); }).catch(() => {}));
   return jpLoaded;
 }
 

@@ -1,5 +1,5 @@
 // 注文・約定・評価のしくみ（仮想の売買。実際の注文は出ない）
-import { info } from "./catalog.js";
+import { info, jpReady } from "./catalog.js";
 import { market } from "./market.js";
 import { crypto } from "./crypto.js";
 import { feed } from "./feed.js";
@@ -59,6 +59,7 @@ function notice(t, text, kind = "info") {
 export function check(t, spec) {
   const i = info(spec.key);
   if (!i.tradable) return { ok: false, error: "この銘柄は取引できません" };
+  if (i.mkt === "jp" && !jpReady()) return { ok: false, error: "銘柄の情報を読み込み中です。少し待ってください" };
   const q = px(spec.key);
   const u = unitOf(spec.key, spec.oddLot);
   let qty = spec.qty;

@@ -12,7 +12,7 @@ const PERIODS = [["1d", "1日"], ["5d", "5日"], ["1m", "1ヶ月"], ["6m", "6ヶ
 
 export function detail({ thread: t, root, params }) {
   const key = decodeURIComponent(params.key);
-  const i = info(key);
+  let i = info(key);
   let period = sessionStorage.getItem("kasou.period") || "1d";
   let unsub = () => {};
   let chart = null, chartTimer = null, lastPx = null, drawing = 0;
@@ -89,6 +89,7 @@ export function detail({ thread: t, root, params }) {
   }
 
   function paint() {
+    i = info(key);
     const canSell = tradable && sellable(t, key) > 0;
     root.innerHTML = `<div class="cols"><div>
       <div class="card"><div class="qhead" id="qh">${head()}</div>

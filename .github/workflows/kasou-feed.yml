@@ -1,0 +1,78 @@
+name: カソウ証券 株価フィード
+
+# games/kasou-shoken/（カソウ証券）が読む株価を、ブランチ kasou-feed に置く。
+# 取引時間中は10分ごとに現在値を取り、時間外は過去のチャート用データ（日足・週足）を少しずつ取り込む。
+# 株価は Yahoo!ファイナンス（yfinance。AIトレーダーと同じ）。日本株は約20分遅れ。
+# ブランチ kasou-feed は毎回1コミットに作り直す（履歴をためない）。main には何も書かない。
+on:
+  schedule:
+    - cron: "4-59/10 0-7 * * 1-5"    # 日本株：日本時間 9:04〜16:54
+    - cron: "4-59/10 13-21 * * 1-5"  # 米国株：ニューヨーク時間の取引時間をカバー（夏時間・冬時間とも）
+    - cron: "34 * * * *"             # 1時間ごと：時間外の日足の記録・過去データの取り込み・銘柄名の更新
+  workflow_dispatch:
+    inputs:
+      backfill:
+        description: "過去データを取り込む銘柄数（空なら自動）"
+        required: false
+        default: ""
+  push:
+    branches: [main]
+    paths:
+      - "games/kasou-shoken/feed/**"
+      - ".github/workflows/kasou-feed.yml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: kasou-feed
+  cancel-in-progress: false
+
+env:
+  FEED_BRANCH: kasou-feed
+
+jobs:
+  feed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          path: src
+          sparse-checkout: games/kasou-shoken/feed
+      - name: Get the current feed
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          url="https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          if git ls-remote --exit-code --heads "$url" "$FEED_BRANCH" >/dev/null; then
+            git clone -q --depth 1 --branch "$FEED_BRANCH" "$url" feed
+          else
+            mkdir feed && git -C feed init -q -b "$FEED_BRANCH"
+          fi
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: src/games/kasou-shoken/feed/requirements.txt
+      - run: pip install -r src/games/kasou-shoken/feed/requirements.txt
+      - name: Update prices
+        env:
+          BACKFILL: ${{ inputs.backfill }}
+        run: |
+          args=""
+          if [ -n "$BACKFILL" ]; then args="--backfill $BACKFILL"; fi
+          if [ "${{ github.event_name }}" = "push" ]; then args="--force jp,us --backfill 400"; fi
+          python src/games/kasou-shoken/feed/feed.py --out feed $args
+      - name: Publish to the feed branch
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          cd feed
+          git config user.name "kasou-feed-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -q --orphan next
+          git add -A
+          git commit -q -m "株価フィード $(TZ=Asia/Tokyo date '+%Y-%m-%d %H:%M')"
+          git push -q -f "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "next:${FEED_BRANCH}"
+          echo "files: $(git ls-files | wc -l)  size: $(du -sh --exclude=.git . | cut -f1)"

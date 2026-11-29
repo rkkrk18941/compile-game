@@ -1,0 +1,36 @@
+name: カソウ証券 Claude 値段リレー（仮想通貨）
+
+# Claude が売買の前に、このブランチ（claude-trader）の relay/request.json を更新したときだけ動く。
+# bitbank の公開APIから仮想通貨の今の値段・ローソク足を取り、ブランチ claude-relay に prices.json を置く
+# （毎回1コミットに作り直す・履歴をためない）。main やほかのブランチには何も書かない。
+on:
+  push:
+    branches: [claude-trader]
+    paths:
+      - "relay/request.json"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: claude-relay
+  cancel-in-progress: false
+
+jobs:
+  relay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch prices from bitbank
+        run: node relay/fetch.mjs /tmp/prices.json
+      - name: Publish to branch claude-relay
+        run: |
+          git config user.name "claude-relay-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -q --orphan relay-out
+          git rm -rq --cached .
+          cp /tmp/prices.json prices.json
+          git add prices.json
+          git commit -q -m "relay $(TZ=Asia/Tokyo date '+%Y-%m-%d %H:%M:%S')"
+          git push -q -f origin HEAD:refs/heads/claude-relay

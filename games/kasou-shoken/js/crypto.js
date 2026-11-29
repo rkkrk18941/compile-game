@@ -132,7 +132,11 @@ class CryptoFeed extends Emitter {
     } catch { /* 読めない */ }
     try {
       const list = await fetchJSON(`${BN}/api/v3/ticker/price`, { timeout: 15000 });
-      const s = list.map((x) => x.symbol).filter((x) => x.endsWith("USDT"));
+      const all = new Set(list.map((x) => x.symbol));
+      // 一覧にあっても取引が止まっている銘柄があるので、24時間の値動きで確かめる
+      const cand = CRYPTO.map((c) => c.binance).filter((x) => all.has(x));
+      const t24 = await fetchJSON(`${BN}/api/v3/ticker/24hr?symbols=${encodeURIComponent(JSON.stringify(cand))}`, { timeout: 15000 });
+      const s = t24.filter((x) => x.closeTime > Date.now() - 2 * 3600e3 && +x.count > 0).map((x) => x.symbol);
       this.bnSymbols = new Set(s);
       try { localStorage.setItem("kasou.bnSymbols", JSON.stringify({ t: Date.now(), s })); } catch { /* 容量 */ }
       this.status.binance = { ok: true, at: Date.now() };
@@ -153,7 +157,13 @@ class CryptoFeed extends Emitter {
     if (emit) this.emit("quotes", [q.key]);
   }
 
-  async ensureWs(force = false) {
+  ensureWs(force = false) {
+    // 購読が続けて変わるときに何度もつなぎ直さないよう、少し待ってからまとめて
+    clearTimeout(this.wsTimer);
+    return new Promise((r) => { this.wsTimer = setTimeout(() => r(this.connectWs(force)), 400); });
+  }
+
+  async connectWs(force = false) {
     const codes = [...this.refs.keys()].filter((c) => this.source(c) === "binance").sort();
     const streams = codes.map((c) => byCode.get(c).binance.toLowerCase() + "@miniTicker").join("/");
     if (!force && streams === this.wsKey && this.ws && this.ws.readyState <= 1) return;
@@ -184,6 +194,7 @@ class CryptoFeed extends Emitter {
       ws.onclose = () => {
         if (this.ws === ws) { this.ws = null; setTimeout(() => this.ensureWs(true), 5000); }
       };
+      ws.onerror = () => {};       // つなぎ直しは onclose で
     } catch { /* WebSocketが使えない */ }
   }
 

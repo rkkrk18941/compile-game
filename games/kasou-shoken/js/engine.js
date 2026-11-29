@@ -75,6 +75,9 @@ export function check(t, spec) {
   if (!fx) return { ok: false, error: "為替レートを取得中です。少し待ってください" };
   const ref = spec.type === "limit" ? spec.limit : (q?.price ?? null);
   if (ref == null) return { ok: false, error: "値段を取得中です。少し待ってください" };
+  if (i.mkt === "cc" && (!q || Date.now() - (q.time || 0) > 10 * 60e3)) {
+    return { ok: false, error: "この銘柄はいま値段が更新されていないため、注文できません" };
+  }
   const est = Math.round(qty * ref * fx);
   if (spec.side === "buy") {
     const reserve = spec.type === "limit" ? est : Math.round(est * (i.mkt === "cc" ? 1 : BUFFER));

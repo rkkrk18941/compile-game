@@ -137,8 +137,9 @@ class Market extends Emitter {
         prevV = v; prevDay = d;
       }
       return {
-        kind: "line", data: dedupe(pts.map(([t, p]) => ({ time: t + JST_OFFSET, value: p }))), volume: dedupe(vol), base,
-        note: "10分ごとの値（約20分遅れ）", intraday: true, empty: !pts.length,
+        kind: "line", data: pts.length >= 2 ? dedupe(pts.map(([t, p]) => ({ time: t + JST_OFFSET, value: p }))) : [],
+        volume: pts.length >= 2 ? dedupe(vol) : [], base,
+        note: "10分ごとの値（約20分遅れ）", intraday: true, empty: pts.length < 2,
       };
     }
     if (period === "5y") {

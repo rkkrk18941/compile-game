@@ -719,7 +719,9 @@ def main(argv=None):
     a.out.mkdir(parents=True, exist_ok=True)
     feed = Feed(a.out, YahooSource())
     errors = feed.run(force=[x for x in a.force.split(",") if x], backfill=a.backfill)
-    return 1 if errors else 0
+    if errors:
+        log(f"!! 一部の更新に失敗（{errors}件）。取れたぶんだけ公開する")
+    return 0
 
 
 if __name__ == "__main__":

@@ -189,7 +189,12 @@ export function whenBadge(key, q) {
   if (m === "cc") return `<span class="badge live">リアルタイム</span><span>${jtime(q.time)}</span>`;
   if (m === "fx") return `<span>${jtime(q.time)}</span>`;
   const d = q.delay ?? 20;
-  return `<span class="badge delay">約${d || 20}分遅れ</span><span>${jtime(q.time)} 時点</span>`;
+  // 取引時間中なのにフィードの更新が止まっているときは、そう書く
+  const fi = market.feedInfo(m === "ix" ? "jp" : m);
+  const st = market.status(key);
+  const late = st.open && fi?.updatedAt && Date.now() - fi.updatedAt > 40 * 60e3
+    ? `<span class="badge" style="background:#fdeceb;color:#a3231c;border-color:#f5c4c1">更新が遅れています（${jtime(fi.updatedAt)}）</span>` : "";
+  return `<span class="badge delay">約${d || 20}分遅れ</span><span>${jtime(q.time)} 時点</span>${late}`;
 }
 
 export function flash(el, dir) {

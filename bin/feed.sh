@@ -9,6 +9,12 @@ hm=$(TZ=Asia/Tokyo date +%H%M); dow=$(TZ=Asia/Tokyo date +%u)
 if [ "${1:-}" != "--force" ] && (( dow > 5 || 10#$hm < 900 || 10#$hm > 1545 )); then
   echo "東証の取引時間外なので株価フィードは動かしません"; exit 0
 fi
+# フィードは昼休み（11:55〜12:45）には日本株を取らないので、その間なら 12:46 まで待つ
+hm=$(TZ=Asia/Tokyo date +%H%M)
+if [ "${1:-}" != "--force" ] && (( 10#$hm >= 1155 && 10#$hm < 1246 )); then
+  wait=$(( $(TZ=Asia/Tokyo date -d "12:46" +%s) - $(date +%s) ))
+  echo "フィードの昼休みなので ${wait}秒待ちます"; sleep "$wait"
+fi
 before=$(git ls-remote "$URL" refs/heads/kasou-feed | cut -f1)
 code=$(curl -s -o /tmp/feed-dispatch.txt -w "%{http_code}" --max-time 30 -X POST \
   -H "Accept: application/vnd.github+json" -H "Content-Type: application/json" "$API" -d '{"ref":"main"}')

@@ -8,7 +8,9 @@ on:
   # 10分ごとに起こす。GitHub の定期実行は混雑で大きく遅れることがあるので、
   # 時刻ではなく「動いた時点でどの市場が開いているか」でやることを決める（feed.py）。
   schedule:
-    - cron: "*/10 * * * *"
+    - cron: "3,13,23,33,43,53 * * * *"
+    # 終値の取りこぼしを減らすため、16〜17時台（日本時間）にも補完の回を設ける。
+    - cron: "17,37,57 7,8 * * 1-5"
   workflow_dispatch:
     inputs:
       backfill:
@@ -38,16 +40,20 @@ jobs:
     steps:
       - name: Anything to do now?
         id: gate
+        env:
+          CLOSING_RETRY: ${{ github.event.schedule == '17,37,57 7,8 * * 1-5' }}
         run: |
           # 取引時間中（日本・米国）か、毎時0〜9分の時間外作業のときだけ先へ進む
           python3 - >> "$GITHUB_OUTPUT" <<'PY'
           import datetime as dt
+          import os
           from zoneinfo import ZoneInfo
           now = dt.datetime.now(dt.timezone.utc)
           def win(tz, a, b):
               t = now.astimezone(ZoneInfo(tz))
               return t.weekday() < 5 and a <= (t.hour, t.minute) <= b
-          go = win("Asia/Tokyo", (8, 50), (16, 20)) or win("America/New_York", (9, 20), (16, 40)) or now.minute < 10
+          go = (win("Asia/Tokyo", (8, 50), (16, 20)) or win("America/New_York", (9, 20), (16, 40))
+                or now.minute < 10 or os.environ.get("CLOSING_RETRY") == "true")
           print("go=" + ("1" if go else "0"))
           PY
       - uses: actions/checkout@v6

@@ -74,7 +74,10 @@ class StockFeed extends Emitter {
   async refresh() {
     const sha = await this.checkSha();
     this.status.checkedAt = Date.now();
-    if (sha && sha === this.sha && this.meta) return false;
+    if (sha && sha === this.sha && this.meta) {
+      await this.syncBuckets();
+      return false;
+    }
     let meta, fromSha = false;
     try {
       if (sha) {
@@ -92,17 +95,20 @@ class StockFeed extends Emitter {
       return false;
     }
     // ブランチ名のURLはキャッシュで古いことがある。手元より古ければ使わない
-    if (this.meta && !fromSha && (meta.t || 0) <= (this.meta.t || 0)) return false;
+    const received = meta.t || 0;
+    const current = this.meta?.t || 0;
+    if (this.meta && (received < current || (!fromSha && received === current))) {
+      await this.syncBuckets();
+      return false;
+    }
     this.sha = fromSha ? sha : null;
     const changed = !this.meta || meta.t !== this.meta.t;
     this.meta = meta;
     this.status.ok = true;
     this.status.error = null;
     this.status.updatedAt = (meta.t || 0) * 1000;
-    if (changed) {
-      await this.syncBuckets();
-      this.emit("meta", meta);
-    }
+    await this.syncBuckets();
+    if (changed) this.emit("meta", meta);
     this.emit("status", this.status);
     return changed;
   }
@@ -187,7 +193,9 @@ class StockFeed extends Emitter {
     if (!want.length) return;
     const datas = await Promise.all(want.map((h) => this.get(`s/${m}/${day}/${h}_${bb}.json`).catch(() => null)));
     if (st !== this.buckets.get(bk)) return;
-    want.forEach((h, i) => st.files.set(h, datas[i]?.d || {}));
+    want.forEach((h, i) => {
+      if (datas[i]?.d) st.files.set(h, datas[i].d);
+    });
     // 読んだファイルを古い順に重ねて、最新の値と値動きを作り直す
     const latest = new Map(), series = new Map();
     for (const h of names) {

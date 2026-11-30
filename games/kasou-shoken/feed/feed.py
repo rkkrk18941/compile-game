@@ -50,6 +50,8 @@ MONTHLY_YEARS = 5          # 月足は5年ぶん
 BACKFILL_PER_RUN = 400
 BACKFILL_FIRST = {"jp": 300, "us": 100}   # 先に取り込む、時価総額の大きい銘柄の数
 DAY_STEP = 30 * 60         # 終わった日の値動きは30分ごとに間引く
+JP_CLOSE = (15, 30)
+JP_CLOSE_REFERENCE = ("1306", "7203")  # 取引の多いETFと株の両方で引けの到着を確認
 
 # window: この時間（現地時刻）のあいだは10分ごとに現在値を取る（Yahooの約20分遅れを見込んで長め）。
 # lunch: 昼休み（値が動かない）。close_done: これ以降なら、その日の値動きは確定。
@@ -282,6 +284,22 @@ class Feed:
             return False
         return cfg["window"][0] <= hm <= cfg["window"][1]
 
+    def japan_close_pending(self):
+        if self.now.astimezone(JST).weekday() >= 5:
+            return False
+        today = self.today("jp")
+        mm = self.meta["jp"]
+        hm = local_hm(self.now, JST)
+        if hm >= MARKETS["jp"]["close_done"]:
+            return mm.get("close") != today
+        last = mm.get("last")
+        return bool(hm < (9, 20) and last and last[0] < today and mm.get("close") != last[0])
+
+    def japan_close_received(self, day, quotes):
+        close = dt.datetime.strptime(day, "%Y%m%d").replace(hour=JP_CLOSE[0], minute=JP_CLOSE[1], tzinfo=JST)
+        return all(code in quotes and quotes[code][6] >= close.timestamp()
+                   and ymd(quotes[code][6], JST) == day for code in JP_CLOSE_REFERENCE)
+
     def today(self, m):
         return self.now.astimezone(MARKETS[m]["tz"]).strftime("%Y%m%d")
 
@@ -403,31 +421,46 @@ class Feed:
             return
         day = ymd(latest, tz)
         today = self.today(m)
-        last = self.meta[m].get("last")
+        mm = self.meta[m]
+        last = mm.get("last")
+        confirmed_close = m == "jp" and self.japan_close_received(day, quotes)
+        if last and day == last[0] and day < today and confirmed_close and mm.get("close") != day:
+            # 翌朝も前日の値が返る間は、前日のスナップショットの末尾に終値を補う。
+            n = self.write_snapshot(m, day, "235959", quotes, full=True)
+            mm["close"] = day
+            self.record_daily(m, day)
+            log(f"{m}: {day} の終値を補完（{n} 銘柄）")
+            return
         if not last:
             # 初回：最後の取引日の値を1回ぶんとして置く
             n = self.write_snapshot(m, day, dt.datetime.fromtimestamp(latest, tz).strftime("%H%M"), quotes, full=True)
             log(f"{m}: はじめてのスナップショット {day}（{n} 銘柄）")
-            return
-        if day != today:
+        elif day != today:
             if self.in_window(m) and local_hm(self.now, tz) >= cfg["opened"]:
-                self.meta[m]["closed"] = today       # 休場日: この日の残りの回は取りに行かない
+                self.meta[m]["closed"] = today
             log(f"{m}: 今日（{today}）の約定がまだ無い")
             return
-        if day < last[0]:
+        else:
+            if day < last[0]:
+                return
+            new_day = day != last[0]
+            hhmm = self.now.astimezone(tz).strftime("%H%M")
+            if not new_day and hhmm < last[1][:4]:
+                return
+            if new_day:
+                self.finish_day(m, last[0])
+            # 1時間に1回は全銘柄を書き、途中の回は変化分だけを保存する。
+            fulls = self.meta[m].setdefault("full", {}).get(day, [])
+            to_min = lambda x: int(x[:2]) * 60 + int(x[2:4])
+            full = new_day or not fulls or to_min(hhmm) - to_min(fulls[-1]) >= 60
+            n = self.write_snapshot(m, day, hhmm, quotes, full=full)
+            log(f"{m}: スナップショット {day} {hhmm}（{n} 銘柄{'・全銘柄' if full else ''}）" if n else f"{m}: 値の変化なし")
+        if day != today:
             return
-        new_day = day != last[0]
-        hhmm = self.now.astimezone(tz).strftime("%H%M")
-        if not new_day and hhmm < last[1][:4]:
-            return                                   # 時刻が戻った（同じ回の再実行など）
-        if new_day:
-            self.finish_day(m, last[0])
-        # 1時間に1回は全銘柄を書く（アプリは最後の「全銘柄」の回から読めば最新の値がそろう）
-        fulls = self.meta[m].setdefault("full", {}).get(day, [])
-        to_min = lambda x: int(x[:2]) * 60 + int(x[2:4])
-        full = new_day or not fulls or to_min(hhmm) - to_min(fulls[-1]) >= 60
-        n = self.write_snapshot(m, day, hhmm, quotes, full=full)
-        log(f"{m}: スナップショット {day} {hhmm}（{n} 銘柄{'・全銘柄' if full else ''}）" if n else f"{m}: 値の変化なし")
+        if self.meta[m].get("closed") == today:
+            self.meta[m].pop("closed")
+        if confirmed_close:
+            mm["close"] = today
 
     def finish_day(self, m, day):
         """終わった日：日足に記録し、30分ごとに間引いた値動きを残し、10分ごとの値を消す。"""
@@ -473,7 +506,12 @@ class Feed:
             self.hist_dirty.add(p)
 
     def record_daily(self, m, day):
-        if day <= self.meta[m].get("hist", ""):
+        mm = self.meta[m]
+        hist = mm.get("hist", "")
+        if day < hist or (m == "us" and day == hist):
+            return
+        # 確認前の値を終値として採用しない。旧版が記録した同日の日足は確定値で補正する。
+        if m == "jp" and (mm.get("close") != day or mm.get("hist_close") == day):
             return
         state = self.state_of(m, day)
         d, n = int(day), 0
@@ -483,7 +521,9 @@ class Feed:
                 if r[6] and ymd(r[6], tz) == day:
                     self.put_daily(m, sym, [[d, r[2], r[3], r[4], r[0], r[5]]])
                     n += 1
-        self.meta[m]["hist"] = day
+        mm["hist"] = day
+        if m == "jp":
+            mm["hist_close"] = day
         log(f"{m}: {day} の日足を {n} 銘柄ぶん記録")
         self.roll_month(m, d // 100)
 
@@ -650,8 +690,11 @@ class Feed:
     # ---- main
     def run(self, force=(), backfill=None):
         force = set(force)
+        closing = self.japan_close_pending()
 
         def due(m):
+            if m == "jp" and closing:
+                return True
             if not self.in_window(m):
                 return False
             if self.meta[m].get("closed") == self.today(m):
@@ -667,7 +710,7 @@ class Feed:
             except Exception:  # noqa: BLE001
                 errors += 1
                 log(f"!! {m} の更新に失敗"); traceback.print_exc()
-        maintenance = not any(self.in_window(m) for m in MARKETS)
+        maintenance = not closing and not any(self.in_window(m) for m in MARKETS)
         for m in MARKETS:
             # 大引けのあと（または次の日）に、その日を締める
             last = self.meta[m].get("last")

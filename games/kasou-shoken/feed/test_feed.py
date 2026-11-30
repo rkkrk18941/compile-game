@@ -29,6 +29,7 @@ class FakeSource:
         self.now = None
         self.calls = []
         self.holidays = set()
+        self.delay_toyota_close = False
 
     def price(self, sym, t):
         base = 1000 + F.fnv1a(sym) % 4000
@@ -56,14 +57,17 @@ class FakeSource:
         self.calls.append(("quotes", m))
         tt = self.last_trade(m)
         delay = 20 if m == "jp" else 0
-        syms = ([f"{1300 + i}.T" for i in range(3100)] + ["130A.T", "9999.N"]) if m == "jp" else [f"T{i}" for i in range(900)] + ["BRK-B", "BF.B"]
+        syms = ([f"{1300 + i}.T" for i in range(3100)] + ["130A.T", "7203.T", "9999.N"]) if m == "jp" else [f"T{i}" for i in range(900)] + ["BRK-B", "BF.B"]
         eq = []
         for s in syms:
-            p = self.price(s, tt)
+            trade = tt
+            if s == "7203.T" and self.delay_toyota_close and (tt.hour, tt.minute) == F.JP_CLOSE:
+                trade -= dt.timedelta(minutes=15)
+            p = self.price(s, trade)
             eq.append({"symbol": s, "exchange": "JPX" if s.endswith(".T") else ("NGO" if m == "jp" else "NMS"),
                        "regularMarketPrice": p, "regularMarketPreviousClose": p - 3, "regularMarketOpen": p - 1,
-                       "regularMarketDayHigh": p + 5, "regularMarketDayLow": p - 6, "regularMarketVolume": int(tt.timestamp()) % 10000,
-                       "regularMarketTime": int(tt.timestamp()), "exchangeDataDelayedBy": delay, "shortName": s + " CO"})
+                       "regularMarketDayHigh": p + 5, "regularMarketDayLow": p - 6, "regularMarketVolume": int(trade.timestamp()) % 10000,
+                       "regularMarketTime": int(trade.timestamp()), "exchangeDataDelayedBy": delay, "shortName": s + " CO"})
         etf = [{"symbol": "1306.T" if m == "jp" else "VOO", "exchange": "JPX" if m == "jp" else "PCX",
                 "regularMarketPrice": 3000.0, "regularMarketPreviousClose": 2990, "regularMarketOpen": 2995,
                 "regularMarketDayHigh": 3010, "regularMarketDayLow": 2980, "regularMarketVolume": 5,
@@ -111,6 +115,35 @@ def latest(out, m, sym):
         if sym in d:
             val = d[sym]
     return val
+
+
+def check_closing_retry(out, retry_at):
+    src = FakeSource()
+    err, f = run(out, src, at(2026, 11, 30, 15, 20), backfill=0)
+    assert err == 0
+    interim = latest(out, "jp", "7203")
+    # 旧版が途中の値を当日終値として保存していた状態を再現する。
+    f.put_daily("jp", "7203", [[20261130, interim[2], interim[3], interim[4], interim[0], interim[5]]])
+    f.hist_flush()
+    f.meta["jp"]["hist"] = "20261130"
+    F.dump(out / "meta.json", f.meta)
+
+    src.delay_toyota_close = True
+    err, f = run(out, src, at(2026, 11, 30, 16, 37), backfill=0)
+    assert err == 0 and f.meta["jp"].get("close") != "20261130"
+    assert f.meta["jp"].get("hist_close") != "20261130"
+
+    src.delay_toyota_close = False
+    err, f = run(out, src, retry_at, backfill=0)
+    assert err == 0 and f.meta["jp"].get("close") == "20261130"
+    assert f.meta["jp"].get("hist_close") == "20261130"
+    quote = latest(out, "jp", "7203")
+    assert quote[6] == int(at(2026, 11, 30, 15, 30).timestamp())
+    hd = f.hist_get(f.hist_file("hd", "jp", "7203", 202611))
+    assert len(hd["7203"]) == 1 and hd["7203"][0][4] == quote[0] != interim[0]
+    calls = len(src.calls)
+    run(out, src, retry_at + dt.timedelta(minutes=10), backfill=0)
+    assert ("quotes", "jp") not in src.calls[calls:], "引けを保存した日の夜間取得は不要"
 
 
 def main():
@@ -216,6 +249,9 @@ def main():
         assert mt["us"]["last"][0] == "20261211"
         run(out, src, at(2026, 12, 11, 16, 54, tz=ET))
         assert meta(out)["us"]["hist"] == "20261211"
+
+        check_closing_retry(tmp / "close-retry", at(2026, 11, 30, 19, 3))
+        check_closing_retry(tmp / "overnight-retry", at(2026, 12, 1, 8, 33))
 
         # ハッシュはアプリ側（JS）と同じ値になる
         assert F.fnv1a("7203") == 230994757 and F.fnv1a("AAPL") == 1489842955

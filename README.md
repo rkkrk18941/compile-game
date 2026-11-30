@@ -8,9 +8,11 @@
 ```
 Claude の作業（平日・毎日 9:45 / 12:45 / 14:45 ごろ）
   1. bin/setup.sh   … main の games/kasou-shoken（エンジン）と kasou-shared の snapshots/ を取ってくる
-  2. bin/relay.sh   … 仮想通貨の今の値段を GitHub Actions に取ってきてもらう（下の「値段リレー」）
+  2. bin/feed.sh    … 株価フィード（kasou-feed）を手動実行して今の株価を取る（GitHub の定期実行が止まりがちなため）
+     bin/relay.sh   … 仮想通貨の今の値段を GitHub Actions に取ってきてもらう（下の「値段リレー」）
   3. kasou.mjs      … アプリと同じ js/engine.js で、待機中の注文の約定判定・新しい注文・損切りメモ
   4. bin/publish.sh … 暗号化した口座を kasou-shared/snapshots/<共有ID>.json へ（アプリはここを読む）
+  5. 株の注文を出した回は、約27分待って bin/feed.sh → kasou.mjs status → bin/publish.sh で約定を確かめる
 ```
 
 - 口座（スレッド）のデータは、アプリの `js/shared-codec.js` と同じ方式（AES-GCM）で暗号化しています。共有鍵はリポジトリに入れません。

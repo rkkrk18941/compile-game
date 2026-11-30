@@ -1,20 +1,21 @@
 {
  "account": {
   "initial": 3000000.0,
-  "cash": 3000000.0,
-  "positions": {},
-  "pending": [
-   {
-    "side": "buy",
+  "cash": 2499399.9,
+  "positions": {
+   "7751.T": {
     "sym": "7751.T",
     "shares": 100,
-    "atr": 112.54198630337874,
-    "strategy": "bo_20_10",
-    "signal_date": "2026-11-26",
-    "est_price": 4989.0,
-    "reason": "高値ブレイク（20日高値・10日安値）の買いサイン"
+    "entry_price": 5006.000999999999,
+    "entry_date": "2026-11-27",
+    "entry_fee": 0,
+    "stop": 4724.646034241552,
+    "high_close": 5006.000999999999,
+    "last_price": 4993.0,
+    "strategy": "bo_20_10"
    }
-  ],
+  },
+  "pending": [],
   "trades": [],
   "equity": [
    [
@@ -32,12 +33,25 @@
    [
     "2026-11-26",
     3000000
+   ],
+   [
+    "2026-11-27",
+    2998700
    ]
   ],
   "peak": 3000000.0,
   "cooldown": 0,
-  "events": [],
-  "last_date": "2026-11-26"
+  "events": [
+   {
+    "date": "2026-11-27",
+    "type": "buy",
+    "sym": "7751.T",
+    "text": "高値ブレイク（20日高値・10日安値）の買いサイン",
+    "shares": 100,
+    "price": 5006.0
+   }
+  ],
+  "last_date": "2026-11-27"
  },
  "started": "2026-11-20",
  "strategy": "bo_20_10",
@@ -91,6 +105,17 @@
    "sells": 0,
    "orders": 1,
    "search": true
+  },
+  {
+   "at": "2026-12-01T06:30:11+09:00",
+   "through": "2026-11-27",
+   "days": [
+    "2026-11-27"
+   ],
+   "buys": 1,
+   "sells": 0,
+   "orders": 0,
+   "search": false
   }
  ]
 }

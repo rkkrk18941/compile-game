@@ -186,6 +186,15 @@
    "sells": 0,
    "orders": 1,
    "search": false
+  },
+  {
+   "at": "2026-12-05T02:06:11+09:00",
+   "through": "2026-12-03",
+   "days": [],
+   "buys": 0,
+   "sells": 0,
+   "orders": 1,
+   "search": true
   }
  ]
 }

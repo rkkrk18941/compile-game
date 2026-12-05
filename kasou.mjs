@@ -39,7 +39,7 @@ const { values: opt, positionals } = parseArgs({
     keys: { type: "string" }, top: { type: "string", default: "25" },
     brief: { type: "boolean", default: false }, mode: { type: "string" },
     key: { type: "string" }, stop: { type: "string" }, risk: { type: "string" }, cap: { type: "string" },
-    weights: { type: "string" }, min: { type: "string" },
+    weights: { type: "string" }, min: { type: "string" }, file: { type: "string" },
   },
 });
 const cmd = positionals[0] || "help";
@@ -49,6 +49,42 @@ const writeJSON = async (f, d) => { await mkdir(path.dirname(f), { recursive: tr
 
 if (cmd === "help") {
   console.log((await readFile(new URL(import.meta.url), "utf8")).split("\n").slice(1, 18).join("\n"));
+  process.exit(0);
+}
+
+// ---------------------------------------------------------------- 共有ID・共有鍵の束（暗号化）
+// 定期実行の指示には stock・crypto の共有鍵だけを書き、ほかのスレッドの共有ID・共有鍵は
+// この束（AES-256-GCM・鍵＝stock の共有鍵）で渡す。平文の共有鍵は画面にもファイルの外にも出さない。
+//   node kasou.mjs profiles-pack                      … profiles.json 全体を暗号化した束（JSON）を出す
+//   node kasou.mjs profiles-unpack --file bundle.json … 束を開いて profiles.json に足す（別名だけ表示）
+if (cmd === "profiles-pack" || cmd === "profiles-unpack") {
+  const { createCipheriv, createDecipheriv } = await import("node:crypto");
+  const AAD = Buffer.from("kasou-claude-profiles/v1");
+  let list = [];
+  try { list = await readJSON(opt.profiles); } catch { list = []; }
+  const master = list.find((p) => p.alias === "stock");
+  if (!master) throw new Error("profiles.json に stock がありません");
+  const k = Buffer.from(master.key, "base64url");
+  if (cmd === "profiles-pack") {
+    const iv = randomBytes(12);
+    const c = createCipheriv("aes-256-gcm", k, iv);
+    c.setAAD(AAD);
+    const plain = JSON.stringify(list.map(({ alias, id, key, threadId }) => ({ alias, id, key, threadId })));
+    const body = Buffer.concat([c.update(plain, "utf8"), c.final(), c.getAuthTag()]);
+    console.log(JSON.stringify({ v: 1, iv: iv.toString("base64url"), data: body.toString("base64url") }));
+  } else {
+    if (!opt.file) throw new Error("--file bundle.json が必要です");
+    const env = await readJSON(opt.file);
+    const raw = Buffer.from(env.data, "base64url");
+    const d = createDecipheriv("aes-256-gcm", k, Buffer.from(env.iv, "base64url"));
+    d.setAAD(AAD);
+    d.setAuthTag(raw.subarray(raw.length - 16));
+    const got = JSON.parse(Buffer.concat([d.update(raw.subarray(0, raw.length - 16)), d.final()]).toString("utf8"));
+    const have = new Set(list.map((p) => p.alias));
+    for (const p of got) if (!have.has(p.alias)) list.push(p);
+    await writeFile(opt.profiles, JSON.stringify(list, null, 1), { mode: 0o600 });
+    console.log(`profiles.json: ${list.length}スレッド（${list.map((p) => p.alias).join("・")}）`);
+  }
   process.exit(0);
 }
 

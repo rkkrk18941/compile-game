@@ -1,4 +1,4 @@
-import {createField, forecast, recordPosition, showReview} from './field.js?v=20261216-field1';
+import {createField, forecast, recordPosition, showReview} from './field.js?v=20261216-field2';
 /* ハタトリ・ナイン — the app: screens, the action bar, turn flow, CPU and online play.
    Solo: the engine runs here and the CPU (cpu-worker.js) plays the other seat.
    Online: the host's browser runs the engine; the guest sends actions and gets back its own view.

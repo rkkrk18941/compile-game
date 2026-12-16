@@ -84,6 +84,12 @@ for(let seed=1;seed<=100;seed++){
     assert(a);
     const before=JSON.stringify(v);
     const t=v.flags.map((fl,f)=>field.scoutLine(v,f,a.c));
+    for(const [f,x] of t.entries())if(x.target!=null){
+      assert.notEqual(x.target,a.c);
+      assert(E.unseenMask(v)[x.target]);
+      const cards=v.flags[f].side[me].map(e=>e.c).concat(a.c,x.target);
+      assert.equal(x.ceiling,E.bestStrength(cards,cards.length,v.flags[f].fog>=0,null));
+    }
     assert.equal(before,JSON.stringify(v));
     const res=E.apply(s,a);assert(res.ok,a.t);actions++;
     let publicView=E.viewFor(s,0);

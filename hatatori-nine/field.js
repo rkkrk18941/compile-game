@@ -15,6 +15,19 @@ export function scoutLine(v,f,c) {
   const mine=victoryAt(v,f,p), rival=victoryAt(v,f,1-p);
   if(c==null || !(E.isTroop(c)||E.isMorale(c)) || fl.side[p].length>=cap) return {mine,rival};
   const ids=fl.side[p].map(x=>x.c).concat(c);
+  if(ids.length===cap-1){
+    // A visible hand can suggest a follow-up. Never infer which unseen
+    // troops are in the opponent's hand, or use this for claim proof.
+    const pool=E.unseenMask(v), picks=[];
+    if(E.isTroop(c))pool[c]=0;
+    const ceiling=E.bestStrength(ids,cap,fog,pool,picks);
+    const available=v.hand.filter(x=>x!==c&&E.isTroop(x)&&pool[x]);
+    const follow=available.map(x=>({c:x,score:E.bestStrength(ids.concat(x),cap,fog,null)})).sort((a,b)=>b.score-a.score)[0];
+    const target=follow?.score===ceiling?follow.c:picks[0];
+    const route=target==null?'':'候補 '+E.cardName(target)+' → '+E.strengthLabel(ceiling,fog);
+    const hand=follow?'手札の'+E.cardName(follow.c)+' → '+E.strengthLabel(follow.score,fog):'';
+    return {mine,rival,left:1,route:follow?.score===ceiling?hand:[route,hand].filter(Boolean).join(' ／ '),target,ceiling};
+  }
   if(ids.length<cap) return {mine,rival,left:cap-ids.length};
   const score=E.bestStrength(ids,cap,fog,null), other=E.sideStrength(fl,1-p);
   return {mine,rival,score,short:compact(score,fog),label:E.strengthLabel(score,fog),
@@ -37,6 +50,11 @@ export function forecast(v,hl,focus,select) {
     const sub=x.short||(x.left?'残'+x.left:x.mine||x.rival?'決':'–');
     return '<button type="button" class="'+(x.mine?'key-us ':'')+(x.rival?'key-them ':'')+(x.comparison==='優勢'?'ahead':'')+'" aria-pressed="'+(focus===i)+'" aria-label="旗'+(i+1)+'を確認 '+(x.label||sub)+' '+(x.mine?'自分が取れば勝利 ':'')+(x.rival?'相手が取れば勝利':'')+'">'+(i+1)+'<b>'+sub+'</b></button>';
   }).join('')+'</div>';
+  if(msg.route){
+    const follow=document.createElement('div');follow.className='fr-route';
+    follow.textContent='旗'+(focus+1)+'の次の1枚　'+msg.route;
+    rail.append(follow);
+  }
   rail.querySelectorAll('button').forEach((b,i)=>b.onclick=()=>select(i));
 }
 
@@ -82,7 +100,7 @@ export function createField(host,{sortHand,paintCard,felt,activate}) {
       ['T','X'].filter(d=>d==='T'||v.tactics).map(d=>'<button data-deck="'+d+'" class="'+(hl.decks?.includes(d)?'marked':'')+'">'+(d==='T'?'兵':'戦術')+' '+v.deck[d]+'</button>').join('')+
       '<button data-disc>捨 '+(v.discard[0].length+v.discard[1].length)+'</button>';
     board.innerHTML=lanes(v,hl,focus);
-    hand.innerHTML=sortHand(v.hand).map(c=>'<button type="button" data-hand="'+c+'" class="suit'+Math.floor(c/10)+(hl.picked?.includes(c)||hl.sel===c?' chosen':'')+(hl.dimHand&&!hl.hand.includes(c)?' muted':'')+'" aria-label="'+E.cardName(c)+'"><img draggable="false" alt="" src="'+face(c)+'"><b>'+(c>=60?E.TAC_NAME[c]:glyph[Math.floor(c/10)]+' '+E.valueOf(c))+'</b></button>').join('');
+    hand.innerHTML=sortHand(v.hand).map(c=>'<button type="button" data-hand="'+c+'" class="suit'+Math.floor(c/10)+(hl.picked?.includes(c)||hl.sel===c?' chosen':'')+(hl.dimHand&&!hl.hand.includes(c)?' muted':'')+'" aria-label="'+E.cardName(c)+'"><img width="188" height="264" draggable="false" alt="" src="'+face(c)+'"><b>'+(c>=60?E.TAC_NAME[c]:glyph[Math.floor(c/10)]+' '+E.valueOf(c))+'</b></button>').join('');
     if(key)root.querySelector('[data-'+key+'="'+active.dataset[key]+'"]')?.focus({preventScroll:true});
     const next=new Map(), animated=!matchMedia('(prefers-reduced-motion:reduce)').matches;
     for(const el of root.querySelectorAll('[data-card],[data-hand]')){
@@ -105,7 +123,9 @@ export function createField(host,{sortHand,paintCard,felt,activate}) {
     const lane=el.closest('[data-lane]');
     return lane?{lane:{f:Number(lane.dataset.lane)}}:{};
   }
-  root.addEventListener('click',e=>{if(e.detail===0)activate(pickEl(e.target));});
+  root.addEventListener('click',e=>{
+    if(e.detail===0)activate(pickEl(e.target));
+  });
   const api={
     flat:true,speed:1,mode:'tall',resize(){},setQuality(){},
     setView(v,h={}){view=v;if(h.instant)previous.clear();queue();}, setHighlights(h){hl=h;queue();},
@@ -142,7 +162,8 @@ export function showReview(m,openLayer,sheet,back) {
   function go(i) {
     const v=frames[i];
     range.value=i;
-    el.querySelector('.ft-summary').textContent=i+' / '+(frames.length-1)+'　'+v.label;
+    const mine=E.claimedBy(v,v.me),rival=E.claimedBy(v,1-v.me);
+    el.querySelector('.ft-summary').textContent=i+' / '+(frames.length-1)+'　'+v.label+'　【 '+mine+' − '+rival+' 】';
     el.querySelector('.ft-lanes').innerHTML=lanes(v,{},v.f);
     prev.disabled=i===0;next.disabled=i===frames.length-1;
     const j=frames.findIndex((x,k)=>k>i&&x.claim);

@@ -9,6 +9,7 @@
 .fr-track .key-them{border-top:3px solid #ff6468;background:#462630}
 .fr-track .ahead b{color:#85ffdf}
 .fr-track button[aria-pressed=true]{outline:1px solid #c2eaff;outline-offset:-3px}
+.fr-route{margin-top:6px;padding:6px 8px;font:600 11px/1.55 system-ui;background:#1a3140;color:#d6f3ed;border-left:2px solid #e5c285}
 .fr-track button:hover{filter:brightness(1.35)}
 .ft,.ft-review{--cloth:#19594f;--edge:#071c20;--gold:#f8da97;color:#fff;background:repeating-linear-gradient(112deg,#fff0 0 2px,#fff00003 3px 4px),radial-gradient(ellipse at 50% 46%,var(--cloth),var(--edge));container-type:size}
 .ft{position:absolute;inset:0;display:grid;grid-template-rows:clamp(26px,8%,46px) 1fr 24%;gap:4px;padding:5px min(2%,14px);box-shadow:inset 0 0 0 3px #0c191d,inset 0 0 0 4px #debb7859}
@@ -21,12 +22,12 @@ body[data-card-style=graphic] .ft,body[data-card-style=battleline] .ft{--cloth:#
 .ft-supply{display:flex;align-items:center;justify-content:center;gap:1.2cqw;font:600 clamp(10px,3cqw,14px) system-ui;color:#c8dddc}
 .ft-supply button{background:#04182099;border:1px solid #cfdfdd59;padding:0 2cqw;height:90%;font-size:inherit}
 .ft-lanes{min-height:0;height:100%;box-sizing:border-box;border-block:1px solid #f1deb444}
-.ft-lane{min-width:0;min-height:0;display:grid;grid-template-rows:minmax(0,1fr) 17% minmax(0,1fr);background:#06121835;border:1px solid #ffffff12;border-radius:5px}
+.ft-lane{position:relative;isolation:isolate;min-width:0;min-height:0;display:grid;grid-template-rows:minmax(0,1fr) 17% minmax(0,1fr);background:#06121835;border:1px solid #ffffff12;border-radius:5px}
 .ft-lane.current{border-color:#b0e5e7aa;background:#a8f3ff13}
 .ft-lane.available{background:#fbdd7b1c;cursor:pointer;border-bottom:3px solid var(--gold)}
 .ft-center{display:flex;flex-direction:column;justify-content:center;align-items:center;position:relative;min-height:0;background:linear-gradient(transparent 47%,#dcc58f80 48% 51%,transparent 52%)}
-.ft-center [data-flag]{height:88%;width:92%;max-width:60px;font:800 clamp(13px,min(5cqw,6cqh),24px) Georgia,serif;background:linear-gradient(140deg,#f9e6b6,#c6a265);border:1px solid #ffebba;box-shadow:0 2px 5px #0006;border-radius:50% 50% 45% 45%;color:#332213}
-.ft-lane.ours [data-flag],.ft-lane.theirs [data-flag]{border-radius:2px;background:#067579;color:white;border:2px solid #82fff3;clip-path:polygon(0 0,100% 0,100% 72%,50% 100%,0 72%)}
+.ft-center [data-flag]{height:86%;max-height:74px;width:89%;max-width:58px;font:800 clamp(13px,min(5cqw,6cqh),24px) Georgia,serif;background:linear-gradient(100deg,#a17944,#f7e4ae 18%,#f1cf8f 53%,#d4ad68 88%,#a9834e);border:1px solid #ffebba;box-shadow:0 2px 5px #0006;border-radius:2px;color:#332213;clip-path:polygon(0 0,100% 0,100% 100%,50% 82%,0 100%);box-shadow:inset 0 0 0 2px #74543080,inset 0 4px #ffeac6;padding-bottom:min(6%,5px)}
+.ft-lane.ours [data-flag],.ft-lane.theirs [data-flag]{box-shadow:inset 0 0 0 2px #fffa;padding:0;border-radius:2px;background:#067579;color:white;border:2px solid #82fff3;clip-path:polygon(0 0,100% 0,100% 72%,50% 100%,0 72%)}
 .ft-lane.theirs [data-flag]{background:#a7344a;border-color:#ffa59c;clip-path:polygon(0 28%,50% 0,100% 28%,100% 100%,0 100%)}
 .ft-lane.ours{background:#30eec51b}.ft-lane.theirs{background:#fa557620}
 .ft-env{display:flex;width:100%;height:43%;justify-content:center}
@@ -40,9 +41,9 @@ body[data-card-style=graphic] .ft,body[data-card-style=battleline] .ft{--cloth:#
 .ft-env .ft-chip{height:100%;font-size:clamp(8px,3cqh,13px)}
 .ft .marked,.ft-chip.newest{outline:2px solid #ffdb84;box-shadow:0 0 10px #ffbd43ad;z-index:1}
 .ft .marked{outline-color:#9cfff0}
-.ft-hand{display:flex;gap:1%;justify-content:center;align-items:center;min-height:0;height:100%;padding-top:3px}
+.ft-hand{box-sizing:border-box;display:flex;gap:1%;justify-content:center;align-items:center;min-height:0;height:100%;padding-top:3px}
 .ft-hand button{flex:1 1 0;max-width:min(13cqh,128px);transition:transform .18s ease}
-#stage .ft-hand img{width:100%;height:auto;display:block;pointer-events:none;filter:drop-shadow(0 3px 3px #0007)}
+#stage .ft-hand img{width:100%;height:auto;aspect-ratio:188/264;display:block;pointer-events:none;filter:drop-shadow(0 3px 3px #0007)}
 .ft-hand b{display:block;background:var(--s);border-radius:3px;white-space:nowrap;font:700 clamp(10px,min(3.2cqw,3.5cqh),16px)/1.4 system-ui}
 .ft-hand .suit6 b{font-size:clamp(8px,min(2.7cqw,3cqh),12px)}
 .ft-hand .chosen{transform:translateY(-2cqh);outline:2px solid #ffeab3;box-shadow:0 0 20px #f1bd5888;border-radius:6px}
@@ -52,3 +53,27 @@ body[data-card-style=graphic] .ft,body[data-card-style=battleline] .ft{--cloth:#
 .ft-summary{font-size:13px;font-weight:700}
 .ft-nav .btn{min-width:0;padding:9px;font-size:13px}
 @media(prefers-reduced-motion:reduce){.ft *{transition:none!important}}
+
+.ft-lane::before,.ft-lane::after{content:"";position:absolute;pointer-events:none;z-index:-1;left:8%;width:84%;height:37%;opacity:.44;background:linear-gradient(#dbebec35,#dbebec35) center/1px 97% no-repeat,radial-gradient(closest-side,transparent 89%,#c2dedc52 90% 91%,transparent 92%) center/85% 38% no-repeat}
+.ft-lane::before{top:3%}.ft-lane::after{bottom:3%}
+.ft-lane.current [data-flag]{filter:brightness(1.2)}
+.ft-center{filter:drop-shadow(0 3px 3px #0006)}
+.ft-side:empty{opacity:0}
+.ft-side .ft-chip{gap:5%;box-shadow:inset 0 0 0 1px #fff8, inset 0 0 0 3px #0001,0 3px 4px #0005}
+.ft-hand button:not(.muted):hover{filter:brightness(1.12)}
+.ft-lane.available:hover{border-color:var(--gold);background:#faeab12b}
+.ft-lanes .ft-chip.marked,.ft-lanes .ft-chip.newest{outline-offset:0}
+.ft-supply button{border-color:#bca67e66}
+.ft-lane.available [data-flag]{background:linear-gradient(110deg,#ecc27b,#fff0cc 52%,#ebbd70)}
+.ft-lane.theirs [data-flag]{padding-top:5%}
+.ft-lane.ours [data-flag]{padding-bottom:5%}
+.ft-hand img{user-select:none}
+.flat-table #stage{touch-action:manipulation}
+body.ingame:not(:has(#layer .sheet)) #gemini-bgm-controls{display:none}
+@container (max-height:360px){
+  .ft-lanes .ft-chip{font-size:min(3.4cqw,4.7cqh)}
+  .ft-side{gap:1px;padding-block:1px}
+  .ft-score{font-size:9px}
+  .ft-env .ft-chip{font-size:8px}
+  .ft-center [data-flag]{padding-block:0;font-size:13px;box-shadow:none}
+}

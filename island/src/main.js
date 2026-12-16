@@ -13,7 +13,12 @@ const $ = (id) => document.getElementById(id);
 async function boot() {
   const engine = new Engine($("stage"));
   const loader = new Loader();
-  loader.onProgress = (p) => { $("lbar").style.width = (p * 100).toFixed(1) + "%"; };
+  let shown=0;
+  loader.onProgress = () => {
+    const p=loader.done/(loader.done+Math.max(6,loader.total-loader.done,160-loader.done));
+    shown=Math.max(shown,p);
+    $("lbar").style.width=(shown*100).toFixed(1)+"%";
+  };
   const msg = (t) => { $("lmsg").textContent = t; };
   msg("島のデータを読み込んでいます…");
   const tdata = await loadTerrainData(loader);
@@ -22,6 +27,7 @@ async function boot() {
   await game.load(msg);
   window.__engine = engine;
   window.__game = game;
+  $("lbar").style.width="100%";
   $("loading").hidden = true;
 
   // debug: ?cam=x,y,z,yawDeg,pitchDeg (free camera), ?play=1 (start an expedition), ?t=dayFraction
@@ -68,7 +74,11 @@ async function boot() {
   let frames = 0;
   const still = +(params.get("still") || 0);
   function frame(now) {
-    const dt = Math.min((now - last) / 1000, 0.1);
+    if (!fly && !still && (game.state==="title" || game.state==="brief" || game.state==="result" || (game.paused&&!game.coop.active)) && now-last < 65) {
+      requestAnimationFrame(frame); return;
+    }
+    const elapsed=Math.max(0,(now-last)/1000);
+    const dt=Math.min(elapsed,0.1);
     last = now;
     const cam = engine.camera;
     if (fly) {
@@ -90,15 +100,32 @@ async function boot() {
         game.world.update(dt, engine.time, G.uNight.value);
       }
     } else {
-      game.update(dt);
+      // On slower devices, integrate extra time in small steps, processing taps just once.
+      const total=game.state==="play" && !document.hidden && elapsed<1.5?Math.min(.42,elapsed):dt;
+      const steps=Math.max(1,Math.ceil(total/.07));
+      for(let i=0;i<steps;i++){
+        if(i) input.endFrame();
+        game.update(total/steps);
+      }
+    }
+    if (!fly && !still && (game.state!=="play" || (game.paused && !game.coop.active))) {
+      input.endFrame(); requestAnimationFrame(frame); return;
     }
     cam.updateMatrixWorld();
     engine.update(dt);
+    const canopy=engine.canopyAtCamera, night=G.uNight.value;
+    const golden=Math.max(0,1-Math.abs(engine.sky.sunDir.y-.14)*2.8);
+    engine.grade.tint.set(1.04+golden*.1-canopy*.055,1.045,1.01+night*.08-golden*.09);
+    if(!fly) engine.exposure += (engine.targetExposure*(.28 + canopy*.18)-0.18*(engine.exposure-engine.targetExposure))*dt;
     game.terrain.update(cam);
     game.foliage.update(cam);
     game.ground.update(cam);
+    if(engine.quality.tier===0 && !fly) {
+      engine.renderer.shadowMap.autoUpdate=false;
+      engine.renderer.shadowMap.needsUpdate=(frames%3===0);
+    }
     engine.render();
-    engine.dynres.tick(dt);
+    if(!game.paused) engine.dynres.tick(dt);
     input.endFrame();
     frames++;
     if (still && frames >= still) { window.__ready = true; return; }
@@ -113,5 +140,6 @@ async function boot() {
 
 boot().catch((e) => {
   console.error(e);
+  $("retry").hidden=false;
   $("lmsg").textContent = "読み込みに失敗しました: " + (e && e.message ? e.message : e);
 });

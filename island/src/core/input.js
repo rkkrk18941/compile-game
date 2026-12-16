@@ -15,7 +15,7 @@ export class Input {
     this.enabled = true;
     this.zoom = 0;
     this.bindKeys = {
-      KeyW: "fwd", ArrowUp: "fwd", KeyS: "back", ArrowDown: "back", KeyA: "left", ArrowLeft: "left", KeyD: "right", ArrowRight: "right",
+      KeyT: "ping", KeyW: "fwd", ArrowUp: "fwd", KeyS: "back", ArrowDown: "back", KeyA: "left", ArrowLeft: "left", KeyD: "right", ArrowRight: "right",
       ShiftLeft: "sprint", ShiftRight: "sprint", KeyC: "crouch", ControlLeft: "crouch", Space: "jump",
       KeyE: "interact", KeyR: "radio", KeyQ: "antenna", KeyF: "light", KeyM: "map", Tab: "notebook", KeyN: "memo",
       KeyV: "view", KeyG: "item", Digit1: "slot1", Digit2: "slot2", Digit3: "slot3", Digit4: "slot4", KeyH: "heal",
@@ -33,10 +33,11 @@ export class Input {
       const a = this.bindKeys[e.code];
       if (a) this.held[a] = false;
     });
-    addEventListener("blur", () => { this.held = {}; });
+    addEventListener("blur", () => { this.held = {}; this.move.x = this.move.y = 0;
+      document.querySelectorAll("#mbtns .on,#mtop .on").forEach(b => b.classList.remove("on")); });
     canvas.addEventListener("mousedown", (e) => {
       if (this.touch) return;
-      if (!this.locked && this.enabled) { canvas.requestPointerLock?.(); return; }
+      if (!this.locked && this.enabled) { canvas.requestPointerLock?.()?.catch?.(() => {}); return; }
       if (e.button === 0) { this.held.scan = true; this.pressed.scan = true; }
       if (e.button === 2) { this.held.aim = true; this.pressed.aim = true; }
     });
@@ -57,19 +58,35 @@ export class Input {
     });
     addEventListener("wheel", (e) => { if (this.locked) this.zoom += Math.sign(e.deltaY); }, { passive: true });
     if (this.touch) this._setupTouch();
+    else {
+      // Fallback for browsers which deny pointer lock.
+      let drag = null;
+      canvas.addEventListener("pointerdown", e => {
+        if (!this.enabled || this.locked || e.button !== 0) return;
+        drag = [e.clientX,e.clientY]; this.held.scan = true;
+      });
+      canvas.addEventListener("pointermove", e => {
+        if (!drag || this.locked || !(e.buttons & 1)) return;
+        this.lookDX += (e.clientX-drag[0])*0.004*this.sensitivity;
+        this.lookDY += (e.clientY-drag[1])*0.004*this.sensitivity*(this.invertY?-1:1);
+        drag = [e.clientX,e.clientY];
+      });
+      addEventListener("pointerup", () => { drag = null; });
+    }
   }
 
   _setupTouch() {
     const joy = document.getElementById("joy");
     const knob = document.getElementById("knob");
     let joyId = null, jx = 0, jy = 0;
-    const R = 52;
+    let R = 52;
     const setKnob = (x, y) => { knob.style.transform = `translate(${x}px, ${y}px)`; };
     joy.addEventListener("pointerdown", (e) => {
       e.preventDefault();
       joyId = e.pointerId;
       joy.setPointerCapture(e.pointerId);
       const r = joy.getBoundingClientRect();
+      R = r.width * 0.40;
       jx = r.left + r.width / 2;
       jy = r.top + r.height / 2;
       moveJoy(e);
@@ -106,8 +123,8 @@ export class Input {
     this.canvas.addEventListener("pointermove", (e) => {
       const p = look.get(e.pointerId);
       if (!p) return;
-      this.lookDX += (e.clientX - p.x) * 0.0058 * this.sensitivity;
-      this.lookDY += (e.clientY - p.y) * 0.0058 * this.sensitivity * (this.invertY ? -1 : 1);
+      this.lookDX += (e.clientX - p.x) * 0.0044 * this.sensitivity;
+      this.lookDY += (e.clientY - p.y) * 0.0044 * this.sensitivity * (this.invertY ? -1 : 1);
       p.x = e.clientX;
       p.y = e.clientY;
     });
@@ -126,6 +143,16 @@ export class Input {
         this.pressed[a] = true;
         b.classList.add("on");
       });
+      if (a === "scan") {
+        let last;
+        b.addEventListener("pointerdown", e => { last = [e.clientX, e.clientY]; });
+        b.addEventListener("pointermove", e => {
+          if (!last || !b.hasPointerCapture(e.pointerId)) return;
+          this.lookDX += (e.clientX-last[0])*0.0038*this.sensitivity;
+          this.lookDY += (e.clientY-last[1])*0.0038*this.sensitivity*(this.invertY?-1:1);
+          last = [e.clientX,e.clientY];
+        });
+      }
       const up = () => { this.held[a] = false; b.classList.remove("on"); };
       b.addEventListener("pointerup", up);
       b.addEventListener("pointercancel", up);

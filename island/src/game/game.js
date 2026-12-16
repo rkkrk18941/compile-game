@@ -1,5 +1,6 @@
 // The・Island game controller.
 import * as THREE from "three";
+import { Field } from "./field.js";
 import { G } from "../gfx/shaderlib.js";
 import { Terrain } from "../world/terrain.js";
 import { Ocean } from "../world/ocean.js";
@@ -47,6 +48,11 @@ export class Game {
     btex.needsUpdate = true;
     G.uBiomeTex.value = btex;
     progress("地面の質感を読み込んでいます…");
+    // Begin independent asset requests while the terrain layers are decoding.
+    this.fauna = new Fauna(E, terrain, L, E.csm, q);
+    this.heli = new Helicopter(E, terrain);
+    const support = Promise.all([this.fauna.load(),this.heli.load(L,E.csm),loadExplorer(L,E.csm),L.image("terrain/map.webp")]);
+    support.catch(()=>{});
     const layers = await loadLayers(L, q);
     E.scene.add(terrain.createGPU(E.renderer, layers, E.csm, q));
     this.ocean = new Ocean(E.sky, q);
@@ -70,14 +76,12 @@ export class Game {
     await this.world.load(this.lz);
     E.scene.add(this.world.group);
     progress("島の生き物を配置しています…");
-    this.fauna = new Fauna(E, terrain, L, E.csm, q);
-    await this.fauna.load();
+    const [,,character,mapImg] = await support;
     E.scene.add(this.fauna.group);
-    this.heli = new Helicopter(E, terrain);
-    await this.heli.load(L, E.csm);
+
     E.scene.add(this.heli.root);
     progress("調査員の準備をしています…");
-    this.exGltf = await loadExplorer(L, E.csm);
+    this.exGltf = character;
     this.explorer = new Explorer(this.exGltf, null, E.csm);
     E.scene.add(this.explorer.root);
     this.player = new PlayerController(E, terrain, this.foliage, this.input, this.explorer);
@@ -103,13 +107,14 @@ export class Game {
     this.radio = new RadioNet(terrain);
     this.radio.base = { x: this.world.mastPos.x, z: this.world.mastPos.z, range: 430 };
     this.scanner = new Scanner(this.foliage, this.ground, this.fauna, this.world);
-    const mapImg = await L.image("terrain/map.webp");
+
     this.map = new MapView($("mapCanvas"), terrain, mapImg);
     UI.init();
     UI.onOpen = () => { this.paused = true; };
     UI.onClose = (was) => { this.paused = false; if (was === "brief" && this.state === "brief") this.toTitle(); };
     this.bindUI();
     this.coop = new Coop(this);
+    this.field = new Field(this);
     this.heli.placeAt(new THREE.Vector3(this.world.padPos.x, 0, this.world.padPos.z), Math.PI);
     this.rebuildNetwork();
     for (const m of Save.data.memos) this.world.addMemo(m);
@@ -125,6 +130,7 @@ export class Game {
     $("btnGo").onclick = () => this.startExpedition();
     $("resNext").onclick = () => { $("result").hidden = true; this.toBrief(); };
     $("rSend").onclick = () => { UI.close(); this.beginAction("transmit"); };
+    $("rQuiet").onclick = () => { UI.close(); this.beginAction("transmit",true); };
     $("rHeli").onclick = () => { UI.close(); this.requestPickup(); };
     $("memoPlace").onclick = () => this.placeMemo();
     $("readTake").onclick = () => this.takeMemoData();
@@ -164,6 +170,7 @@ export class Game {
     for (const id of ["joy", "mbtns", "mtop", "pcmenu"]) $(id).hidden = true;
     this.explorer.root.visible = false;
     this.engine.setTime(0.3);
+    this.field.hide();
     this.titleT = 0;
   }
 
@@ -172,15 +179,17 @@ export class Game {
     this.state = "brief";
     $("title").hidden = true;
     UI.renderLoadout();
+    this.field.brief();
+    $("departure").disabled=this.coop.active&&!this.coop.isHost;
     const news = $("news");
     news.innerHTML = "";
     const items = Save.data.log.slice(-6).reverse();
     if (!items.length) items.push("島の南岸に調査拠点を設置した。ヘリで島へ渡り、植物と生物を調べてほしい。", "奥へ進むほど電波が届きにくい。アンテナを高い場所に立て、中継網を広げること。", "帰還は無線で回収ヘリを要請する。通信圏外では呼べないので注意。");
     for (const t of items) news.insertAdjacentHTML("beforeend", `<li>${t}</li>`);
-    UI.show("brief");
+    UI.show("brief"); $("brief").scrollTop=0;
   }
 
-  startExpedition() {
+  startExpedition(startDay,seed) {
     this.state = "starting";
     UI.close();
     Audio.init();
@@ -199,19 +208,31 @@ export class Game {
     this.player.state = "free";
     this.player.locked = false;
     this.explorer.root.visible = true;
-    this.engine.setTime(7.5 / 24 + Math.random() * 0.01);
+    this.engine.setTime(startDay ?? (+$("departure").value/24));
     this.dayFrac = this.engine.dayFrac;
     // world
     this.fauna.list.forEach((c) => this.fauna.group.remove(c.root));
     this.fauna.list = [];
-    this.fauna.spawnAll(Save.data.stats.expeditions * 17.3 + 3, { x: this.lz.x, z: this.lz.z, r: 70 });
+    this.spawnSeed=seed ?? (Save.data.stats.expeditions * 17.3 + 3);
+    this.fauna.spawnAll(this.spawnSeed, { x: this.lz.x, z: this.lz.z, r: 70 });
     this.rebuildNetwork();
     const pad = this.world.padPos;
     this.heli.placeAt(new THREE.Vector3(pad.x, 0, pad.z), Math.PI * 0.1);
     this.heli.boarded = false;
     this.heli.root.visible = true;
     this.player.spawn(pad.x - 6, pad.z - 3, Math.PI);
+    this.field.start();
+    const itemKey=document.getElementById("useDecoy");
+    if(itemKey)itemKey.hidden=!this.exp.decoy;
     this.dropTimer = 4.5;
+    this.zone=this.zoneShown="shore"; this.hintSend=false;
+    this.decoys.forEach(d=>this.engine.scene.remove(d.obj)); this.decoys=[];
+    this.input.setToggle("sprint",false); this.input.setToggle("crouch",false);
+    this.player.crouch=false; this.lampOn=this.dayFrac>.75;
+    this.input.held={}; this.input.move.x=this.input.move.y=0;
+    this.signal=this.radio.signalAt(this.player.pos.x,this.player.pos.z);
+    $("toasts").replaceChildren(); UI.progress(null); UI.prompt(null);
+    this.field.tick(0);
     this.pickup = null;
     this.nightHint = false;
     this.action = null;
@@ -221,8 +242,7 @@ export class Game {
     $("mbtns").hidden = !touch;
     $("mtop").hidden = !touch;
     $("pcmenu").hidden = touch;
-    this.toast("島に着いた。調査端末で植物や生物を調べよう。", "ok");
-    if (!touch) this.toast("クリックで視点操作。左クリック長押しで調査。");
+    if(!Save.data.files?.relay) this.toast(touch?"◆ に近づき「操作」で受信機を再生":"WASD で ◆ へ移動　E で受信機を再生","ok",5500);
     this.coop.startGame();
   }
 
@@ -231,6 +251,8 @@ export class Game {
     const e = this.exp;
     if (!e) return;
     const res = [];
+    this.field.hide(); UI.close();
+    if(kind!=="extract" && Object.keys(e.files).length) res.push("未報告の現地記録を失った。次回の調査で再取得できる。");
     if (kind === "extract") {
       const got = this.deliver();
       Save.data.stats.extractions++;
@@ -272,7 +294,7 @@ export class Game {
 
   /** Merge pending research into the save (transmit or extraction). */
   deliver() {
-    const e = this.exp, out = [];
+    const e = this.exp, out = this.field.deliver();
     for (const [id, v] of Object.entries(e.pending)) {
       if (v <= 0) continue;
       const r = Save.data.research[id];
@@ -301,17 +323,17 @@ export class Game {
   }
 
   // ------------------------------------------------------------------ actions
-  beginAction(kind) {
+  beginAction(kind,quiet=false) {
     const p = this.player;
-    if (p.state === "down") return;
+    if (p.state === "down" || this.action) return;
     if (kind === "transmit") {
       if (this.signal <= 0) { this.toast("通信圏外。電波が届く場所へ移動しよう。", "bad"); Audio.play("static"); return; }
       const total = Object.values(this.exp.pending).reduce((a, b) => a + b, 0);
-      if (total <= 0.001) { this.toast("送信する未送信データがない。"); return; }
+      if (total <= 0.001 && !Object.keys(this.exp.files).length) { this.toast("送信する未送信データがない。"); return; }
     }
-    this.action = { kind, t: 0, dur: { antenna: 2.6, transmit: 3.5, heal: 3.0, revive: 4.0 }[kind] };
+    this.action = { kind, quiet, t: 0, dur: { antenna: 2.6, transmit: (quiet?8:2.4)*(this.exp.role==="tech"?.68:1), heal: this.exp.role==="medic"?1.5:3, revive: 4 }[kind] };
     p.state = kind === "transmit" ? "radio" : "kneel";
-    if (kind === "transmit") Audio.play("radio");
+    if (kind === "transmit") this.field.transmit(quiet);
   }
 
   finishAction(a) {
@@ -327,6 +349,7 @@ export class Game {
       this.toast(node && node.connected ? `中継アンテナ #${id} を設置。通信網につながった。` : `中継アンテナ #${id} を設置。…まだどこともつながっていない。`, node && node.connected ? "ok" : "bad");
       Audio.play("deploy");
     } else if (a.kind === "transmit") {
+      if (this.radio.signalAt(p.pos.x,p.pos.z)<=0) { this.toast("通信が途絶えた。記録は端末に残っている。","bad"); p.state="free"; return; }
       const out = this.deliver();
       e.sent++;
       this.toast("調査データを本部へ送信した。", "ok");
@@ -483,8 +506,12 @@ export class Game {
     if (inp.wasPressed("menu")) { if (UI.open) UI.close(); else this.openMenu(); }
     const blocked = !!UI.open;
     p.locked = blocked || this.cinematic;
-    if (!blocked) {
-      if (inp.wasPressed("radio")) this.openRadio();
+    if(blocked && !this.coop.active){
+      if(UI.open==="mapSheet") this.updateHUD(this.zone||"shore");
+      return;
+    }
+    if (!blocked && !this.action && p.state!=="down") {
+      // Radio opens after interactions so a pickup on this frame is counted.
       if (inp.wasPressed("memo")) { UI.show("memoSheet"); $("memoData").disabled = !Object.values(e.pending).some((v) => v > 0); setTimeout(() => $("memoText").focus(), 50); }
       if (inp.wasPressed("light")) { this.lampOn = !this.lampOn; Audio.play("click"); }
       if (inp.wasPressed("item")) this.throwDecoy();
@@ -498,7 +525,7 @@ export class Game {
     // player
     if (p.state === "down") {
       this.downT += dt;
-      if (this.downT > 5 && !this.coop.partnersAlive()) { this.fadeTo(() => this.endExpedition("rescue")); this.downT = -999; }
+      if ((this.downT > 5 && !this.coop.partnersAlive()) || this.downT>60) { this.fadeTo(() => this.endExpedition("rescue")); this.downT = -999; }
     }
     p.update(blocked ? 0 : dt);
     if (blocked) { p.ex.update(dt); }
@@ -507,10 +534,13 @@ export class Game {
     if (this.action) {
       const a = this.action;
       const holdKey = { antenna: "antenna", heal: null, transmit: null, revive: "interact" }[a.kind];
-      if (holdKey && !inp.held[holdKey] && a.t > 0.15) { this.action = null; p.state = "free"; UI.progress(null); }
+      const buddy=a.kind==="revive" && this.partners.get(a.target);
+      if ((a.kind==="revive" && (!buddy?.down || p.pos.distanceTo(buddy.pos)>3.3)) ||
+          (a.kind==="transmit" && (inp.wasPressed("interact") || Math.hypot(inp.axes().x,inp.axes().y)>.35)) ||
+          (holdKey && !inp.held[holdKey] && a.t > 0.15)) { this.action = null; p.state = "free"; UI.progress(null); }
       else {
         a.t += dt;
-        UI.progress({ antenna: "アンテナを設置中…", transmit: "送信中…", heal: "手当て中…", revive: "助け起こしている…" }[a.kind], a.t / a.dur);
+        UI.progress({ antenna: "アンテナを設置中…", transmit: (a.quiet?"微弱":"通常")+"送信中　移動で中止", heal: "手当て中…", revive: "助け起こしている…" }[a.kind], a.t / a.dur);
         if (a.t >= a.dur) { this.action = null; UI.progress(null); this.finishAction(a); }
       }
     }
@@ -566,6 +596,8 @@ export class Game {
     // mire fog thickens
     const fogBoost = this._b.mire * 0.004 + (zone === "heart" ? 0.002 : 0);
     G.uFogParams.value.x += ((0.0006 + fogBoost) - G.uFogParams.value.x) * Math.min(1, dt * 0.5);
+    if(inp.wasPressed("radio") && !UI.open && !this.action && p.state!=="down") this.openRadio();
+    this.field.tick(dt);
     this.updateHUD(zone);
     Audio.update(dt, { zone, night: G.uNight.value, cam: E.camera, heli: this.heli, canopy: E.canopyAtCamera, wading: p.wading, mire: this._b.mire, decoys: this.decoys });
   }
@@ -573,7 +605,12 @@ export class Game {
   openRadio() {
     const s = this.signal;
     $("radioStatus").textContent = s > 0 ? `電波状態：${s > 0.6 ? "良好" : s > 0.3 ? "やや弱い" : "弱い"}` : "通信圏外——ザーッというノイズしか聞こえない。";
-    $("rSend").disabled = s <= 0;
+    const count=Object.keys(this.exp.files).length+Object.values(this.exp.pending).filter(v=>v>0).length;
+    $("radioRecords").textContent=this.field.fileNames().concat(Object.keys(this.exp.pending).filter(id=>this.exp.pending[id]>0).map(id=>SPECIES_BY_ID[id].name)).join(" ・ ");
+    $("radioStatus").textContent+="　／　未送信 "+count+"件";
+    $("rSend").disabled=$("rQuiet").disabled=s<=0 || !count;
+    $("fastTime").textContent=this.exp.role==="tech"?"1.6秒":"2.4秒";
+    $("slowTime").textContent=this.exp.role==="tech"?"5.4秒":"8秒";
     $("rHeli").disabled = s <= 0 || ["inbound", "landing", "waiting"].includes(this.heli.state);
     UI.show("radioSheet");
     Audio.play(s > 0 ? "radio" : "static");
@@ -599,10 +636,11 @@ export class Game {
       return;
     }
     const sp = SPECIES_BY_ID[t.species];
+    this.field.inspect(t);
     const r = Save.data.research[t.species];
     const cur = Math.min(1, r.known + (e.pending[t.species] || 0));
     if (cur < 1) {
-      const add = researchRate(t) * dt;
+      const add = researchRate(t) * dt * (e.role==="scout"?1.4:1) * (Save.data.files?.water && this.zone==="mire"?1.5:1);
       e.pending[t.species] = Math.min(1 - r.known, (e.pending[t.species] || 0) + add);
       if (!r.seen) { r.seen = true; Save.write(); this.toast(`新しく記録：${sp.name}`, "ok"); Audio.play("discover"); }
       const now = Math.min(1, r.known + e.pending[t.species]);
@@ -619,7 +657,8 @@ export class Game {
   updateInteract(dt, blocked) {
     const p = this.player, inp = this.input;
     if (blocked || p.state === "down") { UI.prompt(null); return; }
-    let best = null, bd = 3.2;
+    if(this.action) { UI.prompt(null); return; }
+    let best = this.field.prompt(), bd = 3.2;
     for (const { data: a } of this.world.antennas.values()) {
       const d = Math.hypot(a.x - p.pos.x, a.z - p.pos.z);
       if (d < bd) { bd = d; best = { text: `中継アンテナ #${a.id} を回収する`, key: "E", fn: () => this.pickupAntenna(a) }; }
@@ -631,17 +670,17 @@ export class Game {
     for (const [id, r] of this.partners) {
       if (!r.down) continue;
       const d = Math.hypot(r.pos.x - p.pos.x, r.pos.z - p.pos.z);
-      if (d < 2.5) best = { text: `${r.name} を助け起こす（長押し）`, key: "E", fn: () => { this.action = { kind: "revive", t: 0, dur: 4, target: id }; p.state = "kneel"; } };
+      if (d < 2.5) best = { text: `${r.name} を助け起こす（長押し）`, key: "E", fn: () => { this.action = { kind: "revive", t: 0, dur: this.exp.role==="medic"?1.6:4, target: id }; p.state = "kneel"; } };
     }
     if (this.boardPrompt) best = this.boardPrompt;
     if (best) {
       UI.prompt(best.text, best.key);
-      if (inp.wasPressed("interact")) best.fn();
+      if (inp.wasPressed("interact")) { UI.prompt(null); best.fn(); }
     } else if (this.action) UI.prompt(null);
     else {
       const total = Object.values(this.exp.pending).reduce((a, b) => a + b, 0);
       UI.prompt(null);
-      if (total > 0 && this.signal > 0.05 && !this.hintSend) { this.hintSend = true; this.toast("通信圏内にいる。無線（R）で調査データを送信できる。"); }
+      if (total > 0 && this.signal > 0.05 && !this.hintSend) { this.hintSend = true; this.toast("無線で送信するか、ヘリで持ち帰ろう。"); }
     }
   }
 
@@ -675,6 +714,8 @@ export class Game {
           Audio.play("break", { x: a.x, z: a.z });
           this.coop.broadcastWorld();
         }
+      } else if(ev.type==="hunt" && ev.c.pos.distanceTo(this.player.pos)<32){
+        Audio.play("hit",{x:ev.c.pos.x,z:ev.c.pos.z});
       } else if (ev.type === "feedStart") {
         Audio.play("creak", { x: ev.c.pos.x, z: ev.c.pos.z });
       } else if (ev.type === "lunge") {
@@ -693,11 +734,11 @@ export class Game {
     $("hpBar").style.width = Math.max(0, e.hp) + "%";
     $("hpWrap").classList.toggle("low", e.hp < 35);
     $("stBar").style.width = (p.stamina * 100).toFixed(0) + "%";
-    const pend = Object.values(e.pending).reduce((a, b) => a + b, 0);
-    $("pending").textContent = pend > 0 ? `${Math.round(pend * 100)}%` : "なし";
+    const nFiles=Object.keys(e.files).length+Object.values(e.pending).filter(v=>v>0).length;
+    $("pending").textContent=nFiles+"件";
     UI.setSignal(this.signal);
 
-    const inv = [`アンテナ <b>${e.antennas}</b>`, `救急 <b>${e.aid}</b>`];
+    const inv = [{scout:"観測員",tech:"通信員",medic:"救護員"}[e.role],`アンテナ <b>${e.antennas}</b>`, `救急 <b>${e.aid}</b>`];
     if (e.decoy) inv.push(`デコイ <b>${e.decoy}</b>`);
     if (e.shield) inv.push("<b>遮蔽</b>");
     if (e.sonar) inv.push("<b>ソナー</b>");
@@ -714,10 +755,11 @@ export class Game {
     const heartDone = Save.complete("heart") || (Save.known("heart") + (e.pending.heart || 0)) >= 0.999;
     if (["waiting"].includes(hs) && this.pickup) obj = "ヘリに乗って帰還する";
     else if (["inbound", "landing"].includes(hs)) obj = "着陸地点へ向かう";
-    else if (pend <= 0 && !Object.keys(e.pending).length) obj = "植物や生物に照準を合わせて調査する";
-    else if (pend > 0 && this.signal > 0) obj = heartDone && !Save.complete("heart") ? "心核の記録を無線で本部へ送る" : "無線（R）でデータを送信するか、奥へ進む";
-    else if (pend > 0) obj = "通信圏へ戻るか、中継アンテナを立てる";
-    else if (!heartDone) obj = zone === "heart" ? "火口の底の“心核”を調査する" : "島の奥——北の火口を目指す";
+    else if(this.field.stage===0) obj = (this.input.touch?"操作":"E")+" で受信機を再生";
+    else if(this.field.stage===1) obj = (this.input.touch?"操作":"E")+" で倒れたアンテナの録音を回収";
+    else if(nFiles && this.signal>0) obj = (this.input.touch?"無線":"R")+" で送信方法を選択";
+    else if(nFiles) obj = "通信圏へ戻るか中継網を広げる";
+    else if(!heartDone) obj = "動植物に照準を合わせて調査";
     else obj = "ヘリを呼んで帰還する";
     $("objective").textContent = "目標：" + obj;
     // compass
@@ -737,9 +779,10 @@ export class Game {
         nodes: this.radio.nodes, memos: [...this.world.memos.values()].map((m) => m.data),
         heli: this.heli.root.visible ? this.heli.pos : null, pickup: this.pickup && ["inbound", "landing", "waiting"].includes(hs) ? this.pickup : null,
         heart: Save.data.research.heart.seen ? { x: this.terrain.landmarks.heart[0], z: this.terrain.landmarks.heart[2] } : null,
-        partners: [...this.partners.values()].map((r) => ({ x: r.pos.x, z: r.pos.z, name: r.name })),
+        partners: [...this.partners.values()].map((r) => ({ x: r.pos.x, z: r.pos.z, name: (r.down?"要救助":r.role||"隊員")+" "+r.name })),
         player: { x: p.pos.x, z: p.pos.z, heading },
       });
+      this.field.map();
     }
   }
 

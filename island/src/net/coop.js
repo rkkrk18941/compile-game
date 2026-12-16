@@ -6,7 +6,7 @@ import { Save } from "../game/save.js";
 import { $ } from "../ui/ui.js";
 import { placeable } from "../game/world.js";
 
-const PREFIX = "the-island-v1-";
+const PREFIX = "the-island-south-";
 const ALPHA = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const TINTS = [new THREE.Color(1.6, 0.8, 0.45), new THREE.Color(0.6, 0.9, 1.6), new THREE.Color(1.5, 0.6, 0.6), new THREE.Color(1.1, 0.7, 1.5)];
 
@@ -55,6 +55,7 @@ export class Coop {
     this.active = true;
     this.isHost = true;
     this.myId = this.peer.id;
+    $("coopGo").hidden=false;
     this.names.set(this.myId, name);
     this.peer.on("connection", (c) => this.accept(c));
     this.peer.on("disconnected", () => { try { this.peer.reconnect(); } catch (e) { /* */ } });
@@ -104,6 +105,7 @@ export class Coop {
     this.conns.clear();
     if (this.peer) { try { this.peer.destroy(); } catch (e) { /* */ } }
     this.peer = null;
+    this.names.clear();
     this.active = false;
     this.isHost = false;
     for (const id of [...this.g.partners.keys()]) this.dropPartner(id);
@@ -138,7 +140,7 @@ export class Coop {
 
   startGame() {
     if (!this.active || !this.isHost) return;
-    this.broadcast({ t: "start", day: this.g.dayFrac, ants: Save.data.antennas, memos: Save.data.memos.filter((m) => m.mine) });
+    this.broadcast({ t: "start", day: this.g.dayFrac, seed:this.g.spawnSeed, ants: Save.data.antennas, memos: Save.data.memos.filter((m) => m.mine) });
   }
 
   endGame(kind) {
@@ -175,16 +177,31 @@ export class Coop {
     const g = this.g;
     if (!d || !d.t) return;
     switch (d.t) {
+      case "pulse":
+      case "ping": {
+        if (!g.exp || !Number.isFinite(d.x) || !Number.isFinite(d.z)) break;
+        if (this.isHost) {
+          const r=g.partners.get(from);
+          if(!r || Math.hypot(r.target.x-d.x,r.target.z-d.z) > (d.t==="ping"?135:10)) break;
+          if (d.t==="pulse") { g.fauna.pulse(d.x,d.z,!!d.quiet); break; }
+          this.broadcast({t:"ping",x:d.x,z:d.z},from);
+        }
+        if(d.t==="ping") {
+          g.field.mark={x:d.x,z:d.z,time:12};
+          g.toast("仲間が目印を置いた","ok");
+        }
+        break;
+      }
       case "hello":
         this.names.set(from, d.name);
         this.updatePlayers();
-        if (g.state === "play") this.conns.get(from)?.send({ t: "start", day: g.dayFrac, ants: Save.data.antennas, memos: Save.data.memos.filter((m) => m.mine) });
+        if (g.state === "play") this.conns.get(from)?.send({ t: "start", day: g.dayFrac, seed:g.spawnSeed, ants: Save.data.antennas, memos: Save.data.memos.filter((m) => m.mine) });
         break;
       case "start":
         if (!this.isHost) {
           Save.data.antennas = d.ants || [];
           for (const m of d.memos || []) if (!Save.data.memos.find((x) => x.id === m.id)) { Save.data.memos.push({ ...m, mine: false }); g.world.addMemo(m); }
-          g.startExpedition();
+          g.startExpedition(d.day,d.seed);
           g.dayFrac = d.day;
           g.rebuildNetwork();
           g.heli.leave();
@@ -200,6 +217,7 @@ export class Coop {
         r.anim = d.a;
         r.down = !!d.down;
         r.noise = d.n;
+        r.role=({scout:"観測員",tech:"通信員",medic:"救護員"})[d.role]||"隊員";
         r.speed = d.s;
         if (this.isHost) this.broadcast({ ...d, id: from }, from);
         break;
@@ -311,7 +329,7 @@ export class Coop {
     if (this.sendT > 0.1 && g.state === "play") {
       this.sendT = 0;
       const p = g.player;
-      const me = { t: "p", x: +p.pos.x.toFixed(2), y: +p.pos.y.toFixed(2), z: +p.pos.z.toFixed(2), yaw: +p.yaw.toFixed(2), a: p.state, down: p.state === "down", n: p.noise, s: +p.speed.toFixed(1), name: Save.data.name || "調査員", from: this.myId };
+      const me = { t: "p", x: +p.pos.x.toFixed(2), y: +p.pos.y.toFixed(2), z: +p.pos.z.toFixed(2), yaw: +p.yaw.toFixed(2), a: p.state, role:g.exp.role, down: p.state === "down", n: p.noise, s: +p.speed.toFixed(1), name: Save.data.name || "調査員", from: this.myId };
       if (this.isHost) { me.id = this.myId; this.broadcast(me); }
       else { const h = this.conns.get("host"); if (h && h.open) h.send(me); }
     }

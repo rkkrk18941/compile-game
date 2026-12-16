@@ -164,6 +164,9 @@ void main(){
     foam += smoothstep(0.55, 0.75, vCrest) * smoothstep(0.6, 0.9, fbm3(vWorld.xz * 0.07 - uTime * 0.03)) * cells * 0.3 * vDamp;
     // reef break
     foam += smoothstep(2.6, 0.9, vDepth) * smoothstep(0.2, 1.4, vDepth) * step(500.0, vWorld.z) * cells * smoothstep(0.4, 0.7, fbm3(vWorld.xz * 0.05 + uTime * 0.02)) * 0.5;
+    // Narrow broken lace on the leading edge of each swash, washed out in deep water.
+    float edge = abs(vDepth - .24 - .21*sin(uTime*1.1 + f1*3.1) + .08*(cells-.5));
+    foam += (1.0-smoothstep(.015,.125,edge))*(.22+.45*cells);
     foam = clamp(foam, 0.0, 1.0);
   }
   vec3 foamC = vec3(0.92) * (skyAmb * 0.9 + uSunC * sunUp * 0.6);
@@ -173,6 +176,8 @@ void main(){
   float alpha = 1.0 - trans * (1.0 - F);
   vec3 col = scatter * (1.0 - T) * (1.0 - F) + refl * F + spec;
   col = col / max(alpha, 0.001);
+  float shoal = (1.0-smoothstep(.4,5.,vDepth))*smoothstep(.02,.55,vDepth)*(1.0-mire);
+  col += vec3(.012,.115,.096) * shoal * (skyAmb + uSunC*sunUp*.38);
   col = mix(col, foamC, foam);
   alpha = max(alpha, foam);
   // fade the swash edge so the waterline is soft

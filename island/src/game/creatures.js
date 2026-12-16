@@ -30,7 +30,8 @@ export class Fauna {
   }
 
   async load() {
-    for (const [id, d] of Object.entries(DEFS)) {
+    const entries = Object.entries(DEFS);
+    const prepareOne = async ([id, d]) => {
       try {
         const gltf = await this.loader.glb(d.glb);
         await this.prepare(id, gltf, d);
@@ -38,7 +39,8 @@ export class Fauna {
       } catch (e) {
         console.warn("creature", id, e);
       }
-    }
+    };
+    for (let i=0; i<entries.length; i+=3) await Promise.all(entries.slice(i,i+3).map(prepareOne));
   }
 
   async prepare(id, gltf, d) {
@@ -73,7 +75,7 @@ export class Fauna {
     let k = 0;
     for (const [id, d] of Object.entries(DEFS)) {
       if (!this.models[id]) continue;
-      const n = Math.round(d.count * (this.q.tier === 0 ? 0.6 : 1));
+      const n = d.count; // same order for all co-op graphics tiers
       let placed = 0, tries = 0;
       while (placed < n && tries < 4000) {
         tries++;
@@ -170,7 +172,7 @@ export class Fauna {
       if (c.id === "booby") c.root.rotation.z = THREE.MathUtils.clamp(-c.turn * 0.6 || 0, -0.6, 0.6);
       // tilt with the ground for walkers
       const d = c.pos.distanceTo(camPos);
-      const vis = d < (c.id === "booby" ? 1200 : 170);
+      const vis = d < (c.id === "booby" ? 1200 : this.q.tier === 0 ? 92 : 170) && !c.absent;
       c.root.visible = vis;
       const cast = d < 45;
       if (c.castShadow !== cast) { c.castShadow = cast; c.root.traverse((o) => { if (o.isMesh) o.castShadow = cast; }); }
@@ -183,18 +185,41 @@ export class Fauna {
     }
   }
 
+  // A radio burst marks the transmitter's last position, never the moving player.
+  pulse(x, z, quiet) {
+    for (const c of this.list) {
+      if (c.id !== "denkui" || c.state === "strike" || c.state === "feed") continue;
+      const d = Math.hypot(c.pos.x-x,c.pos.z-z);
+      if (d > (quiet ? 16 : 110)) continue;
+      c.burst = {x,z};
+      c.state = "track";
+      c.timer = Math.min(50, d/2.65 + 7);
+    }
+  }
+
   think(c, dt, ctx) {
     c.timer -= dt;
     c.cooldown = Math.max(0, c.cooldown - dt);
     const near = nearestPlayer(c, ctx.players);
     const pd = near ? Math.hypot(near.pos.x - c.pos.x, near.pos.z - c.pos.z) : 1e9;
     const d = c.def;
+    const night = this.engine.dayFrac < 0.25 || this.engine.dayFrac > 0.76;
     switch (c.id) {
       case "crab": {
+        // A captured crab hides until it can reappear at its burrow.
+        if (c.absent) {
+          c.vel = 0;
+          if (c.timer <= 0 && pd > 14) { c.absent = false; c.pos.copy(c.home); c.pos.y = this.groundY(c); c.state = "idle"; }
+          break;
+        }
+        if (pd > 5) {
+          const hunter = this.list.find(o => o.id === "monitor" && o.prey === c && o.pos.distanceTo(c.pos)<7);
+          if (hunter) { face(c,hunter.pos,true); c.vel = night ? 2.4 : 1.45; this.setAnim(c,"run",dt); c.behaviour="flee"; break; }
+        }
         if (ctx.repel && pd < 10) { c.state = "flee"; c.timer = 2; }
         if (c.state !== "flee" && pd < 4.5) { c.state = pd < 1.8 ? "threat" : "flee"; c.timer = 2.5; }
         if (c.state === "threat") {
-          face(c, near.pos); c.vel = 0; this.setAnim(c, "threat", dt);
+          if (!near) { c.state="idle"; break; } face(c, near.pos); c.vel = 0; this.setAnim(c, "threat", dt);
           c.behaviour = "threat";
           if (pd < 1.0 && c.cooldown <= 0) { c.cooldown = 2; this.events.push({ type: "attack", c, target: near.id, dmg: d.dmg }); }
           if (c.timer < 0) c.state = "idle";
@@ -202,7 +227,7 @@ export class Fauna {
           if (near) face(c, near.pos, true);
           c.vel = d.run; this.setAnim(c, "run", dt, 1.4); c.behaviour = "flee";
           if (c.timer < 0) c.state = "idle";
-        } else wander(this, c, dt, d.speed, "walk", 25);
+        } else wander(this, c, dt, night ? 1.1 : .34, "walk", night ? 38 : 13, "idle", night ? .23 : .76);
         break;
       }
       case "booby": {
@@ -220,21 +245,50 @@ export class Fauna {
         break;
       }
       case "monitor": {
+        c.prey = null;
+        if (pd > 10 && c.cooldown <= 0 && c.state !== "bite" && c.state !== "flee") {
+          const fromDen = Math.hypot(c.pos.x-c.home.x,c.pos.z-c.home.z);
+          if (fromDen > 39) {
+            face(c,c.home); c.vel=1.25; this.setAnim(c,"walk",dt); c.behaviour="return"; break;
+          }
+          const prey = !night && this.list.find(o => o.id === "crab" && !o.absent && o.pos.distanceTo(c.pos) < 19);
+          if (prey) {
+            c.prey=prey; face(c,prey.pos);
+            if (prey.pos.distanceTo(c.pos) < 1.55) {
+              prey.absent=true; prey.timer=85; prey.vel=0; c.cooldown=48; c.vel=0; c.timer=5; c.state="idle";
+              this.events.push({type:"hunt",c});
+            } else { c.vel=2.65; this.setAnim(c,"run",dt); }
+            c.behaviour="hunt"; break;
+          }
+        }
         if ((pd < 7 || (ctx.repel && pd < 14)) && c.state !== "bite") { c.state = "flee"; c.timer = 3; }
         if (c.state === "flee") {
           if (pd < 1.6 && c.cooldown <= 0 && hash(c.timer * 99) < 0.02 && !ctx.repel) { c.state = "bite"; c.timer = 0.8; }
           face(c, near ? near.pos : c.home, true); c.vel = d.run; this.setAnim(c, "run", dt, 1.3); c.behaviour = "flee";
           if (c.timer < 0) c.state = "idle";
         } else if (c.state === "bite") {
+          if (!near || pd>2.4) { c.state="idle"; break; }
           face(c, near.pos); c.vel = 0; this.setAnim(c, "idle", dt, 3);
           if (c.timer < 0) { c.cooldown = 4; this.events.push({ type: "attack", c, target: near.id, dmg: d.dmg }); c.state = "flee"; c.timer = 3; }
         } else wander(this, c, dt, d.speed, "walk", 40);
         break;
       }
       case "denkui": {
+        if (c.state === "track" && c.burst && pd > 3.6 && c.timer > 0) {
+          const dist = Math.hypot(c.pos.x-c.burst.x,c.pos.z-c.burst.z);
+          face(c,c.burst);
+          c.vel = dist > 1.6 ? 2.65 : 0;
+          c.behaviour = "track";
+          this.setAnim(c,c.vel ? "walk" : "idle",dt,c.vel ? 2.2 : 1);
+          break;
+        }
+        if (c.state === "track") { c.state="idle"; c.timer=3; c.target=null; }
+        if (c.target && !ctx.antennas.some(a => a.id===c.target.id && a.alive && !a.shield)) {
+          c.target=null; if(c.state!=="strike") c.state="idle";
+        }
         // drawn to unshielded antennas within 75 m
         if (c.state !== "feed" && c.state !== "strike" && c.cooldown <= 0) {
-          let best = null, bd = 75;
+          let best = null, bd = night ? 96 : 75;
           for (const a of ctx.antennas) {
             if (!a.alive || a.shield) continue;
             const ad = Math.hypot(a.x - c.pos.x, a.z - c.pos.z);
@@ -244,6 +298,7 @@ export class Fauna {
         }
         if (pd < 3.6 && c.cooldown <= 0 && c.state !== "strike") { c.state = "strike"; c.timer = 0.8; }
         if (c.state === "strike") {
+          if (!near) { c.state="idle"; break; }
           face(c, near.pos); c.vel = 0; this.setAnim(c, "strike", dt, 1.2); c.behaviour = "strike";
           if (c.timer < 0) {
             if (pd < 4.2) this.events.push({ type: "attack", c, target: near.id, dmg: d.dmg });
@@ -262,7 +317,9 @@ export class Fauna {
             if (c.target) this.events.push({ type: "destroyAntenna", c, antenna: c.target.id });
             c.state = "idle"; c.target = null; c.cooldown = 20; c.timer = 6;
           }
-        } else wander(this, c, dt, d.speed, "walk", 30, "idle", 0.35);
+        } else if (c.pos.distanceTo(c.home) > (c.sentry ? 10 : 38)) {
+          face(c,c.home); c.vel=1.2; c.behaviour="return"; this.setAnim(c,"walk",dt);
+        } else wander(this,c,dt,night ? .89 : d.speed,"walk",c.sentry ? 7 : 30,"idle",night ? .24 : .62);
         break;
       }
       case "numa": {
@@ -337,11 +394,13 @@ export class Fauna {
 
   // ---- network
   snapshot() {
-    return this.list.map((c) => [Math.round(c.pos.x * 10) / 10, Math.round(c.pos.z * 10) / 10, Math.round(c.yaw * 100) / 100, c.anim, c.behaviour, Math.round(c.alt)]);
+    return this.list.map((c) => [Math.round(c.pos.x * 10) / 10, Math.round(c.pos.z * 10) / 10, Math.round(c.yaw * 100) / 100, c.anim, c.behaviour, Math.round(c.alt),c.absent?1:0,c.id]);
   }
   applySnapshot(s) {
     for (let i = 0; i < s.length && i < this.list.length; i++) {
       const c = this.list[i], v = s[i];
+      if (v[7] && v[7]!==c.id) continue;
+      c.absent = !!v[6];
       c.pos.x += (v[0] - c.pos.x) * 0.5;
       c.pos.z += (v[1] - c.pos.z) * 0.5;
       c.yaw = v[2];

@@ -6,7 +6,7 @@ import * as SkeletonUtils from "three/addons/utils/SkeletonUtils.js";
 import { patchMaterial } from "../gfx/shaderlib.js";
 
 const UPPER = /^(spine|chest|neck|head|shoulder|upperarm|forearm|hand)/;
-const SPEED = { walk: 1.45, run: 4.6, crouch: 0.9, wade: 0.85 };
+const SPEED = { walk: 1.95, run: 5.6, crouch: 1.08, wade: 0.85 };
 
 export async function loadExplorer(loader, csm) {
   const gltf = await loader.glb("chars/explorer.glb");
@@ -174,6 +174,11 @@ export class PlayerController {
   spawn(x, z, yaw = Math.PI) {
     this.pos.set(x, this.t.heightAt(x, z), z);
     this.yaw = yaw;
+    this.camPitch = -0.095;
+    this.speed = this.vy = this.shake = 0;
+    this.stamina = 1;
+    this.exhausted = false;
+    this.onGround = true;
     this.camYaw = yaw + Math.PI;  // camera behind the explorer
     this.camPos.set(0, 0, 0);
     this.ex.root.position.copy(this.pos);
@@ -194,7 +199,9 @@ export class PlayerController {
     const busy = this.state === "kneel" || this.state === "down" || this.state === "board" || this.state === "radio";
     const ax = this.locked || busy ? { x: 0, y: 0 } : inp.axes();
     const mag = Math.min(1, Math.hypot(ax.x, ax.y));
-    const wantRun = (inp.held.sprint || inp.held.sprintStick) && !this.crouch && this.state !== "scan" && this.stamina > 0.05;
+    if (this.stamina < 0.045) this.exhausted = true;
+    if (this.stamina > 0.38) this.exhausted = false;
+    const wantRun = !this.exhausted && (inp.held.sprint || inp.held.sprintStick) && !this.crouch && this.state !== "scan" && this.stamina > 0.05;
     const p = this.pos;
     const ground = this.t.heightAt(p.x, p.z);
     const depth = Math.max(0, -ground);
@@ -250,8 +257,8 @@ export class PlayerController {
     p.y += this.vy * dt;
     if (p.y <= gh) { p.y = gh; this.vy = 0; this.onGround = true; }
     // stamina
-    if (wantRun && this.speed > 2.5) this.stamina = Math.max(0, this.stamina - dt / 9);
-    else this.stamina = Math.min(1, this.stamina + dt / (this.speed > 0.2 ? 14 : 6));
+    if (wantRun && this.speed > 2.5) this.stamina = Math.max(0, this.stamina - dt / 14);
+    else this.stamina = Math.min(1, this.stamina + dt / (this.speed > 0.2 ? 10 : 5));
     // noise for sound hunters
     this.noise = this.speed > 3 ? 1 : this.speed > 0.4 ? (this.crouch ? 0.15 : 0.45) : 0.05;
     // footsteps
@@ -281,11 +288,16 @@ export class PlayerController {
       else if (this.state === "wave") upper.wave = 1;
       else loco(upper);
     }
-    const ts = { walk: Math.max(0.5, sp / 1.3), run: Math.max(0.6, sp / 4.2), crouch: Math.max(0.5, sp / 0.8) };
+    const ts = { walk: Math.max(0.5, sp / 1.65), run: Math.max(0.6, sp / 4.95), crouch: Math.max(0.5, sp / 0.8) };
     this.ex.setPose(lower, upper, ts, dt);
     this.ex.update(dt);
     this.ex.root.position.copy(p);
-    this.ex.root.position.y -= this.crouch && sp < 0.1 ? 0 : 0;
+    // Lean into acceleration and turns without displacing the feet.
+    const lean = Math.min(1,sp / SPEED.run) * (this.onGround && !busy ? 1 : 0);
+    this.ex.root.rotation.order = "YXZ";
+    this.ex.root.rotation.x += (lean * 0.085 - this.ex.root.rotation.x) * (1 - Math.exp(-dt*8));
+    const bank = Math.sin(this.camYaw + Math.PI - this.yaw) * lean * 0.065;
+    this.ex.root.rotation.z += (bank-this.ex.root.rotation.z)*(1-Math.exp(-dt*7));
     this.ex.root.rotation.y = this.yaw;
     this.updateCamera(dt);
   }
@@ -301,6 +313,7 @@ export class PlayerController {
       this.ex.root.traverse((o) => { if (o.isMesh && /gear_head|head/.test(o.name)) o.visible = false; });
       return;
     }
+    if (this.ex.head) this.ex.head.visible = true;
     this.ex.root.traverse((o) => { if (o.isMesh) o.visible = true; });
     const pivotY = p.y + (this.crouch ? 1.1 : 1.55);
     const dist = this.camDist;

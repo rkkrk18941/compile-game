@@ -1,7 +1,8 @@
 // Persistent research database, antenna network, memos and settings (localStorage).
 import { SPECIES, ITEMS } from "./data.js";
 
-const KEY = "island.save.v1";
+// The original version remains playable in classic.html with its own save.
+const KEY = "island.south.v2";
 
 function fresh() {
   return {
@@ -10,7 +11,7 @@ function fresh() {
     antennas: [],          // { id, x, z, shield, gain, placed }
     memos: [],             // { id, x, z, text, author, t, data: {id: amount}, mine }
     stats: { expeditions: 0, extractions: 0, rescues: 0, deepest: "shore" },
-    loadout: ["decoy", "aid", "aid"],
+    loadout: [],
     cleared: false,
     name: "",
     log: [],               // news for the briefing (e.g. destroyed antennas)
@@ -21,11 +22,12 @@ export const Save = {
   data: null,
   load() {
     try {
-      const raw = localStorage.getItem(KEY);
+      const raw = localStorage.getItem(KEY) ?? localStorage.getItem("island.save.v1");
       this.data = raw ? Object.assign(fresh(), JSON.parse(raw)) : fresh();
     } catch (e) {
       this.data = fresh();
     }
+    this.data.loadout = [...new Set(this.data.loadout.filter(id => ["shield","sonar","decoy","gain","repel"].includes(id)))].slice(0,3);
     for (const s of SPECIES) if (!this.data.research[s.id]) this.data.research[s.id] = { known: 0, seen: false };
     return this.data;
   },

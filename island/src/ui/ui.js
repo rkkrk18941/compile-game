@@ -97,7 +97,8 @@ export const UI = {
     if (!text) { p.hidden = true; return; }
     p.hidden = false;
     const touch = document.body.classList.contains("touch");
-    p.innerHTML = (key && !touch ? `<kbd>${key}</kbd>` : "") + text;
+    p.textContent = text;
+    if (key && !touch) { const k = document.createElement("kbd"); k.textContent = key; p.prepend(k); }
   },
   progress(label, v) {
     const p = $("progress");
@@ -193,7 +194,7 @@ export class MapView {
     this.fogN = 128;
     this.fog = new Uint8Array(this.fogN * this.fogN);
     try {
-      const s = localStorage.getItem("island.fog");
+      const s = localStorage.getItem("island.south.fog") ?? localStorage.getItem("island.fog");
       if (s) { const a = Uint8Array.from(atob(s), (ch) => ch.charCodeAt(0)); if (a.length === this.fog.length) this.fog.set(a); }
     } catch (e) { /* ignore */ }
     this.fogCanvas = document.createElement("canvas");
@@ -222,7 +223,7 @@ export class MapView {
     if (changed) this.fogDirty = true;
   }
   saveFog() {
-    try { let s = ""; for (const v of this.fog) s += String.fromCharCode(v); localStorage.setItem("island.fog", btoa(s)); } catch (e) { /* ignore */ }
+    try { let s = ""; for (const v of this.fog) s += String.fromCharCode(v); localStorage.setItem("island.south.fog", btoa(s)); } catch (e) { /* ignore */ }
   }
   draw(state) {
     const c = this.c;

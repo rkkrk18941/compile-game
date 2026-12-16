@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
-<title>The・Island</title>
+<title>The・Island — 第7中継所</title>
 <meta name="description" content="突如、海上に現れた島。調査隊の一員として上陸し、島の植物と生物を調べ、通信アンテナを立てながら最深部を目指す探索ゲーム。">
 <meta property="og:title" content="The・Island">
 <meta property="og:description" content="突如、海上に現れた島。調査隊の一員として上陸し、島の植物と生物を調べ、通信アンテナを立てながら最深部を目指す探索ゲーム。">
@@ -178,14 +178,235 @@ select{font:14px var(--ui);color:var(--ink);background:rgba(0,0,0,.3);border:1px
 #result h1{margin:0 0 6px;font-size:clamp(28px,6vw,46px);letter-spacing:.06em}
 .code{font:700 28px var(--mono);letter-spacing:.3em;color:var(--accent)}
 @media (prefers-reduced-motion:reduce){.toast{animation:none}#fade{transition:none}}
+
+:root{--accent:#ffbd66;--dim:#b2c7c3;--glass2:rgba(7,24,28,.965);--line:#b8d5d128;--ok:#95dfc0;--cyan:#8fdfdb}
+#coast{position:fixed;inset:0;width:100%;height:100%;z-index:21;pointer-events:none}
+body:has(#hud:not([hidden])) #coast{display:none}
+#title,#loading{background:linear-gradient(90deg,#04151bec,#071b20ae 32%,#06151915 71%),linear-gradient(0deg,#03151bc9,transparent 35%);padding:0 7.3vw;display:flex;justify-content:center;align-items:flex-start}
+#title h1,#loading h1{font:normal clamp(62px,8vw,130px)/.96 Georgia,"Times New Roman",serif;letter-spacing:-.059em;text-shadow:0 2px 22px #05191d55;margin:0 0 22px -4px;color:#fff4db}
+#title h1 span,#loading h1 span{font-style:italic;font-size:.65em;letter-spacing:-.05em}
+.survey{color:var(--accent);font:700 11px var(--mono);letter-spacing:.22em;display:flex;align-items:center;gap:12px;margin-bottom:20px}
+.survey:before{content:"";width:32px;height:1px;background:var(--accent)}
+#title .lead{max-width:32em!important;color:#f2f0dd!important;line-height:1.9!important;margin:0 0 28px!important;font-size:14px!important}
+#title strong{display:block;letter-spacing:.16em;font-size:19px;margin-bottom:9px}
+#title .row{width:min(356px,90vw);display:grid;grid-template-columns:1fr 1fr;gap:8px}
+button,.sheet,.card,.item,#pcmenu button{border-radius:5px}
+button{transition:background .16s,border-color .16s}
+button:hover{background:#264645}
+button.primary{background:#ffbf6c;color:#1a241d}
+button.primary:hover{background:#ffda95}
+#title .row button{min-width:0;min-height:40px;height:49px;font-size:14px;letter-spacing:.09em}
+#title .row button:nth-child(n+3){border:none;background:transparent;backdrop-filter:none;color:#e5efea;font-size:13px;height:36px}
+#title .row button:nth-child(n+3):hover{color:var(--accent)}
+a.classic{color:#d6e4de;font:12px var(--ui);text-decoration:none;border-bottom:1px solid #ebefea88;padding-bottom:3px}
+#titleFine{position:absolute;bottom:calc(var(--sb) + 24px);left:7.3vw;right:7.3vw;display:flex;justify-content:space-between;align-items:center;font:11px var(--mono);letter-spacing:.15em;color:#bbd6ce!important}
+#loading{flex-direction:column}
+#loading .box{margin-top:22px;width:min(335px,85vw)}
+#loading .bar{height:2px}
+#loading .msg{color:#eef0d9;font-family:var(--ui);letter-spacing:.08em}
+.sheet{box-shadow:0 12px 80px #02090abf;max-height:calc(100dvh - 26px - var(--st) - var(--sb));padding:20px 24px;background:linear-gradient(130deg,#143334fa,#07191dfa 58%)}
+.sheet h2{color:#fef2d8;font-size:18px}
+#brief{width:min(940px,96vw)}
+#brief h2{margin-bottom:8px}
+#brief .cols{grid-template-columns:1fr 1fr;gap:16px}
+#brief .card{border:none;background:transparent;padding:0}
+#brief .card h3{color:var(--cyan)}
+#brief .items{gap:4px}
+#brief .item{min-height:39px;padding:6px 9px}
+#brief .item small{display:none}
+#brief .item:not(.locked) small{display:block;font-size:11px}
+#brief .item.locked{display:none}
+#brief .item .ic{font-size:16px;height:28px}
+#brief .item b{font-size:13px}
+#order{color:#fff4dc;background:#ffbe6310;padding:10px 14px;border-left:2px solid var(--accent);font-size:13px}
+#assignments,.news{padding-left:1.4em}
+#assignments{margin:6px 0 12px;color:#d2e0db;font-size:12px;line-height:1.9}
+#assignments .done{color:var(--ok)}
+.briefActions{display:flex;gap:10px;align-items:center;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:12px;margin-top:10px;position:sticky;bottom:-20px;background:#0c2327;padding-bottom:10px}
+#btnGo{margin-left:auto;min-width:160px}
+.briefActions label{font-size:12px;color:var(--dim)}
+.briefActions select{font-size:13px;margin-left:4px}
+#brief details{font-size:12px;color:var(--dim);margin:10px 0}
+summary{cursor:pointer}
+#radioSheet .item{min-height:65px}
+#radioSheet em{color:var(--accent);font:700 14px var(--mono)}
+#hud{background:linear-gradient(#061921a8,transparent 21%,transparent 75%,#03171a78)}
+#fieldHUD{position:absolute;top:calc(var(--st) + 119px);left:calc(var(--sl) + 14px);background:#05191bd9;border-left:2px solid var(--accent);padding:10px 14px;font:700 13px var(--ui);max-width:42vw;line-height:1.55}
+#fieldDist{font:12px var(--mono);color:var(--accent);margin-left:10px}
+#fieldWarn{display:block;color:#ff996c}
+#pin{position:absolute;top:calc(var(--st) + 43px);font:700 16px var(--mono);text-shadow:0 0 5px #031318,0 1px 3px #000;transform:translateX(-50%)}
+#toasts{top:calc(var(--st) + 70px);width:min(390px,38vw)}
+#hint{left:16px;transform:none;white-space:normal;max-width:calc(100vw - 385px);line-height:1.8;bottom:12px;text-align:left;color:#fff}
+#status,#data,#inv,#objective,#signal{color:#fff;text-shadow:0 1px 4px #000,0 1px 2px #000}
+#scanInfo{background:#06191bd1;border-radius:4px;padding:6px 13px}
+#scanInfo span{color:#ffd391}
+#result .card{max-height:90dvh;overflow:auto;touch-action:pan-y}
+@media(max-width:760px){
+ #brief .cols{grid-template-columns:1fr}
+ .sheet{padding:14px} .briefActions{position:static;gap:8px;background:none}
+ #btnGo{width:100%}
+ .briefActions label,.briefActions select{width:100%;margin:0}
+ #hint{display:none}
+ #compass{width:41vw}
+ .range{grid-template-columns:88px minmax(0,1fr) 40px}
+ .range input{min-width:0}
+}
+@media(orientation:portrait){
+ #title,#loading{background:linear-gradient(0deg,#03171b 12%,#061b22db 44%,transparent 71%);padding:0 6vw max(calc(66px + var(--sb)),10vh);justify-content:flex-end}
+ #title h1,#loading h1{font-size:min(16.5vw,9vh);margin-bottom:14px}
+ .survey{font-size:10px;margin-bottom:12px}
+ #title .lead{font-size:13px!important;margin-bottom:18px!important}
+ #title .row{width:100%}
+ #titleFine{bottom:calc(var(--sb) + 17px);font-size:9px;letter-spacing:.07em}
+ #title strong{font-size:16px}
+ #vitals{width:108px;top:48px}
+ body.touch #data,#data{left:12px;top:72px;max-width:48vw}
+ #fieldHUD{left:12px;top:calc(var(--st) + 132px);max-width:92vw;font-size:12px;padding:6px 9px}
+ #toasts{top:calc(var(--st) + 200px);width:88vw}
+ body.touch #mtop{width:154px;display:grid;grid-template-columns:repeat(3,1fr);gap:4px;top:38px;right:8px}
+ body.touch #mtop button{height:36px;width:48px;font-size:11px}
+ body.touch #inv{top:calc(var(--st) + 115px);font-size:10px;gap:5px}
+ body.touch #heliInfo{top:calc(var(--st) + 174px)}
+ #mbtns{grid-template-columns:repeat(3,49px);gap:6px;right:9px}
+ #mbtns button,#mbtns button.big{width:49px;height:49px}
+ #mbtns button.big{height:104px}
+ #joy{width:108px;height:108px;left:9px}
+}
+@media(max-height:550px) and (orientation:landscape){
+ #title,#loading{padding:0 5vw}
+ #title h1,#loading h1{font-size:clamp(40px,14vh,68px);margin-bottom:8px}
+ .survey{margin-bottom:8px;font-size:9px}
+ #title .lead{margin-bottom:10px!important;font-size:12px!important;line-height:1.6!important}
+ #title strong{font-size:14px;margin-bottom:3px}
+ #title .row button{height:39px}
+ #titleFine{left:auto;right:4vw;bottom:calc(var(--sb) + 8px)}
+ #titleFine span{display:none}
+ body.touch #mtop{top:auto;bottom:5px;right:50%;transform:translateX(50%);gap:3px}
+ #mtop button{height:34px;width:39px}
+ body.touch #inv{top:34px;font-size:10px}
+ #vitals{width:112px;top:47px} #status{top:4px} #fieldHUD{max-width:30vw}
+ body.touch #data,#data{top:64px;left:12px}
+ #fieldHUD{top:99px;font-size:11px;padding:4px 8px}
+ #hint{display:none}
+ #objective{font-size:11px}
+ #prompt,body.touch #prompt{bottom:56px;font-size:12px}
+ #progress{bottom:85px}
+ #toasts{top:62px;gap:3px;width:39vw}
+ .toast{font-size:11px;padding:4px 7px}
+ .toast:nth-last-child(n+3){display:none}
+ #scanInfo{font-size:11px;top:calc(50% + 21px)}
+ #scanInfo b{font-size:12px}
+ #mbtns{grid-template-columns:repeat(3,45px);gap:5px}
+ #mbtns button,#mbtns button.big{width:45px;height:45px}
+ #mbtns button.big{height:95px}
+ #joy{width:96px;height:96px}
+ #compass{width:45vw}
+}
+@media(max-height:660px) and (orientation:portrait){#title .lead br{display:none}#title .lead{font-size:12px!important}#title .row button{height:42px}}
+#mbtns:has(#useDecoy:not([hidden])) [data-act=ping]{position:absolute;right:0;top:-55px;width:49px;height:49px}
+#coast{z-index:6}
+#stage canvas{touch-action:none}
+@media(max-height:430px) and (orientation:landscape){#mbtns:has(#useDecoy:not([hidden])) [data-act=ping]{top:-45px;width:42px;height:42px}}
 </style>
 </head>
 <body>
-<div id="stage"></div>
+<div id="stage"></div><canvas id="coast" aria-hidden="true"></canvas>
+<script>
+// South coast, painted in depth layers so it can reframe for a portrait display.
+(function(){
+ const c=document.getElementById("coast"),ctx=c.getContext("2d");
+ function paint(){
+  let seed=712;const rnd=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+  const w=innerWidth,h=innerHeight,d=Math.min(1.6,devicePixelRatio||1);
+  c.width=w*d;c.height=h*d;
+  ctx.setTransform(d,0,0,d,0,0);
+  const X=w*(w<h?.68:.705),Y=h*(w<h?.245:.322),R=Math.min(w*.155,h*.165),sea=h*(w<h?.435:.625);
+  function fill(g){ctx.fillStyle=g;ctx.fill()}
+  function circle(x,y,r,color){ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);fill(color)}
+  function rect(x,y,w,h,color){ctx.fillStyle=color;ctx.fillRect(x,y,w,h)}
+  function grad(y,end,colors){const g=ctx.createLinearGradient(0,y,0,end);colors.forEach((col,i)=>g.addColorStop(i/(colors.length-1),col));return g}
+  function line(x,y,u,v,color,width){ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(u,v);ctx.lineWidth=width;ctx.strokeStyle=color;ctx.stroke()}
+  rect(0,0,w,sea,grad(0,sea,["#102834","#306171","#89ada0","#ffc27a","#f38049"]));
+  const glow=ctx.createRadialGradient(X,Y,5,X,Y,R*3.1);
+  glow.addColorStop(0,"#ffe18d");glow.addColorStop(.34,"#ffb66199");glow.addColorStop(1,"#ff934900");circle(X,Y,3.1*R,glow);
+  circle(X,Y,R*.84,grad(Y-R,Y+R,["#fffad3","#ffdc89","#ffc370"]));
+  for(let i=0;i<145;i++){
+   let x=rnd()*w,y=rnd()*sea,t=rnd()*.1+.012;
+   rect(x,y,(.05+rnd()*.2)*w,.5+rnd()*3,"rgba(255,235,186,"+t+")");
+  }
+  function palm(x,y,H,col,bend){
+   ctx.save();ctx.translate(x,y);ctx.scale(H,H);
+   ctx.beginPath();ctx.moveTo(-.025,0);ctx.quadraticCurveTo(-.035,-.54,bend-.011,-1);
+   ctx.lineTo(bend+.012,-1);ctx.quadraticCurveTo(.01,-.54,.025,0);fill(col);
+   ctx.translate(bend,-1);
+   for(let j=0;j<13;j++){
+    ctx.save();ctx.scale(j%2?1:-1,1);ctx.rotate(-1.05+(j%7)*.33+rnd()*.16);
+    const len=.31+rnd()*.36;
+    ctx.beginPath();ctx.moveTo(0,0);ctx.quadraticCurveTo(len*.55,-.26,len,.09);ctx.quadraticCurveTo(len*.55,-.18,0,0);fill(col);
+    for(let k=1;k<=20;k++){
+      const u=k/21,a=u*len,b=-.44*u*(1-u)+.09*u*u;
+      const size=(.03+rnd()*.11)*Math.sin(Math.PI*u);
+      ctx.beginPath();ctx.moveTo(a-.019,b-.01);ctx.lineTo(a+size*.75,b+size);ctx.lineTo(a+.015,b);fill(col);
+    }ctx.restore();
+   }ctx.restore()
+  }
+  // Distant folded rock, the caldera rim and a nearer spur with a radio mast.
+  const hill=(j,x)=>{
+    const u=(x-X)/R;
+    const ridge=j===0?.8+.48*Math.sin(u*1.25+1):j===1?.22+1.44*Math.exp(-((u-.53)**2)*1.4)+.5*Math.exp(-((u+1.5)**2)):j===2?.16+.72*Math.exp(-((u+1.04)**2)*1.95)+.42*Math.cos(u*1.75+2):.1+.5*Math.pow(Math.min(1,Math.abs(u)/2.3),2);
+    return sea-R*(Math.max(.06,ridge)+.07*Math.sin(6*u+j)+.04*Math.cos(17*u)+.022*Math.sin(41*u));
+  };
+  const cols=["#ad8270","#53696a","#204952","#0c323d"];
+  for(let j=0;j<4;j++){
+   ctx.beginPath();ctx.moveTo(-2,sea);
+   for(let x=0;x<=w+3;x+=2)ctx.lineTo(x,hill(j,x)-rnd()*R*.032);
+   ctx.lineTo(w+2,sea+1);fill(grad(sea-R*.85,sea,[cols[j],["#ffb978","#d29a74","#617777","#133e44"][j]]));
+   if(j>=2)for(let i=0;i<w*.65;i++){
+    const x=rnd()*w, y=hill(j,x);
+    circle(x,y,R*(.008+rnd()*.037),cols[j]);
+    if(i%16===0)palm(x,y+3,(.065+rnd()*.13)*R,cols[j],rnd()*.4-.2);
+   }
+   if(j===2){
+    const x=X-R*.94,y=hill(j,x)+2,T=R*.49;
+    for(let k=-1;k<=1;k++)line(x+T*.07*k,y,x,y-T,"#182f32",1.6);
+    for(let i=1;i<6;i++)line(x-.055*T,y-i*T/7,x+.055*T,y-i*T/7,"#182f32",1);
+    circle(x,y-T,5,"#ff5e3444");circle(x,y-T,2.2,"#ff5531");
+    for(let i=1;i<=3;i++){ctx.beginPath();ctx.arc(x,y-T,T*.28*i,-2.83,-.31);ctx.lineWidth=1;ctx.strokeStyle="#ffe8bc55";ctx.stroke()}
+   }
+  }
+  rect(0,sea,w,h-sea,grad(sea,h,["#e3a36c","#536f68","#16444a","#082333","#06151d"]));
+  for(let i=0;i<4300;i++){
+    let t=rnd(),x=rnd()*w;
+    rect(x,sea+t*(h-sea),rnd()*w*.038,.4+t*1.8,rnd()<.42?"#061e2e40":"#fff1b01c");
+    if(i%6===0)rect(X+(rnd()-.5)*R*(.68+t*2),sea+t*(h-sea),rnd()*R*.35,.5+1.4*t,"rgba(255,206,120,"+(.7*(1-t)**2)+")");
+  }
+  for(let i=0;i<9;i++){
+    const x=X+R*(rnd()*1.7-.3),y=Y-R*(.42+rnd()*.69),a=3+rnd()*6;
+    ctx.beginPath();ctx.moveTo(x-a,y-2);ctx.quadraticCurveTo(x-2,y-2,x,y+1.8);ctx.quadraticCurveTo(x+2,y-3,x+a,y-1);ctx.strokeStyle="#2b4143";ctx.lineWidth=1.25;ctx.stroke();
+  }
+  const ink="#061c21";
+  for(const dir of [0,1]){
+    ctx.save();ctx.translate(w*dir,h);ctx.scale(dir?-1:1,1);
+    ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(0,-h*.32);ctx.quadraticCurveTo(w*.2,-h*.29,w*.36,0);fill(ink);
+    for(let i=0;i<400;i++){
+      const x=rnd()*.35*w,y=-h*.31*(1-(x/(.35*w))**1.55);
+      circle(x,y,rnd()*h*.026,ink);
+    }
+    palm(.064*w,-.245*h,Math.min(w*.58,h*(dir?.43:.61)),ink,.10);
+    palm(.115*w,-.204*h,Math.min(w*.38,h*(dir?.24:.32)),ink,.28);
+    ctx.restore();
+  }
+  const img=ctx.getImageData(0,0,c.width,c.height);
+  for(let i=0;i<img.data.length;i+=4){const delta=(rnd()-.5)*13; for(let n=0;n<3;n++)img.data[i+n]+=delta}
+  ctx.putImageData(img,0,0);
+ }
+ paint(); let timer;window.addEventListener("resize",()=>{clearTimeout(timer);timer=setTimeout(paint,150)});
+})();
+</script>
 
 <!-- HUD -->
 <div id="hud" hidden>
-  <div id="compass"></div>
+  <div id="compass"></div><div id="pin" hidden></div><div id="fieldHUD" hidden><b id="fieldText"></b><span id="fieldDist"></span><span id="fieldWarn"></span></div>
   <div id="status"><b id="zoneName">浜辺</b><span id="clock">07:30</span></div>
   <div id="vitals"><div class="vbar hp" id="hpWrap"><i id="hpBar"></i></div><div class="vbar st"><i id="stBar"></i></div></div>
   <div id="data">未送信データ <b id="pending">0</b><div id="objective"></div></div>
@@ -198,7 +419,7 @@ select{font:14px var(--ui);color:var(--ink);background:rgba(0,0,0,.3);border:1px
   <div id="prompt" hidden></div>
   <div id="toasts"></div>
   <div id="hurt"></div>
-  <div id="hint">左クリック長押し：調査　E：操作　Q：アンテナ設置　R：無線　G：デコイ　H：救急　N：メモ　M：地図　Tab：図鑑　V：視点　F：ライト</div>
+  <div id="hint">WASD 移動　Shift 走る　C しゃがむ　左長押し 調査　E 操作　Q 長押し 設置　R 無線　G デコイ　H 救急　N メモ　V 視点　F ライト</div>
 </div>
 <div id="joy" hidden aria-label="移動スティック"><div id="knob"></div></div>
 <div id="mbtns" hidden>
@@ -206,7 +427,8 @@ select{font:14px var(--ui);color:var(--ink);background:rgba(0,0,0,.3);border:1px
   <button data-act="antenna">アンテナ</button>
   <button class="big" data-act="scan">調査</button>
   <button data-act="radio">無線</button>
-  <button data-act="item">道具</button>
+  <button data-act="item" id="useDecoy">デコイ</button>
+  <button data-act="ping">目印</button>
   <button data-toggle="sprint">走る</button>
   <button data-toggle="crouch">しゃがむ</button>
   <button data-act="jump">ジャンプ</button>
@@ -219,32 +441,35 @@ select{font:14px var(--ui);color:var(--ink);background:rgba(0,0,0,.3);border:1px
   <button data-act="light">ライト</button>
   <button data-act="menu">≡</button>
 </div>
-<div id="pcmenu" hidden><button id="pcMap">地図 M</button><button id="pcBook">図鑑 Tab</button><button id="pcMenu">メニュー Esc</button></div>
+<div id="pcmenu" hidden><button id="pcPing">目印 T</button><button id="pcMap">地図 M</button><button id="pcBook">図鑑 Tab</button><button id="pcMenu">メニュー Esc</button></div>
 
 <!-- title -->
 <div id="title" class="screen" hidden>
-  <h1>The・Island<small>UNKNOWN ISLAND SURVEY</small></h1>
-  <p class="lead">ある朝、太平洋の真ん中に一つの島が現れた。あなたは調査隊の一員として島へ降り立つ。植物と生物を調べ、通信アンテナで中継網を広げながら、島の最深部を目指せ。帰還は無線でヘリを呼ぶこと。だが奥へ進むほど、電波は届かなくなる。</p>
+  <div class="survey">SOUTH SHORE　 /　 07</div><h1><span>The</span> Island</h1>
+  <p class="lead"><strong>第7中継所、応答なし。</strong>最後の通信には、金属をかじる音が残っていた。<br>電波をたどり、島の生態を記録して生きて帰れ。</p>
   <div class="row">
-    <button class="primary" id="btnStart">調査に出発</button>
+    <button class="primary" id="btnStart">調査に出発　→</button>
     <button id="btnCoop">協力プレイ</button>
     <button id="btnBook">調査記録</button>
     <button id="btnSettings">設定</button>
   </div>
-  <div class="fine" id="titleFine">地形・植物・生物・人物・機材は、すべて Blender で制作しています。</div>
+  <div class="fine" id="titleFine"><span>FIELD SURVEY　/　1–4 PLAYERS</span><a class="classic" href="classic.html">旧版で遊ぶ ↗</a></div>
 </div>
 
 <!-- briefing / loadout -->
 <div id="brief" class="sheet" hidden>
   <h2><span>調査拠点 — 出発準備</span><button class="ghost" id="briefBack">戻る</button></h2>
+  <p id="order"></p>
   <div class="cols">
-    <div class="card"><h3>持ち物（選べるのは3つ）</h3><div class="items" id="loadout"></div></div>
+    <div class="card"><h3>標準装備と追加装備（最大3つ）</h3><div class="items" id="loadout"></div></div>
     <div>
       <div class="card"><h3>調査の進み具合</h3><div id="progressSummary"></div></div>
-      <div class="card" style="margin-top:12px"><h3>本部からの連絡</h3><ul class="news" id="news"></ul></div>
+      <div class="card" style="margin-top:12px"><h3>現地記録　/　報告で特典を解放</h3><ul id="assignments"></ul></div>
+      <details><summary>本部からの連絡</summary><ul class="news" id="news"></ul></details>
     </div>
   </div>
-  <div class="row" style="margin-top:14px;justify-content:flex-end"><button class="primary" id="btnGo">ヘリで島へ</button></div>
+  <p class="fine">◆ は目標の方角。動植物は照準を合わせて調査を長押し。未送信の記録は救助・中断で失われます。帰還するには無線でヘリを呼び、機体のそばで操作してください。</p>
+  <div class="briefActions"><label>担当 <select id="role"><option value="scout">観測員　調査速度 ＋40%</option><option value="tech">通信員　送信短縮・アンテナ ＋1</option><option value="medic">救護員　救助短縮・救急 ＋2</option></select></label><label>出発 <select id="departure"><option value="7.5">朝　07:30</option><option value="16.75">夕　16:45</option><option value="19.5">夜　19:30</option></select></label><button class="primary" id="btnGo">ヘリで島へ　→</button></div>
 </div>
 
 <!-- notebook -->
@@ -257,16 +482,17 @@ select{font:14px var(--ui);color:var(--ink);background:rgba(0,0,0,.3);border:1px
 <div id="mapSheet" class="sheet" hidden>
   <h2><span>地図</span><button class="ghost" data-close>閉じる</button></h2>
   <div id="mapWrap"><canvas id="mapCanvas"></canvas></div>
-  <div class="legend"><span><i style="background:#e9b04a"></i>現在地</span><span><i style="background:#7fd0dc"></i>通信圏（中継アンテナ）</span><span><i style="background:#8a8f88"></i>孤立したアンテナ</span><span><i style="background:#ff8a5c"></i>ヘリ</span><span><i style="background:#f3e6b5"></i>メモ</span></div>
+  <div class="legend"><span style="color:#ffca75">◎ 目標</span><span><i style="background:#e9b04a"></i>現在地</span><span><i style="background:#7fd0dc"></i>通信圏（中継アンテナ）</span><span><i style="background:#8a8f88"></i>孤立したアンテナ</span><span><i style="background:#ff8a5c"></i>ヘリ</span><span><i style="background:#f3e6b5"></i>メモ</span></div>
 </div>
 
 <!-- radio -->
 <div id="radioSheet" class="sheet" hidden style="width:min(460px,calc(100vw - 24px))">
   <h2><span>無線</span><button class="ghost" data-close>閉じる</button></h2>
-  <p id="radioStatus"></p>
+  <p id="radioStatus"></p><p class="fine" id="radioRecords"></p>
   <div class="items">
-    <button class="item" id="rSend"><span class="ic">⇪</span><span><b>調査データを送信</b><small>未送信のデータを本部へ送る。送ったデータは失われない。</small></span></button>
-    <button class="item" id="rHeli"><span class="ic">✈</span><span><b>回収ヘリを要請</b><small>近くの開けた場所にヘリが着陸する。乗れば帰還。</small></span></button>
+    <button class="item" id="rSend"><span class="ic">⇪</span><span><b>通常送信　<em id="fastTime"></em></b><small>110m以内のデンクイに電波が届く。送ったらすぐに離れよう。</small></span></button>
+    <button class="item" id="rQuiet"><span class="ic">⌁</span><span><b>微弱送信　<em id="slowTime"></em></b><small>デンクイに気づかれる範囲は16m。送信中は移動できない。</small></span></button>
+    <button class="item" id="rHeli"><span class="ic">✈</span><span><b>回収ヘリを要請</b><small>未送信の記録は搭乗して持ち帰れる。</small></span></button>
   </div>
 </div>
 
@@ -300,6 +526,8 @@ select{font:14px var(--ui);color:var(--ink);background:rgba(0,0,0,.3);border:1px
 <div id="coopSheet" class="sheet" hidden style="width:min(520px,calc(100vw - 24px))">
   <h2><span>協力プレイ</span><button class="ghost" data-close>閉じる</button></h2>
   <p>部屋を作ると5文字のコードが出ます。友だちはそのコードで参加できます（最大4人）。仲間と一緒に島を調べ、メモで情報やデータを託し合えます。</p>
+  <label style="display:block;margin:14px 0">担当　<select id="coopRole"><option value="scout">観測員　調査速度 ＋40%</option><option value="tech">通信員　送信短縮・アンテナ ＋1</option><option value="medic">救護員　救助短縮・救急 ＋2</option></select></label>
+  <p class="fine">目印（T）で位置を共有。倒れた仲間の近くで操作（E）を長押しすると救助できます。出発時刻はホストが決めます。</p>
   <label style="font-size:13px;color:var(--dim)">名前</label>
   <input type="text" id="coopName" maxlength="12" placeholder="調査員">
   <div class="row" style="margin:12px 0"><button class="primary" id="coopHost">部屋を作る</button></div>
@@ -319,10 +547,9 @@ select{font:14px var(--ui);color:var(--ink);background:rgba(0,0,0,.3);border:1px
 </div>
 
 <div id="fade"></div>
-<div id="loading"><div class="box">
-  <div class="t">The・Island</div>
+<div id="loading"><div class="survey">SOUTH SHORE　 /　 07</div><h1><span>The</span> Island</h1><div class="box">
   <div class="bar"><i id="lbar"></i></div>
-  <div class="msg" id="lmsg">準備中…</div>
+  <div class="msg" id="lmsg">準備中…</div><button id="retry" hidden onclick="location.reload()">再読み込み</button><a class="classic" style="justify-self:start" href="classic.html">旧版で遊ぶ ↗</a>
 </div></div>
 <script>if(matchMedia("(pointer: coarse)").matches||"ontouchstart" in window)document.body.classList.add("touch");</script>
 <script src="../assets/vendor/peerjs.min.js" defer></script>

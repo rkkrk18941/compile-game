@@ -1,0 +1,706 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#07191b">
+<title>逃走撮影 ｜ THE ISLAND</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+:root{color-scheme:dark;--paper:#fff8dc;--gold:#ffce75;--mint:#acf2dc;--r:17px;--top:max(16px,env(safe-area-inset-top));--bottom:max(16px,env(safe-area-inset-bottom));--side:max(18px,env(safe-area-inset-left),env(safe-area-inset-right));--type:"SFMono-Regular",Consolas,monospace}
+html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none;touch-action:none;user-select:none;-webkit-user-select:none;background:#061215;color:var(--paper);font:15px/1.5 "Hiragino Sans","Yu Gothic UI","Meiryo",sans-serif}
+[hidden]{display:none!important}
+iframe,#screen,#load,#pause,#report,#flash,#veil,#glass{position:fixed;inset:0;width:100%;height:100%;border:0}
+iframe,#glass,#flash,#veil{pointer-events:none}
+button,a{font:inherit;color:inherit;font-weight:700;cursor:pointer;touch-action:manipulation;text-decoration:none}
+button{border:1px solid #ffffff55;padding:11px 16px;background:#102327c7;border-radius:7px}
+button:focus-visible,a:focus-visible{outline:2px solid #fff;outline-offset:3px}
+button:active{transform:scale(.97)}
+button:hover,a:hover{filter:brightness(1.14)}
+#load,#pause{z-index:8;background:radial-gradient(ellipse at 50% 40%,#163739,#041014 84%);display:grid;place-content:center;text-align:center;padding:24px}
+#pause{background:#031013db;backdrop-filter:blur(6px)}
+#load h1,#pause h2,#report h2{font:600 clamp(30px,5vw,55px)/1.22 "Yu Mincho",serif;letter-spacing:.07em;margin:12px 0}
+#load p,#pause p{margin:8px 0 24px}
+#load a,#pause a{display:block;margin-top:19px;font-size:12px;text-decoration:underline}
+#load div{height:2px;background:#fff3;width:min(295px,82vw);margin:auto}
+#load i{display:block;height:100%;background:var(--gold);transition:width .3s}
+#screen{cursor:crosshair;touch-action:none;-webkit-touch-callout:none}
+#veil{background:linear-gradient(#001013a6,transparent 25%,transparent 58%,#001316c2),radial-gradient(ellipse,transparent 46%,#020d1175)}
+#glass{box-shadow:inset 0 0 15vmin rgba(195,35,9,var(--heat,0))}
+#flash{background:white;opacity:0;z-index:5}
+header{position:absolute;top:var(--top);left:var(--side);right:var(--side);display:flex;align-items:flex-start;justify-content:space-between;gap:9px;text-shadow:0 2px 6px #000a}
+header div:first-child{flex:1}
+sup,.tag{font:700 11px/1.4 var(--type);letter-spacing:.17em;color:var(--gold)}
+header h1{font:600 clamp(19px,2.35vw,32px) "Yu Mincho",serif;margin:4px 0;letter-spacing:.09em}
+header small{font:12px var(--type);color:#f0f3ec;letter-spacing:.05em}
+header button{width:41px;height:40px;min-width:41px;padding:0;font-size:18px}
+#score{font:bold 19px/1.3 var(--type);margin:0 12px;text-align:right;letter-spacing:.07em}
+#score span{display:block;font:11px var(--type);color:#e2e8e0;letter-spacing:.12em}
+#frame{position:absolute;left:50%;top:48%;transform:translate(-50%,-50%);width:min(62vw,48vh);height:min(56vw,45vh);border:0;color:#ffffecc4}
+#frame i{position:absolute;width:10%;aspect-ratio:1;border-style:solid;border-width:2px 0 0 2px;filter:drop-shadow(0 1px 2px #0007)}
+#frame i:nth-child(2){right:0;transform:rotate(90deg)}
+#frame i:nth-child(3){bottom:0;transform:rotate(-90deg)}
+#frame i:nth-child(4){right:0;bottom:0;transform:rotate(180deg)}
+#frame:after{content:"";position:absolute;width:6px;height:6px;border:1px solid currentColor;left:50%;top:50%;border-radius:50%;transform:translate(-50%,-50%)}
+#aim{position:absolute;left:50%;bottom:calc(100% + 8px);transform:translateX(-50%);color:inherit;font:bold 13px var(--type);letter-spacing:.08em;text-shadow:0 1px 3px #000;white-space:nowrap}
+#dock{position:absolute;bottom:calc(var(--bottom) + 1.1vh);left:50%;transform:translateX(-50%);text-align:center;width:min(550px,94vw)}
+#callout{font-size:clamp(17px,2.05vw,26px);font-weight:800;letter-spacing:.025em;line-height:1.4;text-shadow:0 1px 5px #000,0 2px 18px #000}
+#help{font-size:13px;margin:5px auto 15px;line-height:1.65;text-shadow:0 1px 4px #000,0 1px 11px #000;color:#f8f5e7;white-space:pre-line}
+#charge{position:relative;width:min(307px,83vw);margin:0 auto 13px;height:6px;background:#13292dbd;box-shadow:0 0 0 1px #fffc;display:flex;border-radius:2px}
+#charge b{position:absolute;left:0;width:0;top:0;bottom:0;background:#fff}
+#charge i{position:absolute;top:-3px;bottom:-3px;left:69%;width:25%;background:#fdba36ac;border-left:2px solid #fff0aa;border-right:2px solid #fff0aa}
+#charge:after{content:"";position:absolute;inset:0 0 0 94%;background:#dc4f40}
+#shoot,.solid{display:inline-flex;align-items:center;justify-content:center;gap:13px;color:#101e1c;background:var(--gold);border-color:#fff3c1b0;font-size:16px;min-height:53px;padding:12px clamp(20px,4vw,45px);letter-spacing:.05em;box-shadow:0 3px 14px #0003}
+#shoot{min-width:min(308px,84vw);touch-action:none;cursor:pointer}
+#shoot:before{content:"";width:17px;height:17px;border-radius:50%;border:2px solid currentColor;box-shadow:inset 0 0 0 3px var(--gold);background:currentColor}
+#shoot[data-on="true"]{background:#102127ec;color:var(--gold);border-color:var(--gold)}
+#shoot[data-on="true"]:before{box-shadow:inset 0 0 0 3px #0c2328}
+#dodge{display:flex;justify-content:center;gap:14px}
+#dodge button{width:40%;max-width:186px;min-height:54px;font-size:18px}
+#dodge .safe{background:var(--mint);color:#052720;border-color:white;box-shadow:0 0 28px #5dfdbd55}
+#dodge .danger{border-color:#f1785e;color:#ffb19e;background:#381611cf}
+#clockBar{width:60%;height:5px;background:#fff3;margin:0 auto 14px}
+#clockBar b{display:block;background:var(--mint);height:100%;transform-origin:left}
+#ring{position:absolute;width:32px;height:32px;top:48%;left:50%;margin:-16px;border-radius:50%;border:1px solid #ffd278;opacity:0;pointer-events:none}
+#report{z-index:6;background:#020c0fc2;display:flex;align-items:center;justify-content:center;padding:var(--top) var(--side) var(--bottom);backdrop-filter:blur(7px);overflow:auto;touch-action:pan-y}
+#paper{width:min(1020px,100%);display:grid;grid-template-columns:minmax(0,1.44fr) minmax(278px,1fr);align-items:center;gap:clamp(19px,4vw,55px);margin:auto}
+figure{margin:0;padding:8px;background:#edeadd;color:#142529;box-shadow:0 18px 65px #0007;transform:rotate(-1deg);align-self:center;min-width:0}
+#plate{display:block;width:100%;max-height:59vh;background:#122020;object-fit:contain}
+figcaption{padding:12px 6px 6px;display:flex;justify-content:space-between;gap:8px;letter-spacing:.08em;font:bold 12px var(--type)}
+#report h2{font-size:clamp(26px,3.7vw,44px);margin:8px 0}
+#reason{color:#d6e4de;margin:5px 0 14px;font-size:14px;white-space:pre-line}
+#record{font:bold 20px var(--type);letter-spacing:.05em;color:var(--gold);margin-bottom:14px}
+#next,#retryShot{width:100%;margin:4px 0}
+#links{display:flex;align-items:center;gap:18px;margin-top:14px;color:#e1e5de;font-size:13px}
+#links a{text-decoration:underline;text-underline-offset:4px}
+#roll{display:flex;gap:8px;margin-top:16px}
+#roll button{padding:2px;max-width:30%;font:12px var(--type);border-radius:2px}
+#roll img{display:block;width:79px;height:45px;object-fit:cover;max-width:100%}
+#roll button.active{border-color:var(--gold);color:var(--gold)}
+@media(max-aspect-ratio:1/1){
+  #paper{display:flex;flex-direction:column;width:min(520px,100%);gap:16px;align-items:stretch}
+  figure{width:100%}#plate{max-height:36dvh;width:100%;object-fit:contain}
+  #links{margin-top:9px}#roll{margin-top:9px}#roll img{height:32px}
+  header h1{font-size:20px}header small{font-size:11px}
+  #score{font-size:16px;margin:0}
+  header .tag{font-size:10px}
+  #help{font-size:12px;max-width:95vw}
+  #dock{bottom:calc(var(--bottom) + 4vh)}
+  #report h2{margin:4px 0;font-size:27px}#reason{font-size:13px;margin-bottom:8px}
+  #record{font-size:17px;margin-bottom:4px}
+  #next,#retryShot{min-height:44px;padding:9px}
+}
+@media (max-height:520px) and (orientation:landscape){
+  :root{--top:9px;--bottom:9px;--side:16px}
+  #dock{bottom:var(--bottom)}#callout{font-size:16px}#help{font-size:12px;margin:1px 0 5px}
+  #shoot,#dodge button{min-height:39px;padding:6px 18px;font-size:14px}
+  #dodge{gap:9px}#charge,#clockBar{margin-bottom:8px;height:4px}
+  header h1{font-size:17px}header small{font-size:10px}
+  #frame{height:35vh;top:44%;width:43vh}
+  #report h2{font-size:25px;margin:5px 0}#reason{margin:3px 0 7px;font-size:12px}
+  #record{margin-bottom:4px;font-size:16px}#next,#retryShot{min-height:36px;padding:6px 12px;font-size:13px}
+  #links,#roll{margin-top:7px}#roll img{height:28px}
+}
+
+/* In motion, keep the middle of the course free. */
+#progress{position:absolute;top:0;left:0;width:100%;height:4px;background:#071a1f90}
+#progress i,#danger i{display:block;width:100%;height:100%;transform-origin:left;background:var(--mint)}
+#danger{position:absolute;left:var(--side);top:calc(var(--top) + 87px);font:bold 14px var(--type);text-shadow:0 1px 6px #000}
+#danger div{width:min(145px,34vw);height:5px;border-radius:5px;overflow:hidden;margin:6px 0;background:#08131bd9}
+#shots{color:#fff7db;font-size:12px}
+#cue{position:absolute;top:27%;left:50%;transform:translate(-50%,-50%);background:#051114b8;border-left:3px solid var(--mint);color:var(--mint);font-size:clamp(15px,2.5vw,23px);letter-spacing:.04em;padding:5px 12px;font-weight:800;white-space:nowrap;pointer-events:none}
+#dodge{gap:clamp(8px,2vw,18px)}
+#dodge #shoot{min-width:0;width:clamp(142px,37vw,208px);padding:5px 7px;white-space:nowrap;font-size:15px;touch-action:none}
+#dodge button:not(#shoot){width:clamp(66px,19vw,108px);min-height:57px;border-radius:12px;font:bold 21px var(--type);background:#0a1b21c4;border-color:#fffffda8;touch-action:none}
+#dodge button.safe:not(#shoot){background:#b0fce4;color:#18332d}
+#dock:has(#go[hidden]) #help{margin:4px auto 10px;font-size:12px}
+#dock:has(#go[hidden]) #callout{font-size:clamp(16px,2vw,21px)}
+#go{min-width:min(245px,74vw)}
+#veil{background:linear-gradient(#041920bf,transparent 25%,transparent 57%,#001316c9),radial-gradient(ellipse,transparent 51%,#020d1160)}
+#frame{top:46%;height:min(66vw,53vh)}
+#frame i{width:8%}
+@media (orientation:portrait){#danger{top:calc(var(--top) + 78px)}#dock{bottom:calc(var(--bottom) + 1vh)}#cue{top:26%}#dodge button{padding:5px 9px}}
+@media(max-height:520px) and (orientation:landscape){
+  #danger{top:calc(var(--top) + 68px);font-size:12px}
+  #dodge button:not(#shoot),#dodge #shoot{min-height:41px}
+  #dock:has(#go[hidden]) #help{display:none}
+  #callout{margin-bottom:5px}#cue{top:21%}
+  #frame{top:44%;height:43vh}#dock{width:90vw}
+}
+</style>
+</head>
+<body>
+<iframe id="island" title="南岸の調査拠点" src="./?scene=lastshot" inert tabindex="-1" aria-hidden="true"></iframe>
+<div id="load"><span class="tag">THE ISLAND　 /　 FIELD CAMERA</span><h1>逃走撮影</h1><p id="loadingText">島の脱出ルートを読み込んでいます</p><div><i id="bar"></i></div><a href="./">本編へ戻る</a></div>
+<main id="screen" hidden>
+  <div id="veil"></div><div id="glass"></div>
+  <header><div><span class="tag" id="seq"></span><h1 id="target"></h1><small id="loc"></small></div>
+    <div id="score"><span>合計点</span><b id="sum">0000</b></div>
+    <button id="sound" aria-label="音を切り替える">♪</button><button id="stop" aria-label="一時停止">Ⅱ</button>
+  </header>
+  <div id="progress" hidden><i></i></div>
+  <div id="danger" hidden><b id="gap"></b><div><i></i></div><span id="shots"></span></div>
+  <div id="cue" hidden></div>
+  <div id="frame"><i></i><i></i><i></i><i></i><b id="aim"></b></div><div id="ring"></div>
+  <section id="dock">
+    <div id="callout"></div><div id="help"></div>
+    
+    <button id="go" class="solid">逃げる　→</button>
+    <div id="dodge" hidden><button id="left" aria-label="左へ">◀</button><button id="shoot">振り向く</button><button id="right" aria-label="右へ">▶</button></div>
+  </section>
+</main>
+<div id="flash"></div>
+<aside id="pause" hidden><span class="tag">THE ISLAND　 /　 FIELD CAMERA</span><h2>一時停止</h2><p>左右に動いて、赤い柵をかわせ。<br>走りながら長押しで振り向き、離して撮影。<br>撮影中は足が遅くなる。</p><button class="solid" id="resume">再開する</button><a href="./">本編に戻る</a></aside>
+<section id="report" hidden><div id="paper">
+  <figure><img id="plate" alt="直前の撮影記録" draggable="false"><figcaption><span id="label"></span><span id="distance"></span></figcaption></figure>
+  <article><span class="tag" id="out"></span><h2 id="headline"></h2><div id="reason"></div><div id="record"></div>
+    <button id="next" class="solid"></button><button id="retryShot">再挑戦</button>
+    <div id="links"><a id="download" download>写真を保存</a><a href="./">本編に戻る</a></div>
+    <div id="roll"></div>
+  </article>
+</div></section>
+<script>
+
+"use strict";
+const $=id=>document.getElementById(id), {sin,cos,PI,min,max,abs,exp,hypot}=Math;
+const clamp=(v,lo=0,hi=1)=>max(lo,min(hi,v)),mix=(a,b,k)=>a+(b-a)*k;
+const rounds=[
+  {id:"denkui",name:"デンクイ",where:"南岸の樹林橋",time:.319,len:208,pace:11.6,high:1.54,scale:1.23,action:"strike",text:"電波に気づいた。撮れたら、すぐ前を向け。"},
+  {id:"numa",name:"ヌマカクシ",where:"潮だまりの桟橋",time:.673,len:240,pace:13,high:.39,scale:1.39,action:"lunge",text:"水面から飛び出す瞬間を狙え。"},
+  {id:"kurohami",name:"クロハミ",where:"夕闇の密林",time:.716,len:278,pace:14,high:1,scale:1.48,action:"pounce",text:"耳を広げたら、次の一歩で跳んでくる。"}
+];
+const album=[null,null,null],routes=[],laneWidth=1.43;
+let g,E,cam,rig,round,bridge,actors,track,runner,stage=0,phase="loading",paused=false,gameTime=0;
+let course,clock=0,s=0,lane=0,side=0,sideV=0,gap=0,speed=0,face=false,enemySide=0;
+let best=null,lastPhoto=null,pending=null,burn=0,stun=0,shock=0,bonus=0,chain=0,bumps=0,perfect=0,gateNo=0;
+let display="",notice="",ttl=0,nextCall=0,focusTime=0,hitTime=0,shotCooldown=0,caught=false;
+const vec=(x,y,z)=>new g.lz.constructor(x,y,z);
+const put=(dst,p)=>dst.set(p.x,p.y,p.z);
+const seedRandom=s=>()=>((s=Math.imul(s,1664525)+1013904223>>>0)/4294967296);
+const timing={};
+function words(id,v){const node=$(id);if(node.textContent!==v)node.textContent=v;}
+function flag(id,on){$(id).hidden=!on;}
+function say(what,duration=1){notice=what;ttl=duration;}
+function pulse(col,duration=.28){
+  const f=$("flash");f.style.background=col;
+  f.animate([{opacity:.82},{opacity:0}],{duration:duration*1000});
+}
+function pathData(index){
+  const len=rounds[index].len,road=[],terrain=g.terrain;
+  let coast=[];
+  // Follow the real shoreline at the second crossing.
+  if(index===1){
+    for(let i=-82;i<=len+86;i++){
+      let x=102+i,z=667;
+      while(z>115&&terrain.heightAt(x,z)<.12)z-=2;
+      coast[i]=z;
+    }
+  }
+  for(let i=-48;i<=len+48;i++){
+    let x,z;
+    if(!index){x=-56+6*sin(i*.042)+i*.095;z=112+i;}
+    if(index===1){
+      x=102+i;
+      let t=0;
+      for(let j=-26;j<=26;j++)t+=coast[i+j]*(27-abs(j))/729;
+      z=t+2+5*sin(i*.055);
+    }
+    if(index===2){x=81+6*sin(i*.045)-.45*i;z=46+i;}
+    const y=max(...[-3,0,3].map(d=>terrain.heightAt(x+d,z)),terrain.heightAt(x,z-3),terrain.heightAt(x,z+3),0);
+    road[i]={x,y:y+(index===1?1.18:1.68),z};
+  }
+  for(let i=-47;i<len+48;i++){
+    const p=road[i],a=road[i-1],b=road[i+1],n=hypot(b.x-a.x,b.z-a.z);
+    p.fx=(b.x-a.x)/n;p.fz=(b.z-a.z)/n;
+    p.top=p.y;
+    for(let j=max(-48,i-23);j<=min(len+48,i+23);j++)p.top=max(p.top,road[j].y-abs(j-i)*.135);
+  }
+  for(let i=-39;i<len+40;i++){
+    road[i].h=0;
+    for(let j=-6;j<=6;j++)road[i].h+=road[i+j].top*(7-abs(j))/49;
+    road[i].h+=.32;
+  }
+  const at=(u,r=0,h=0)=>{
+    u=clamp(u,-37,len+37);const k=Math.floor(u),t=u-k,a=road[k],b=road[k+1],fx=mix(a.fx,b.fx,t),fz=mix(a.fz,b.fz,t);
+    return {x:mix(a.x,b.x,t)-fz*r,y:mix(a.h,b.h,t)+h,z:mix(a.z,b.z,t)+fx*r,fx,fz};
+  };
+  return {at,len,road};
+}
+function clearPaths(){
+  // Remove trees intersecting the camera or a bridge from the trial's draw lists.
+  const key=(x,z)=>Math.floor(x/5)+","+Math.floor(z/5),bins=new Map();
+  for(const route of routes)for(let i=-25;i<route.len+30;i+=2){
+    const p=route.at(i);
+    for(let x=-2;x<=2;x++)for(let z=-2;z<=2;z++){
+      const id=key(p.x+5*x,p.z+5*z);
+      if(!bins.has(id))bins.set(id,[]);bins.get(id).push(p);
+    }
+    if(i%8===-1||i%8===7)g.ground.exclude.push({x:p.x,z:p.z,r:4.8});
+  }
+  for(const sp of g.foliage.species){
+    const rad=/buttress|canopy/.test(sp.def.id)?8.8:5.55;
+    for(const [id,list] of sp.cells)sp.cells.set(id,list.filter(k=>{
+      const p=sp.instances[k];return !bins.get(key(p.x,p.z))?.some(t=>hypot(t.x-p.x,t.z-p.z)<rad);
+    }));
+  }
+}
+function buildBridge(path,index){
+  const rand=seedRandom(71+index),base=g.field.traces,lamp=g.field.beacons[0].lamp;
+  const Mesh=base.constructor,Geo=base.geometry.constructor,Attr=base.geometry.attributes.position.constructor;
+  const Surface=lamp.material.constructor,Flat=base.material.constructor;
+  const boxes=[],at=path.at;
+  // One pair of draw calls per section, including railings and navigation lights.
+  for(let a=-24;a<path.len+24;a+=24){
+    const buffers=[{p:[],c:[],idx:[]},{p:[],c:[],idx:[]}];
+    function panel(pts,color,l=1,glow=0){
+      const b=buffers[glow],n=b.p.length/3;
+      for(const [u,x,y] of pts){const q=at(u,x,y);b.p.push(q.x,q.y,q.z);b.c.push(color[0]*l,color[1]*l,color[2]*l);}
+      b.idx.push(n,n+1,n+2,n,n+2,n+3);
+    }
+    function box(u,x,y,zspan,width,height,c,l=1,hot=0){
+      const pts=[];
+      for(let i=0;i<8;i++)pts.push([u+(i&1?.5:-.5)*zspan,x+(i&2?.5:-.5)*width,y+(i&4?.5:-.5)*height]);
+      let k=0;
+      for(const side of [[4,5,7,6],[0,2,3,1],[0,4,6,2],[1,3,7,5],[0,1,5,4],[2,6,7,3]])
+        panel(side.map(i=>pts[i]),c,l*[1,.29,.81,.71,.61,.63][k++],hot);
+    }
+    const deck=index===1?[.29,.217,.142]:[.203,.143,.088],beam=[.078,.069,.053],iron=[.052,.082,.079],gold=[.86,.394,.071],aqua=[.13,1.15,.87];
+    for(let i=a;i<a+24;i++){
+      for(let k=0;k<3;k++){
+        const u=i+(k+.5)/3;
+        const v=.63+.58*rand();
+        box(u,0,-.059,.327,5.24,.105,deck,v);
+        if(k===1)for(const j of [-1,1])box(u,j*1.96,.001,.034,.057,.009,iron);
+      }
+      for(const j of [-1,1]){
+        box(i+.5,j*2.52,.063,1.01,.16,.144,beam);
+        box(i+.5,j*2.59,.886,1.02,.066,.082,iron);
+        box(i+.5,j*2.59,.45,1.02,.025,.025,iron);
+        if(i%2===0)box(i+.5,j*2.31,.008,.86,.085,.008,gold);
+        if(i%3===0){
+          box(i,j*2.59,-1,.134,.162,4,beam);
+          box(i,j*2.59,.868,.156,.188,.183,gold);
+          if(i%6===0)box(i,j*2.59,.98,.17,.179,.065,aqua,.82,1);
+        }
+      }
+      if(i%12===0&&i>0)for(const j of [-1,1])panel([[i,0,.015],[i-.57,j*.63,.015],[i-.72,j*.63,.015],[i-.15,0,.015]],gold,1.25);
+    }
+    if(a<=path.len&&a+24>path.len){
+      for(const j of [-1,1]){
+        box(path.len,j*2.38,2,.25,.26,4.1,iron);box(path.len-.14,j*2.38,2,.035,.075,3.91,aqua,1.6,1);
+      }
+      box(path.len,0,3.92,.24,5.04,.3,iron);box(path.len-.14,0,3.92,.03,4.85,.093,aqua,1.55,1);
+      for(let j=0;j<16;j++)box(path.len-(j%2)*.3,-2.25+j*.3,.02,.29,.293,.019,aqua,1.12,1);
+    }
+    for(let k=0;k<2;k++){
+      const b=buffers[k];if(!b.idx.length)continue;
+      const geo=new Geo();geo.setAttribute("position",new Attr(new Float32Array(b.p),3));geo.setAttribute("color",new Attr(new Float32Array(b.c),3));
+      geo.setIndex(b.idx);geo.computeVertexNormals();geo.computeBoundingSphere();
+      const mat=k?new Flat({vertexColors:true,side:2}):new Surface({vertexColors:true,roughness:.78,side:2});
+      const mesh=new Mesh(geo,mat);mesh.receiveShadow=true;mesh.castShadow=false;mesh.name="coastal crossing";
+      E.scene.add(mesh);boxes.push({mesh,a});
+    }
+  }
+  return boxes;
+}
+function obstruction(s,blocked){
+  const lamp=g.field.beacons[0].lamp,base=g.field.traces,Geo=base.geometry.constructor,Attr=base.geometry.attributes.position.constructor;
+  const a=course.at(s),group=new g.fauna.group.constructor();
+  const parts=[{p:[],c:[]},{p:[],c:[]}];
+  // Local lateral axis points camera-right, the runner advances down -Z.
+  group.position.set(a.x,a.y,a.z);group.rotation.y=Math.atan2(-a.fx,-a.fz);
+  const crate=(x,y,z,w,h,d,angle,color,glow=0)=>{
+    const p=[],b=parts[glow];
+    for(let i=0;i<8;i++){
+      const dx=(i&1?.5:-.5)*w,dy=(i&2?.5:-.5)*h;
+      p.push([x+cos(angle)*dx-sin(angle)*dy,y+sin(angle)*dx+cos(angle)*dy,z+(i&4?.5:-.5)*d]);
+    }
+    for(const i of [0,2,1,1,2,3,4,5,6,5,7,6,0,1,4,1,5,4,2,6,3,3,6,7,0,4,2,2,4,6,1,3,5,3,7,5]){b.p.push(...p[i]);b.c.push(...color);}
+  };
+  const orange=[.84,.141,.033],warn=[2,.057,.009],rubber=[.026,.039,.042],mint=[.086,1.65,1.04];
+  for(const j of [-1,1]){
+    const x=laneWidth*j;
+    if(j===blocked){
+      for(const l of [-1,1]){
+        crate(x+l*.83,.66,0,.135,1.31,.19,0,rubber);
+        crate(x+l*.83,.102,0,.285,.22,.93,0,rubber);
+        crate(x+l*.83,1.32,0,.169,.12,.21,0,warn,1);
+      }
+      crate(x,.73,0,2.32,.83,.14,0,orange);
+      crate(x,.73,.085,2.19,.71,.054,0,rubber);
+      for(const k of [-1,1]){
+        crate(x,.73,.14,.94,.11,.06,.74*k,warn,1);
+        for(let i=0;i<3;i++)crate(x+k*(.535+i*.207),.73,.13,.12,.48,.04,-k*.45,orange,1);
+      }
+    }else{
+      for(const k of [-1,1]){
+        crate(x+k*.74,.31,.01,.064,.6,.084,0,mint,1);
+        for(let i=0;i<3;i++)crate(x+k*.26,.035,.55+i*.52,.63,.026,.124,0,mint,1);
+        crate(x+k*.193,.38,.05,.56,.102,.065,-k*.69,mint,1);
+      }
+    }
+  }
+  parts.forEach((b,i)=>{
+    const geo=new Geo();geo.setAttribute("position",new Attr(new Float32Array(b.p),3));geo.setAttribute("color",new Attr(new Float32Array(b.c),3));geo.computeVertexNormals();
+    const Material=i?base.material.constructor:lamp.material.constructor;
+    const o=new base.constructor(geo,new Material({vertexColors:true,side:2}));o.castShadow=!i;group.add(o);
+  });
+  E.scene.add(group);
+  return {s,blocked,group};
+}
+
+
+// Sound starts on the first gesture. No remote assets or autoplay.
+let audio,master,bed,muted=false;
+function soundOn(){
+  if(muted)return;
+  try{
+    if(!audio){
+      audio=new (window.AudioContext||window.webkitAudioContext)();
+      master=audio.createGain();master.gain.value=.6;master.connect(audio.destination);
+      const buf=audio.createBuffer(1,2*audio.sampleRate,audio.sampleRate),t=buf.getChannelData(0);
+      for(let i=0;i<t.length;i++)t[i]=Math.random()*2-1;
+      const src=audio.createBufferSource(),f=audio.createBiquadFilter();
+      src.buffer=buf;src.loop=true;bed=audio.createGain();bed.gain.value=0;
+      f.type="lowpass";f.frequency.value=770;src.connect(f);f.connect(bed);bed.connect(master);src.start();
+    }
+    audio.resume();master.gain.value=.6;
+  }catch{}
+}
+function note(hz,end,time=.12,vol=.11,wave="sine",delay=0){
+  if(!master||muted)return;
+  const t=audio.currentTime+delay,o=audio.createOscillator(),v=audio.createGain();
+  o.type=wave;o.frequency.setValueAtTime(hz,t);o.frequency.exponentialRampToValueAtTime(end,t+time);
+  v.gain.setValueAtTime(.0001,t);v.gain.exponentialRampToValueAtTime(vol,t+.009);v.gain.exponentialRampToValueAtTime(.0001,t+time);
+  o.connect(v);v.connect(master);o.start(t);o.stop(t+time+.03);
+}
+function growl(){
+  for(const v of [.97,1,1.04])note((stage===0?132:82)*v,39*v,.68,.052,"sawtooth");
+}
+function turnOn(){
+  if(phase!=="run"||paused||face||shotCooldown>0)return;
+  face=true;focusTime=0;timing.beat=0;
+  note(380,760,.096,.079);
+}
+function showShot(){
+  if(!face||phase!=="run")return;
+  face=false;shotCooldown=.3;
+  if(focusTime<.07)return;
+  const rare=burst()>.62, close=gap<5.4;
+  const rating=Math.round(150+clamp((15-gap)/12.95)*690+(rare?215:0)+(close?90:0));
+  pending={d:gap,points:rating,stage,rare,close};
+  note(1200,190,.058,.098,"square");note(860,260,.083,.075,"triangle",.085);
+  pulse("#fff7df",.17);
+}
+function capture(o){
+  // Called immediately after the WebGL draw, while its color buffer is valid.
+  const src=E.renderer.domElement,c=document.createElement("canvas");
+  const ratio=min(1,1440/max(src.width,src.height));
+  c.width=max(1,Math.round(src.width*ratio));c.height=max(1,Math.round(src.height*ratio));
+  c.getContext("2d").drawImage(src,0,0,c.width,c.height);
+  try{o.url=c.toDataURL("image/jpeg",.91);}catch{o.url=null;}
+  lastPhoto=o;
+  if(!best||best.points<o.points)best=o;
+  say((o.rare?"躍動の瞬間　":o.close?"超接写　":"撮影　")+"+"+o.points,1.2);
+}
+function burst(){
+  const p=(clock+(stage===1?.34:.12))%(stage===2?3.28:4.1);
+  return sin(PI*clamp((p-1.06)/1.45));
+}
+function choose(dir){
+  if(phase!=="run"||paused)return;
+  if(lane!==dir){lane=dir;note(230,82,.09,.12,"triangle");}
+}
+function free(group){
+  E.scene.remove(group);
+  group.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose();}});
+}
+function reset(index){
+  if(rig)E.scene.remove(rig.root);
+  if(actors)for(const a of actors)free(a.group);
+  if(bridge)for(const part of bridge)free(part.mesh);
+  quick=0;stage=index;round=rounds[index];course=routes[index];phase="ready";paused=false;g.paused=false;
+  rig=g.kit.faunaRig(round.id);E.scene.add(rig.root);rig.root.scale.setScalar(round.scale);
+  E.setTime(round.time);E.canopyAtCamera=0;E.flash=0;
+  bridge=buildBridge(course,stage);actors=[];
+  const n=stage===0?6:stage===1?8:10;
+  let sign=1,repeat=0;
+  for(let i=0;i<n;i++){
+    if(i>0){
+      if(i===1||repeat||Math.random()<.68){sign=-sign;repeat=0;}else repeat++;
+    }
+    actors.push(obstruction(35+(round.len-51)*i/(n-1),sign));
+  }
+  clock=0;s=0;lane=0;side=0;sideV=0;gap=8.7;speed=0;enemySide=0;gateNo=0;face=false;
+  bonus=chain=burn=stun=shock=ttl=shotCooldown=bumps=perfect=hitTime=focusTime=0;
+  best=null;lastPhoto=null;pending=null;caught=false;
+  timing.foot=0;timing.beat=0;timing.cry=1;
+  flag("report",false);flag("pause",false);flag("screen",true);flag("go",true);flag("dodge",false);
+  flag("progress",false);flag("danger",false);flag("cue",false);flag("frame",true);
+  words("seq","THE ISLAND   /   0"+(index+1)+" — 03");words("target",round.name);words("loc",round.where);
+  words("aim","●   "+round.len+" m");words("sum",String(total()).padStart(4,"0"));
+  words("callout","1枚撮って、逃げ切れ。");
+  words("help",index===0?"赤い柵を左右にかわす。長押しで振り返り、離して撮影。":round.text);
+  words("go",stage===0?"走り出す　→":"逃走開始　→");
+  $("glass").style.setProperty("--heat",0);
+  setCam(.016);
+}
+function run(){
+  if(phase!=="ready")return; soundOn();growl();
+  phase="run";gap=10.8;speed=round.pace*.78;face=false;
+  flag("frame",false);flag("go",false);flag("dodge",true);flag("progress",true);flag("danger",true);
+  words("target",round.where);words("loc","");words("seq","逃走撮影   /   0"+(stage+1)+" — 03");
+  words("help","");say("青緑の側へ！",1.25);
+}
+function total(){return album.reduce((n,v)=>n+(v?.score||0),0);}
+function currentScore(){return bonus+(best?.points||0);}
+function end(lost){
+  phase="report";face=false;g.paused=true;flag("screen",false);flag("report",true);
+  if(bed)bed.gain.value=0;
+  const win=!lost&&!!best, all=win&&stage===2;
+  if(win){
+    const score=currentScore();if(!album[stage]||album[stage].score<score)album[stage]={...best,score};
+    for(let i=0;i<3;i++)note([523,659,988][i],[523,659,988][i],.43,.096,"sine",.1*i);
+  }else{note(180,39,.54,.21,"triangle");}
+  const got=best||lastPhoto;
+  function selectShot(o){
+    const spec=rounds[o.stage];
+    if(o.url){$("plate").src=o.url;$("download").href=o.url;$("download").download="Island-"+spec.id+"-"+o.points+".jpg";}
+    else $("plate").removeAttribute("src");
+    flag("download",!!o.url&&o.points>0);
+    words("label",spec.name+"　"+(o.points?o.rare?"躍動の瞬間":o.close?"超接写":"撮影記録":"最終映像"));
+    words("distance",o.d.toFixed(1)+" m"+(o.points?"  /  "+o.points+" pt":""));
+    for(const btn of $("roll").children)btn.classList.toggle("active",+btn.dataset.stage===o.stage);
+  }
+  const heading=lost?"追いつかれた。":!best?"写真がない！":all?"3枚、生還。":bumps===0?"無傷で突破！":"逃走成功！";
+  words("out","0"+(stage+1)+"   /   "+round.where+"　"+Math.round(s)+" m");
+  words("headline",heading);
+  let reason=lost?(gap<2.2&&stun>.1?"柵にぶつかって足が止まった。青緑の矢印に合わせて左右へ。":"近づきすぎた。残り4 mでシャッターを離し、前を向こう。"):!best?"走っている間に「振り向く」を長押し。離せば1枚撮れる。":("ベストショット "+best.points+" 点　回避 "+bonus+" 点\n"+perfect+" 回回避　衝突 "+bumps+" 回");
+  if(all){
+    const name="island.lastshot.best.v1";let prev=0;
+    try{prev=+localStorage.getItem(name)||0;if(total()>prev)localStorage.setItem(name,total());}catch{}
+    reason+="\n"+(total()>prev?"自己ベスト更新！":"自己ベスト "+prev+" 点");
+  }
+  words("reason",reason);
+  words("record",win?(all?"合計 "+total()+" 点":currentScore()+" 点"):(best?"撮影成功　持ち帰り失敗":"再挑戦でこの区間から"));
+  flag("next",win);words("next",all?"最初から挑む　↻":"次の区間　"+rounds[(stage+1)%3].name+"　→");
+  words("retryShot",win?"この区間を撮り直す":"すぐ再挑戦　↻");
+  $("retryShot").className=win?"":"solid";
+  $("roll").replaceChildren();
+  if(all)for(const shot of album){
+    if(!shot?.url)continue;
+    const b=document.createElement("button"),i=document.createElement("img");i.src=shot.url;i.alt=rounds[shot.stage].name;
+    b.appendChild(i);b.append(shot.score+" pt");b.dataset.stage=shot.stage;b.onclick=()=>selectShot(shot);$("roll").appendChild(b);
+  }
+  if(got)selectShot(got);
+  $("report").scrollTop=0;
+}
+function step(dt){
+  if(paused||phase==="report")return;
+  gameTime+=dt;
+  if(phase==="run"){
+    clock+=dt;ttl-=dt;shotCooldown-=dt;
+    if(face)focusTime+=dt;
+    stun=max(0,stun-dt);burn=max(0,burn-dt);shock=max(0,shock-dt*2.5);
+    const prev=side;side=mix(side,lane*laneWidth,1-exp(-dt*12));sideV=mix(sideV,(side-prev)/max(.001,dt),1-exp(-dt*15));
+    const boost=burn>0?1.19:1, pace=round.pace*(stun>0?.43:face?.71:boost);
+    speed=mix(speed,pace,1-exp(-dt*8));s=min(round.len,s+speed*dt);
+    const chase=round.pace-(gap<6?1.45:.61)+sin(clock*2.2+stage)*.54+burst()*(.57+stage*.34);
+    gap=min(14,gap+(speed-chase)*dt);
+    const gate=actors[gateNo];
+    if(gate&&s>=gate.s-.4){
+      gateNo++;
+      if(side*gate.blocked>-.44){
+        gate.group.rotation.z=-gate.blocked*.26;gate.group.position.y-=.58;
+        bumps++;chain=0;stun=.48;burn=0;shock=1;
+        gap-=1.15;speed=round.pace*.38;lane=-gate.blocked;
+        note(105,22,.29,.37,"sawtooth");pulse("#cc421c",.27);say("衝突！　追いつかれる",.84);
+      }else{
+        perfect++;chain++;const add=35+min(5,chain)*10;
+        bonus+=add;burn=.55;gap=min(14,gap+.62);
+        say(chain>1?chain+" 連続回避　+"+add:"回避　+"+add,.7);
+        note(530+min(5,chain)*71,990,.13,.083);
+      }
+    }
+    if((timing.foot-=dt)<0){
+      note(115,36,.092,.132,"triangle");timing.foot=clamp(2.23/max(speed,1),.14,.25);
+    }
+    if((timing.beat-=dt)<0&&gap<7){
+      note(74,39,.17,.19);note(60,42,.13,.136,"sine",.142);timing.beat=.31+gap*.055;
+    }
+    if((timing.cry-=dt)<0){if(gap<7)growl();timing.cry=1.93;}
+    if(bed)bed.gain.value=.07+speed*.011;
+    if(gap<=2.05){gap=2.05;phase="caught";hitTime=0;caught=true;face=false;shock=1;growl();pulse("#d34019",.38);}
+    else if(s>=round.len){phase="escape";hitTime=0;face=false;}
+  }else if(phase==="caught"||phase==="escape"){
+    hitTime+=dt;shock=max(0,shock-dt*2);
+    if(hitTime>.76&&lastPhoto&&!pending){end(caught);return;}
+  }
+  setCam(dt);
+  if(phase==="run")hud();
+}
+function setCam(dt){
+  const start=phase==="ready",lost=phase==="caught",back=start||lost||face||!!pending;
+  const a=course.at(s,side);
+  const target=face?side:side*.86;
+  enemySide=mix(enemySide,target,1-exp(-dt*3.3));
+  rig.root.visible=back||distant();
+  function distant(){return gap>8;}
+  const d=start?6.8+.86*sin(gameTime*1.2):lost?max(1.78,2.65-hitTime*3):gap;
+  const critter=course.at(s-d,enemySide+(start?.48:.34)*sin(gameTime*2.9));
+  const motion=lost?round.action:start?(sin(gameTime*1.6)>.62?"listen":"idle"):burst()>.57?round.action:"run";
+  rig.tick(dt,motion,stage===0?1.35:1.19);
+  put(rig.root.position,critter);
+  rig.root.rotation.y=Math.atan2(a.x-critter.x,a.z-critter.z)+(start?.43*sin(gameTime*.78):.069*sin(gameTime*6));
+  rig.root.position.y+=start?0:(stage===2?.55:stage===1?.31:.126)*burst();
+  if(stage===1&&start)rig.root.rotation.y+=.86;
+  runner.root.visible=!back;
+  if(!back){
+    runner.setPose({run:1},{run:1},{run:speed/10.8},dt);runner.update(dt);
+    put(runner.root.position,a);
+    runner.root.rotation.y=Math.atan2(a.fx,a.fz)-sideV*.022;
+    runner.root.rotation.x=.091;runner.root.rotation.z=-sideV*.018;
+  }
+  const portrait=cam.aspect<.93;
+  const thump=sin(gameTime*(face?13:19))*(face?.018:.046),jolt=shock*sin(gameTime*57);
+  let from,to;
+  if(back){
+    from=course.at(s,side,stage===1?.74:stage===2?1.35:1.53);
+    from.y+=start?sin(gameTime*2)*.05:thump+.12*jolt;
+    to={x:critter.x,y:rig.root.position.y+round.high*round.scale+(start?-.11:.03),z:critter.z};
+  }else{
+    const wide=portrait?5.4:4.3;
+    from=course.at(s-wide,side*.71,2.34+thump+.107*jolt);
+    to=course.at(s+6.5,side*.59,1.02);
+    if(phase==="escape"){from.y+=hitTime*2;}
+  }
+  put(cam.position,from);cam.lookAt(to.x,to.y,to.z);
+  cam.rotateZ(back?.009*sin(6*gameTime):clamp(-sideV*.009,-.095,.095)+.011*sin(gameTime*9)+.05*jolt);
+  const fov=back?start?(portrait?62:47):lost?79:clamp((portrait?85:62)*6.2/max(d,4),portrait?47:34,portrait?97:82):portrait?84:74+7*burn-5*stun;
+  if(abs(cam.fov-fov)>.1){cam.fov=fov;cam.updateProjectionMatrix();}
+  for(const part of bridge)part.mesh.visible=part.a<s+101&&part.a>s-80;
+  for(const item of actors)item.group.visible=item.s<s+74&&item.s>s-(back?.25:3.7);
+}
+function hud(){
+  const next=actors[gateNo],eta=next?(next.s-s)/max(speed,round.pace*.7):99;
+  const warn=eta<1.82&&eta>0,urgent=gap<4.8;
+  const dir=warn?-next.blocked:0;
+  const aligned=side*dir>.48,rare=burst()>.62;
+  $("glass").style.setProperty("--heat",clamp((7-gap)/5)*.66);
+  $("progress").firstElementChild.style.transform="scaleX("+s/round.len+")";
+  $("danger").querySelector("i").style.transform="scaleX("+clamp((gap-2)/12)+")";
+  $("danger").querySelector("i").style.background=urgent?"#ff7651":"var(--gold)";
+  words("gap",round.name+"  "+gap.toFixed(1)+" m");
+  words("loc",Math.round(speed*3.6)+" km/h　残り "+Math.ceil(round.len-s)+" m");
+  words("shots",best?"写真  "+best.points+" pt":"写真  0 / 1");
+  words("sum",String(total()-(album[stage]?.score||0)+currentScore()).padStart(4,"0"));
+  flag("frame",face);$("frame").style.color=rare?"#ffcb65":"#f9fff7";
+  words("aim",rare?"◆  シャッターチャンス":gap.toFixed(1)+" m");
+  const label=warn&&!aligned?(dir<0?"◀　左へ！":"右へ！　▶"):urgent&&face?"すぐ離して！":ttl>0?notice:face&&rare?"今だ！":"";
+  flag("cue",!!label);words("cue",label);
+  $("cue").style.color=urgent?"#ffb090":"var(--mint)";
+  $("left").classList.toggle("safe",dir<0&&!aligned);
+  $("right").classList.toggle("safe",dir>0&&!aligned);
+  $("shoot").dataset.on=String(face);words("shoot",face?"離して撮る":"振り向く");
+  words("callout",face?(urgent?"離せ！":"近いほど高得点"):warn&&!aligned?"赤い柵をかわせ":!best?"長押しで振り返る　→　離して撮影":gap<5?"走って距離を取れ！":"逃げ切るか、もっと近くで撮るか");
+  words("help",coarse?"左右のボタンかスワイプで回避":"A・D ／ ← → で移動　　スペース長押しで撮影");
+}
+
+
+// Controls. Pausing or losing focus never releases the shutter accidentally.
+const coarse=matchMedia("(pointer: coarse)").matches||"ontouchstart" in window;
+let shotPointer=null, swipe=null, quick=0;
+function pause(flagged){
+  if(phase!=="run"&&phase!=="ready")return;
+  paused=flagged;g.paused=paused;flag("pause",paused);
+  if(paused){face=false;shotPointer=null;swipe=null;quick=0;if(bed)bed.gain.value=0;}
+  else soundOn();
+}
+function release(){
+  if(face&&focusTime<.21){quick=.46;return;}
+  showShot();
+}
+$("go").onclick=run;
+$("sound").onclick=()=>{
+  muted=!muted;words("sound",muted?"×":"♪");
+  if(muted){if(master)master.gain.value=0;}else{soundOn();note(720,870);}
+};
+$("stop").onclick=()=>pause(true);$("resume").onclick=()=>pause(false);
+$("left").onpointerdown=e=>{e.preventDefault();choose(-1);};
+$("right").onpointerdown=e=>{e.preventDefault();choose(1);};
+$("left").onclick=()=>choose(-1);$("right").onclick=()=>choose(1);
+$("shoot").onpointerdown=e=>{
+  if(shotPointer!==null||phase!=="run")return;
+  e.preventDefault();shotPointer=e.pointerId;$("shoot").setPointerCapture(e.pointerId);turnOn();
+};
+$("shoot").onpointerup=e=>{if(e.pointerId===shotPointer){shotPointer=null;release();}};
+$("shoot").onpointercancel=()=>{shotPointer=null;face=false;};
+$("screen").oncontextmenu=e=>e.preventDefault();
+$("screen").onpointerdown=e=>{
+  if(e.target.closest("button")||phase!=="run")return;
+  swipe={x:e.clientX,id:e.pointerId};$("screen").setPointerCapture(e.pointerId);
+};
+$("screen").onpointermove=e=>{
+  if(!swipe||e.pointerId!==swipe.id||abs(e.clientX-swipe.x)<29)return;
+  choose(e.clientX>swipe.x?1:-1);swipe.x=e.clientX;
+};
+$("screen").onpointerup=$("screen").onpointercancel=()=>{swipe=null;};
+addEventListener("keydown",e=>{
+  if(["Space","ArrowRight","ArrowLeft"].includes(e.code))e.preventDefault();
+  if(e.repeat)return;
+  if(e.code==="Escape"||e.code==="KeyP"){pause(!paused);return;}
+  if(paused)return;
+  if(e.code==="ArrowLeft"||e.code==="KeyA")choose(-1);
+  if(e.code==="ArrowRight"||e.code==="KeyD")choose(1);
+  if(e.code==="Space"){if(phase==="ready")run();else turnOn();}
+  if(e.code==="Enter"&&phase==="ready")run();
+  if(e.code==="Enter"&&phase==="report")$( $("next").hidden?"retryShot":"next").click();
+});
+addEventListener("keyup",e=>{if(e.code==="Space")release();});
+document.addEventListener("visibilitychange",()=>{if(document.hidden&&phase==="run")pause(true);});
+addEventListener("blur",()=>{if(phase==="run")pause(true);});
+$("retryShot").onclick=()=>{reset(stage);run();};
+$("next").onclick=()=>{if(stage===2)album.fill(null);reset((stage+1)%3);};
+function setup(game){
+  g=game;E=g.engine;cam=E.camera;
+  const doc=$("island").contentDocument;
+  for(const id of ["title","hud","coast","joy","mbtns","mtop","pcmenu","loading"])doc.getElementById(id).hidden=true;
+  // This isolated view owns the scene and simulation. Never start an expedition or write its save.
+  g.input.enabled=false;g.player.firstPerson=false;g.state="play";
+  g.explorer.root.visible=false;g.heli.root.visible=false;g.world.group.visible=false;g.fauna.group.visible=false;
+  g.ocean.mesh.visible=true;g.grass.group.visible=false;
+  runner=g.explorer;
+  for(let i=0;i<3;i++)routes.push(pathData(i));
+  clearPaths();
+  g.update=dt=>{
+    if(quick>0&&phase==="run"&&!paused&&(quick-=dt)<=0)showShot();
+    step(dt);
+  };
+  const render=E.render.bind(E);
+  E.render=()=>{
+    render();
+    if(pending){const shot=pending;pending=null;capture(shot);}
+    if((phase==="escape"||phase==="caught")&&!lastPhoto&&hitTime>.12){
+      capture({stage,d:gap,points:0,rare:false,close:false});best=null;
+    }
+  };
+  reset(0);
+  flag("load",false);
+}
+function waitForIsland(){
+  const frame=$("island"),child=frame.contentWindow,doc=frame.contentDocument;
+  if(!doc)return;
+  const t=doc.getElementById("lmsg"),bar=doc.getElementById("lbar");
+  if(bar)$("bar").style.width=bar.style.width;
+  if(t)words("loadingText",t.textContent);
+  if(child.__game&&child.__game.kit){
+    try{setup(child.__game);}catch(e){console.error(e);words("loadingText","準備に失敗しました。ページを再読み込みしてください。");}
+    return;
+  }
+  if(t?.textContent.includes("失敗")||performance.now()>120000){
+    words("loadingText","島の読み込みに失敗しました。再読み込みしてください。");return;
+  }
+  requestAnimationFrame(waitForIsland);
+}
+waitForIsland();
+</script></body></html>

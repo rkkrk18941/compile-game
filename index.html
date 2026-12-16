@@ -787,7 +787,7 @@ async function discardCacheExcess(p,title='キャッシュ確認：5枚まで捨
 async function beforeCover(p,l,incoming){
   if(decisionActor()!==p)return withDecisionActor(p,()=>beforeCover(p,l,incoming));
   while(true){const top=topCard(p,l);if(!top)return;
-    if(!top.faceDown&&top.protocol==='METAL'&&top.value===6){log('METAL 6：覆われる代わりに削除');await announce(top,'METAL 6','覆われることになったとき：先にこのカードを削除する。','誘発効果');await deleteCard(top,{suppressUncover:true});continue;}
+    if(!top.faceDown&&top.protocol==='METAL'&&top.value===6){log('METAL 6：覆われる代わりに削除');await announce(top,'METAL 6','覆われることになったとき：先にこのカードを削除する。','誘発効果');await deleteCard(top,{suppressUncover:true,fxSource:top});continue;}
     if(!top.faceDown&&top.protocol==='LIFE'&&top.value===3){
       await announce(top,'LIFE 3','覆われることになったとき：先にデッキの一番上を他の1ラインに裏向きでプレイ。','誘発効果');
       const choices=[0,1,2].filter(x=>x!==l),target=await chooseLine('LIFE 3：先に裏向きでプレイ',choices);
@@ -823,7 +823,7 @@ async function moveCard(card,targetLine=null){
   if(!wasTop&&visibleCommandActive(card))await activateVisibleCard(card,{reason:'uncover',holder:p,line:targetLine});
   return true;
 }
-async function moveCardPrompt(card,chooser){return withDecisionActor(chooser,()=>moveCard(card));}
+async function moveCardPrompt(card,chooser){return withDecisionActor(chooser,()=>moveCard(card,null,card));}
 async function playTopDeck(p,l,{faceDown=true,underCard=null}={}){reshuffleIfNeeded(p);const c=G.players[p].deck.pop();if(!c){toast('デッキにも捨て札にもカードがありません');return null;}c.faceDown=faceDown;if(underCard){const st=G.players[p].lines[l],idx=st.indexOf(underCard);st.splice(Math.max(0,idx),0,c);}else{await beforeCover(p,l,c);G.players[p].lines[l].push(c);}log(`${playerName(p)} がデッキ上からLINE ${l+1}へ裏向きでプレイ`);render();fxAtCard(c,20);await pace(.7);return c;}
 let protocolSwapUI=null;
 function protocolSwapPick(line){
@@ -960,7 +960,7 @@ async function activateVisibleCard(card,ctx={}){
 }
 
 async function batchRemove(cards,mode){
-  if(mode!=='return'&&FXSRC?.protocol==='DEATH'&&cards.length)await window.COMPILE_CINEMA?.hit?.(FXSRC,cards,'erase');
+  if(mode!=='return'&&FXSRC&&cards.length)await window.COMPILE_CINEMA?.hit?.(FXSRC,cards,'erase');
   const affected=new Map(),actual=[];for(const c of cards){const loc=cardLocation(c);if(loc&&loc.line!=null){const key=`${loc.player}:${loc.line}`;if(!affected.has(key))affected.set(key,topCard(loc.player,loc.line));actual.push({c,loc});}}
   actual.sort((a,b)=>b.loc.index-a.loc.index);for(const {c,loc} of actual){const stack=G.players[loc.player].lines[loc.line],i=stack.indexOf(c);if(i<0)continue;stack.splice(i,1);if(mode==='return'){c.faceDown=false;G.players[c.owner].hand.push(c);}else sendToDiscard(c);}log(`${actual.length}枚を${mode==='return'?'手札に戻した':'削除した'}`);render();
   for(const [key,oldTop] of affected){const[p,l]=key.split(':').map(Number),top=topCard(p,l);if(top&&top!==oldTop&&!top.faceDown)await activateVisibleCard(top,{reason:'uncover',holder:p,line:l});}
@@ -1006,12 +1006,12 @@ async function resolveStartPhase(p){
 }
 async function resolveEndPhase(p){
   const cards=[...fieldCardsOf(p)];for(const card of cards){if(!fieldLocation(card)||card.faceDown)continue;const key=`${card.protocol}:${card.value}`;
-    if(key==='LIFE:0'&&isCovered(card)){await announce(card,'LIFE 0','終了：このカードが覆われている場合、このカードを削除する。','終了効果');await deleteCard(card);}
-    if(key==='PLAGUE:4'&&isTop(card)){await announce(card,'PLAGUE 4','終了：相手は自分の裏向きのカードを1枚削除する。','終了効果');const target=other(p);await privacyGate(target,'自分の裏向きカードを選択します。');const c=await chooseFieldCard('PLAGUE 4：自分の裏向きを削除',(c,z)=>z.player===target&&c.faceDown,{allowCancel:false,viewer:target});await privacyReturn(target);if(c)await deleteCard(c);if(topCommandActive(card)&&await confirmAsk('PLAGUE 4','このカードを反転しますか？','反転する','そのまま'))await flipCard(card);}
+    if(key==='LIFE:0'&&isCovered(card)){await announce(card,'LIFE 0','終了：このカードが覆われている場合、このカードを削除する。','終了効果');await deleteCard(card,{fxSource:card});}
+    if(key==='PLAGUE:4'&&isTop(card)){await announce(card,'PLAGUE 4','終了：相手は自分の裏向きのカードを1枚削除する。','終了効果');const target=other(p);await privacyGate(target,'自分の裏向きカードを選択します。');const c=await chooseFieldCard('PLAGUE 4：自分の裏向きを削除',(c,z)=>z.player===target&&c.faceDown,{allowCancel:false,viewer:target});await privacyReturn(target);if(c)await deleteCard(c,{fxSource:card});if(topCommandActive(card)&&await confirmAsk('PLAGUE 4','このカードを反転しますか？','反転する','そのまま'))await flipCard(card);}
     if(key==='LIGHT:1'&&isTop(card)){await announce(card,'LIGHT 1','終了：カードを1枚引く。','終了効果');await draw(p,1);}
     if(key==='FIRE:3'&&isTop(card)&&G.players[p].hand.length){await announce(card,'FIRE 3','終了：手札を1枚捨て札にできる。そうした場合、カードを1枚反転させる。','終了効果');const yes=await confirmAsk('FIRE 3：終了','手札を1枚捨て、カードを1枚反転しますか？','実行する','しない');if(yes&&await discardFromHand(p,1,{reason:'FIRE 3'})&&topCommandActive(card)){const c=await chooseFieldCard('FIRE 3：カードを反転',()=>true,{viewer:p});if(c)await flipCard(c,card);}}
-    if(key==='SPEED:3'&&isTop(card)){await announce(card,'SPEED 3','終了：自分のカードを1枚移動できる。そうした場合、このカードを反転させる。','終了効果');const yes=await confirmAsk('SPEED 3：終了','自分のカードを1枚移動し、このカードを反転しますか？','実行する','しない');if(yes){const c=await chooseFieldCard('SPEED 3：自分のカードを移動',(c,z)=>z.player===p,{viewer:p});if(c&&await moveCard(c)&&topCommandActive(card))await flipCard(card);}}
-    if(key==='PSYCHIC:4'&&isTop(card)){await announce(card,'PSYCHIC 4','終了：相手のカードを1枚戻すことができる。そうした場合、このカードを反転させる。','終了効果');const yes=await confirmAsk('PSYCHIC 4：終了','相手のカードを1枚戻し、このカードを反転しますか？','実行する','しない');if(yes){const c=await chooseFieldCard('PSYCHIC 4：相手のカードを戻す',(c,z)=>z.player===other(p),{viewer:p});if(c&&await returnCard(c)&&topCommandActive(card))await flipCard(card);}}
+    if(key==='SPEED:3'&&isTop(card)){await announce(card,'SPEED 3','終了：自分のカードを1枚移動できる。そうした場合、このカードを反転させる。','終了効果');const yes=await confirmAsk('SPEED 3：終了','自分のカードを1枚移動し、このカードを反転しますか？','実行する','しない');if(yes){const c=await chooseFieldCard('SPEED 3：自分のカードを移動',(c,z)=>z.player===p,{viewer:p});if(c&&await moveCard(c,null,card)&&topCommandActive(card))await flipCard(card);}}
+    if(key==='PSYCHIC:4'&&isTop(card)){await announce(card,'PSYCHIC 4','終了：相手のカードを1枚戻すことができる。そうした場合、このカードを反転させる。','終了効果');const yes=await confirmAsk('PSYCHIC 4：終了','相手のカードを1枚戻し、このカードを反転しますか？','実行する','しない');if(yes){const c=await chooseFieldCard('PSYCHIC 4：相手のカードを戻す',(c,z)=>z.player===other(p),{viewer:p});if(c&&await returnCard(c,card)&&topCommandActive(card))await flipCard(card);}}
   }
 }
 async function updateControl(p){if(!controlCardsEnabled()){G.control=null;render();return;}let wins=0;for(let l=0;l<3;l++)if(stackTotal(p,l)>stackTotal(other(p),l))wins++;if(wins>=2&&G.control!==p){G.control=p;log(`${playerName(p)} がCONTROLを取得`);await announce('SPIRIT','CONTROL',`${playerName(p)} がCONTROLを取得。`,'コントロールフェイズ');fxBurst('SPIRIT',70);}render();}
@@ -1023,7 +1023,7 @@ async function moveCardRequired(card,title='移動先を選択'){
     if(hotseat)await privacyGate(actor,'移動先を選択します。');
     const target=await chooseLine(title,lines,false);
     if(hotseat)await privacyReturn(actor);
-    return target==null?false:moveCard(card,target);
+    return target==null?false:moveCard(card,target,card);
   });
 }
 async function takeRecompileCard(p){
@@ -3374,7 +3374,7 @@ async function moveCard(card,targetLine=null,fxSource=FXSRC){
   }
   if(targetLine==null||targetLine===source)return false;
   const fromR=elOf(card)?.getBoundingClientRect();
-  if(fxSource&&['ICE','GRAVITY'].includes(fxSource.protocol))await window.COMPILE_CINEMA?.hit?.(fxSource,[card],'move',null,stackRectOf(p,targetLine));
+  if(fxSource)await window.COMPILE_CINEMA?.hit?.(fxSource,[card],'move',null,stackRectOf(p,targetLine));
   const sourceStack=G.players[p].lines[source],wasTop=loc.index===sourceStack.length-1;
   /* 移動では中段効果を発動させない。
      以前は「覆われていたカードが移動して最上段になった」ことを公開扱いにして
@@ -5477,8 +5477,7 @@ if(document.querySelector('#setup:not(.hidden)'))renderWelcome();
 'use strict';
 /* ---- 効果元カードの追跡 ---- */
 let FXSRC=null;
-const _avc7=activateVisibleCard;
-activateVisibleCard=async function(card,ctx){const before=FXSRC;FXSRC=card;try{return await _avc7(card,ctx);}finally{FXSRC=before;}};
+// Both card sets share the final activateVisibleCard wrapper below.
 /* ---- プロトコル個性つき攻撃ビーム ---- */
 const BEAMSTYLE={WATER:'stream',SPIRIT:'stream',PLAGUE:'stream',FIRE:'stream',LIFE:'pulse',LIGHT:'bolt',METAL:'bolt',SPEED:'bolt',DEATH:'bolt',GRAVITY:'spiral',PSYCHIC:'spiral',DARKNESS:'spiral'};
 function beamFX(fromR,toR,proto){
@@ -5558,10 +5557,10 @@ async function deleteCard(card,{suppressUncover=false,fxSource=FXSRC}={}){
   if(wasTop&&!suppressUncover)await revealTopIfNeeded(loc.player,loc.line,card);
   return true;
 }
-async function returnCard(card){
+async function returnCard(card,fxSource=FXSRC){
   const loc=cardLocation(card);if(!loc||loc.line==null)return false;
   const el=elOf(card),r=el?el.getBoundingClientRect():stackRectOf(loc.player,loc.line);
-  await attackFrom(r,card,'return');
+  await attackFrom(r,card,'return',fxSource);
   if(r){fxBurst(card.faceDown?'SPIRIT':card.protocol,30,{x:r.left+r.width/2,y:r.top+r.height/2});floatLabel(r,'手札に戻す','#7fd8f8');}
   flyCard({from:r,to:handRect(card.owner),proto:card.faceDown?null:card.protocol,back:card.faceDown});
   const stack=G.players[loc.player].lines[loc.line],wasTop=loc.index===stack.length-1;
@@ -5893,7 +5892,7 @@ async function set2TriggerAfterShuffle(player){
       await set2Actor(player,async()=>{
         await announce(card,'TIME 2','デッキをシャッフルしたあと：カードを1枚引き、このカードを移動できる。','誘発効果');
         await draw(player,1);
-        if(set2TopActive(card)&&fieldLocation(card)&&await confirmAsk('TIME 2','このカードを移動しますか？','移動する','しない'))await moveCard(card);
+        if(set2TopActive(card)&&fieldLocation(card)&&await confirmAsk('TIME 2','このカードを移動しますか？','移動する','しない'))await moveCard(card,null,card);
       });
     }
   }finally{set2ShuffleDepth--;}
@@ -5928,7 +5927,9 @@ async function set2DrawCards(player,count,{trigger=true}={}){
     const card=set2NormalizeDeckCard(G.players[player].deck.pop());if(!card)break;
     G.players[player].hand.push(card);cards.push(card);
   }
-  if(cards.length){log(`${playerName(player)} が${cards.length}枚引いた`);render();await pace(.7);if(trigger)await triggerAfterDraw(player);}
+  if(cards.length){log(`${playerName(player)} が${cards.length}枚引いた`);render();
+    if(FXSRC)window.ElementScenes?.travel?.(FXSRC,'draw',pileRect(player,'deck'),handRect(player),cards.length);
+    await pace(.7);if(trigger)await triggerAfterDraw(player);}
   else if(!set2DrawBlocked(player))toast('引けるカードがありません');
   return cards;
 }
@@ -6028,6 +6029,8 @@ returnCard=async function(card){
   const target=card.owner;
   const controller=[0,1].find(player=>target===other(player)&&set2Cards(player,'CORRUPTION',1).some(set2BottomActive));
   if(controller==null)return set2BaseReturnCard.apply(this,arguments);
+  const replacer=set2Cards(controller,'CORRUPTION',1).find(set2BottomActive);
+  if(replacer)await window.COMPILE_CINEMA?.hit?.(replacer,[card],'deck');
   const stack=G.players[loc.player].lines[loc.line],wasTop=loc.index===stack.length-1;stack.splice(loc.index,1);card.faceDown=true;G.players[target].deck.push(card);
   log(`CORRUPTION 1：戻す代わりにカードを${playerName(target)}のデッキの一番上へ裏向きで置いた`);render();await pace(.6);
   if(wasTop)await revealTopIfNeeded(loc.player,loc.line,card);return true;
@@ -6095,7 +6098,7 @@ triggerAfterDraw=async function(drawingPlayer){
       const key=`W:${card.id}`;if(set2DrawChain.has(key)||!set2BottomActive(card))continue;set2DrawChain.add(key);
       await set2Actor(holder,async()=>{
         await announce(card,'WAR 0','相手がカードを引いたあと：カードを1枚削除できる。','誘発効果');
-        if(await confirmAsk('WAR 0','カードを1枚削除しますか？','削除する','しない')){const target=await chooseFieldCard('WAR 0：削除するカード',()=>true,{allowCancel:true,viewer:holder});if(target)await deleteCard(target);}
+        if(await confirmAsk('WAR 0','カードを1枚削除しますか？','削除する','しない')){const target=await chooseFieldCard('WAR 0：削除するカード',()=>true,{allowCancel:true,viewer:holder});if(target)await deleteCard(target,{fxSource:card});}
       });
     }
   }finally{if(root)set2DrawChain=null;}
@@ -6216,7 +6219,7 @@ activateVisibleCard=async function(card,ctx={}){
     case'LUCK:3':{const declared=await choose('LUCK 3：プロトコルを宣言','プロトコルを1つ選択してください。',protocolPoolForSet(G?.cardSet||draft?.cardSet).map(name=>({title:name,desc:pmeta(name).k,value:name})));const top=await set2TopDeckToDiscard(other(player));if(top&&top.protocol===declared){const target=await chooseFieldCard('LUCK 3：一致したためカードを削除',()=>true,{viewer:player});if(target)await deleteCard(target);}break;}
     case'LUCK:4':{const top=await set2TopDeckToDiscard(player);if(top){const target=await chooseFieldCard(`LUCK 4：値${top.value}の覆われているか覆われていないカードを削除`,c=>c.value===top.value,{viewer:player,includeCovered:true});if(target)await deleteCard(target);}break;}
     case'LUCK:5':await discardFromHand(player,1,{reason:'LUCK 5'});break;
-    case'MIRROR:2':{const first=await chooseLine('MIRROR 2：入れ替える1つ目のスタック',[0,1,2],true);if(first==null)break;const secondChoices=[0,1,2].filter(x=>x!==first&&(G.players[player].lines[first].length||G.players[player].lines[x].length));if(!secondChoices.length)break;const second=await chooseLine('MIRROR 2：入れ替える2つ目のスタック',secondChoices,true);if(second!=null){[G.players[player].lines[first],G.players[player].lines[second]]=[G.players[player].lines[second],G.players[player].lines[first]];log(`${playerName(player)} がLINE ${first+1}とLINE ${second+1}のスタックを入れ替えた`);render();}break;}
+    case'MIRROR:2':{const first=await chooseLine('MIRROR 2：入れ替える1つ目のスタック',[0,1,2],true);if(first==null)break;const secondChoices=[0,1,2].filter(x=>x!==first&&(G.players[player].lines[first].length||G.players[player].lines[x].length));if(!secondChoices.length)break;const second=await chooseLine('MIRROR 2：入れ替える2つ目のスタック',secondChoices,true);if(second!=null){window.ElementScenes?.travel?.(card,'swap',stackRectOf(player,first),stackRectOf(player,second),2);[G.players[player].lines[first],G.players[player].lines[second]]=[G.players[player].lines[second],G.players[player].lines[first]];log(`${playerName(player)} がLINE ${first+1}とLINE ${second+1}のスタックを入れ替えた`);render();}break;}
     case'MIRROR:3':{const own=await chooseFieldCard('MIRROR 3：自分のカードを反転',(c,z)=>z.player===player,{viewer:player});if(own){const ownLine=fieldLocation(own)?.line;await flipCard(own);if(active()&&ownLine!=null){const opp=await chooseFieldCard('MIRROR 3：同じラインの相手カードを反転',(c,z)=>z.player===other(player)&&z.line===ownLine,{viewer:player});if(opp)await flipCard(opp);}}break;}
     case'MIRROR:5':await discardFromHand(player,1,{reason:'MIRROR 5'});break;
     case'PEACE:1':{const a=[...G.players[player].hand],b=[...G.players[other(player)].hand];if(a.length)await discardCardsFromHand(player,a);if(active()&&b.length)await discardCardsFromHand(other(player),b);break;}
@@ -6251,7 +6254,7 @@ resolveStartPhase=async function(player){
     if(!fieldLocation(card)||card.faceDown)continue;const key=`${card.protocol}:${card.value}`;
     if(key==='CHAOS:0'&&set2BottomActive(card))await set2Actor(player,async()=>{await announce(card,'CHAOS 0','開始：両プレイヤーが相手のデッキ上から1枚引く。','開始効果');await set2StealTop(other(player),player);await set2StealTop(player,other(player));});
     if(key==='CLARITY:1'&&set2TopActive(card))await set2Actor(player,async()=>{if(!await set2EnsureDeck(player))return;const top=G.players[player].deck.at(-1);await showModal({title:'CLARITY 1：デッキ上を公開',sub:cardName(top),body:`<div class="rules">${esc(cardText(top))}</div>`,buttons:[{label:'確認',value:true,className:'primary'}]});if(await confirmAsk('CLARITY 1',`${cardName(top)}を捨て札にしますか？`,'捨てる','残す')){G.players[player].deck.pop();sendToDiscard(top);render();}});
-    if(key==='CORRUPTION:0'&&set2TopActive(card))await set2Actor(player,async()=>{const loc=fieldLocation(card);if(!loc)return;const target=await chooseFieldCard('CORRUPTION 0：同じスタックの覆われているか覆われていない他のカードを反転',(c,z)=>c!==card&&z.player===loc.player&&z.line===loc.line,{viewer:player,includeCovered:true});if(target)await flipCard(target);});
+    if(key==='CORRUPTION:0'&&set2TopActive(card))await set2Actor(player,async()=>{const loc=fieldLocation(card);if(!loc)return;const target=await chooseFieldCard('CORRUPTION 0：同じスタックの覆われているか覆われていない他のカードを反転',(c,z)=>c!==card&&z.player===loc.player&&z.line===loc.line,{viewer:player,includeCovered:true});if(target)await flipCard(target,card);});
     if(key==='COURAGE:0'&&set2TopActive(card)&&G.players[player].hand.length===0)await set2Actor(player,async()=>{await announce(card,'COURAGE 0','開始：手札が0枚ならカードを1枚引く。','開始効果');await draw(player,1);});
   }
 };
@@ -6263,10 +6266,10 @@ resolveEndPhase=async function(player){
   for(const card of cards){
     if(!fieldLocation(card)||card.faceDown)continue;const key=`${card.protocol}:${card.value}`,loc=fieldLocation(card);if(!loc)continue;
     if(key==='CHAOS:4'&&set2BottomActive(card))await set2Actor(player,async()=>{const hand=[...G.players[player].hand],n=hand.length;await announce(card,'CHAOS 4','終了：手札をすべて捨て、同じ枚数を引く。','終了効果');if(n)await discardCardsFromHand(player,hand);if(set2BottomActive(card))await draw(player,n);});
-    if(key==='CORRUPTION:6'&&set2TopActive(card))await set2Actor(player,async()=>{await announce(card,'CORRUPTION 6','終了：手札を1枚捨てるか、このカードを削除する。','終了効果');if(!G.players[player].hand.length){await deleteCard(card);return;}const action=await choose('CORRUPTION 6','処理を選択してください。',[{title:'手札を1枚捨てる',value:'discard'},{title:'このカードを削除する',value:'delete'}]);if(action==='discard')await discardFromHand(player,1,{reason:'CORRUPTION 6'});else await deleteCard(card);});
+    if(key==='CORRUPTION:6'&&set2TopActive(card))await set2Actor(player,async()=>{await announce(card,'CORRUPTION 6','終了：手札を1枚捨てるか、このカードを削除する。','終了効果');if(!G.players[player].hand.length){await deleteCard(card,{fxSource:card});return;}const action=await choose('CORRUPTION 6','処理を選択してください。',[{title:'手札を1枚捨てる',value:'discard'},{title:'このカードを削除する',value:'delete'}]);if(action==='discard')await discardFromHand(player,1,{reason:'CORRUPTION 6'});else await deleteCard(card,{fxSource:card});});
     if(key==='COURAGE:0'&&set2BottomActive(card))await set2Actor(player,async()=>{await announce(card,'COURAGE 0','終了：手札を1枚捨てると、相手も1枚捨てる。','終了効果');if(G.players[player].hand.length&&await confirmAsk('COURAGE 0','手札を1枚捨てますか？','捨てる','しない')){await discardFromHand(player,1,{reason:'COURAGE 0'});if(G.players[other(player)].hand.length)await discardFromHand(other(player),1,{reason:'COURAGE 0'});}});
     if(key==='COURAGE:2'&&set2BottomActive(card)&&stackTotal(other(player),loc.line)>stackTotal(player,loc.line))await set2Actor(player,async()=>{await announce(card,'COURAGE 2','終了：このラインで劣勢ならカードを1枚引く。','終了効果');await draw(player,1);});
-    if(key==='COURAGE:3'&&set2BottomActive(card))await set2Actor(player,async()=>{const now=fieldLocation(card);if(!now)return;const totals=[0,1,2].map(line=>stackTotal(other(player),line)),max=Math.max(...totals),lines=[0,1,2].filter(line=>totals[line]===max&&line!==now.line);if(lines.length&&await confirmAsk('COURAGE 3','相手の合計値が最も高いラインへ移動しますか？','移動する','しない')){const target=lines.length===1?lines[0]:await chooseLine('COURAGE 3：移動先',lines,true);if(target!=null)await moveCard(card,target);}});
+    if(key==='COURAGE:3'&&set2BottomActive(card))await set2Actor(player,async()=>{const now=fieldLocation(card);if(!now)return;const totals=[0,1,2].map(line=>stackTotal(other(player),line)),max=Math.max(...totals),lines=[0,1,2].filter(line=>totals[line]===max&&line!==now.line);if(lines.length&&await confirmAsk('COURAGE 3','相手の合計値が最も高いラインへ移動しますか？','移動する','しない')){const target=lines.length===1?lines[0]:await chooseLine('COURAGE 3：移動先',lines,true);if(target!=null)await moveCard(card,target,card);}});
     if(key==='COURAGE:6'&&set2TopActive(card)&&stackTotal(other(player),loc.line)>stackTotal(player,loc.line))await set2Actor(player,async()=>{await announce(card,'COURAGE 6','終了：このラインで劣勢なら、このカードを反転する。','終了効果');await flipCard(card);});
     if(key==='ICE:3'&&set2TopActive(card)&&isCovered(card))await set2Actor(player,async()=>{await announce(card,'ICE 3','終了：覆われている場合、このカードを移動できる。','終了効果');if(await confirmAsk('ICE 3','このカードを移動しますか？','移動する','しない'))await moveCard(card,null,card);});
     if(key==='MIRROR:1'&&set2BottomActive(card))await set2Actor(player,async()=>{await announce(card,'MIRROR 1','終了：相手のカード1枚の中段コマンドをコピーできる。','終了効果');if(await confirmAsk('MIRROR 1','相手の中段コマンドをコピーしますか？','コピーする','しない'))await set2CopyMiddle(card,player);});
@@ -9272,9 +9275,16 @@ const CPU={
 
   /* Keep the correct decision owner through nested and triggered effects. */
   const gameActivate=activateVisibleCard;
-  activateVisibleCard=function(card,ctx={}){
+  activateVisibleCard=async function(card,ctx={}){
     const actor=fieldLocation(card)?.player??ctx.holder??G?.current??0;
-    return cpuWithActor(actor,()=>gameActivate.call(this,card,ctx));
+    const previous=FXSRC;FXSRC=card;
+    try{
+      if(ctx.reason==='play'&&card&&!card.faceDown&&!T(card).m){
+        const at=elOf(card)?.getBoundingClientRect();
+        window.ElementScenes?.travel?.(card,'passive',at,at);
+      }
+      return await cpuWithActor(actor,()=>gameActivate.call(this,card,ctx));
+    }finally{FXSRC=previous;}
   };
   const gameBeforeCover=beforeCover;
   beforeCover=function(player,line,incoming){return cpuWithActor(player,()=>gameBeforeCover.call(this,player,line,incoming));};
@@ -11578,10 +11588,14 @@ globalThis.COMPILE_AUDIO=Object.freeze({
 })();
 </script>
 <link rel="stylesheet" href="assets/cinematic.css?v=15.0">
-<script src="assets/command-deck.js?v=17.0"></script>
+<script src="assets/command-deck.js?v=19.0"></script>
 <script src="assets/shot.js?v=18.0"></script>
-<script src="assets/element-scenes.js?v=18.0"></script>
-<script src="assets/cinematic.js?v=18.0"></script>
+<script src="assets/command-scenes.js?v=19.0"></script>
+<script src="assets/command-props.js?v=19.0"></script>
+<script src="assets/command-chimes.js?v=19.0"></script>
+<script src="assets/protocol-fx.js?v=19.0"></script>
+<script src="assets/element-scenes.js?v=19.0"></script>
+<script src="assets/cinematic.js?v=19.0"></script>
 <link rel="stylesheet" href="assets/vfx.css?v=15.0">
 <script src="assets/vfx.js?v=15.0"></script>
 <link rel="stylesheet" href="assets/lobby.css?v=1">
@@ -11590,7 +11604,7 @@ globalThis.COMPILE_AUDIO=Object.freeze({
 <script src="assets/cup-core.js?v=1"></script>
 <script src="assets/cup.js?v=1"></script>
 <link rel="stylesheet" href="assets/command-deck.css?v=17.1">
-<link rel="stylesheet" href="assets/element-scenes.css?v=18.0">
+<link rel="stylesheet" href="assets/element-scenes.css?v=19.0">
 <script type="module" src="assets/game-bgm.mjs?v=20261022-gemini1" data-game-bgm="compile"></script>
 </body>
 </html>

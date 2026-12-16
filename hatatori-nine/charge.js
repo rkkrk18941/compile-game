@@ -376,16 +376,18 @@
     function play(d){
       current?.stop();base.clear();
       const light=low(),final=d.final;
-      const ms=d.preview?4200:(final?3210:2390)/max(.5,d.speed||1);
-      const markers=[[0,'advance'],[.123,'stride'],[.21,'stride'],[.31,'stride'],[.42,'stride'],[.492,final?(d.mine||d.tournament?'triumph':'lostBattle'):'charge'],[.744,'stride'],[.83,'stride'],[.893,'stride']];
-      const paint=scene(d,{paintCard,light,showSkip:true});
+      const tactics=d.tactic&&window.TacticalScenes;
+      const ms=tactics?(d.preview?3080:(d.c===66?2140:1650)/max(.5,d.speed||1)):
+        d.preview?4200:(final?3210:2390)/max(.5,d.speed||1);
+      const markers=tactics?[[0,'swish'],[.28,tactics.sounds[d.c-60]],...(d.c===66?[[.66,'returnTwo']]:[])]:[[0,'advance'],[.123,'stride'],[.21,'stride'],[.31,'stride'],[.42,'stride'],[.492,final?(d.mine||d.tournament?'triumph':'lostBattle'):'charge'],[.744,'stride'],[.83,'stride'],[.893,'stride']];
+      const paint=(tactics?tactics.portrait:scene)(d,{paintCard,light,showSkip:true});
       const host=document.createElement('div');host.className='legion-screen';
       document.body.appendChild(host);
       const focus=document.activeElement;
       try{
         const job=run({host,ms,paint,markers,onCue:sound,light,
           onEnd:()=>{host.remove();current=null;if(focus?.isConnected)focus.focus({preventScroll:true});d.onEnd?.();},
-          className:'legion-stage',interactive:true,label:final?'決着':names[d.rank]+'の突撃'});
+          className:'legion-stage',interactive:true,label:tactics?window.HTN_ENG.TAC_NAME[d.c]:final?'決着':names[d.rank]+'の突撃'});
         if(job.cv.isConnected){current=job;job.cv.focus({preventScroll:true});}
         return job.promise;
       }catch(e){host.remove();throw e;}
@@ -399,6 +401,10 @@
         if(!available()){d.onEnd?.();return Promise.resolve();}
         if(d.mode==='full')try{return play(d);}catch(e){console.warn('Formation unavailable',e);}
         return base.formation({...d,effectStyle:'classic'});
+      },
+      tactic(d){
+        if(available()&&window.TacticalScenes)try{return play({...d,tactic:true});}catch(e){console.warn('Tactic unavailable',e);}
+        return Promise.resolve();
       },
       finale(d){
         if(available())try{return play({...d,rank:4,final:true,cards:[7,8,9],colors:Array(3).fill(d.mine?'#bc302c':'#334f95')});}catch(e){console.warn('Finale unavailable',e);}

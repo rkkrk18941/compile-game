@@ -178,6 +178,17 @@ const sfx = (() => {
     win: () => { [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, i === 4 ? 0.7 : 0.3, 'triangle', 0.14, i * 0.12)); },
     lose: () => { [392, 349, 311, 262].forEach((f, i) => tone(f, 0.34, 'triangle', 0.11, i * 0.16)); },
     turn: () => tone(1180, 0.09, 'sine', 0.06),
+    crown: () => { [392,493.88,587.33,784].forEach((f,i)=>tone(f,.74,'triangle',.122,.068*i)); },
+    rally: () => { [293.66,440,587.33].forEach((f,i)=>tone(f,.79,'triangle',.135,.102*i)); noise(.57,340,.21); },
+    run: () => { for(let i=0;i<5;i++){tone(113,.17,'sine',.23,i*.101,.48);noise(.11,780,.15,i*.101);} },
+    guard: () => { noise(.31,2600,.21);tone(335,.52,'triangle',.16);tone(1017,.77,'sine',.08,.039); },
+    mist: () => { noise(.96,390,.29,0,.43);tone(164,.84,'sine',.11,0,.74); },
+    bog: () => { for(let i=0;i<4;i++){tone(99+i*28,.31,'sine',.16,.132*i,.51);noise(.2,320+i*38,.21,.132*i,.76);} },
+    scout: () => { for(let i=0;i<3;i++){noise(.157,1950,.19,i*.098);tone(425+i*120,.29,'sine',.084,.098*i);} },
+    returnTwo: () => { noise(.22,1150,.17);noise(.22,985,.16,.116); },
+    deploy: () => {tone(293,.55,'triangle',.136,0,2);noise(.55,1700,.19);},
+    desert: () => {tone(246,.58,'triangle',.15,0,.3);noise(.31,655,.19,.28);},
+    turncoat: () => {tone(392,.42,'triangle',.129,0,.63);tone(247,.58,'triangle',.13,.29,2.39);},
     advance: () => {
       tone(93,.52,'sine',.34,0,.43); noise(.6,420,.32,0,.55);
       [146.83,220,293.66].forEach((f,i)=>tone(f,.75,'triangle',.1,.045+i*.064,1.02));
@@ -419,7 +430,7 @@ async function presentOne(u) {
     return;
   }
   let v = view;
-  for (const e of u.ev) {
+  for (const [eventIndex,e] of u.ev.entries()) {
     if (match !== u.m || !u.m.alive) return;
     const hints = hintsFor(e, v);
     const before = v;
@@ -431,7 +442,22 @@ async function presentOne(u) {
     else if (e.k === 'move') { scene.setHighlights({ last: e.c }); if (e.to >= 0) setFocus(e.to, true); }
     else if (e.k === 'claim') setFocus(e.f, true);
     renderTags(); renderHud(); renderDock();
-    await wait(effectFor(e, v));
+    const cinematic=prefs.fx==='full'&&prefs.effectStyle==='charge'&&fx?.available?.()&&window.TacticalScenes;
+    const speed=prefs.speed*watchSpeed;
+    // Only a public card, environment or guile event can start a tactical shot.
+    // A mud removal can emit automatic discards before its matching move.
+    const next=cinematic&&e.k==='guile'?u.ev.slice(eventIndex+1).find(ev=>ev.k!=='mudDrop'):null;
+    const tactic=cinematic&&cinematic.event(e,next,v.me);
+    if(tactic){
+      await fx.tactic({...tactic,speed});
+    }else{
+      const delay=effectFor(e,v);
+      if(cinematic&&(e.k==='card'||e.k==='claim'||e.k==='claimfail')){
+        try{cinematic.accent({host:$('#stageWrap'),scene,e,mine:e.p===v.me,colors:COLORS,speed,low:prefs.quality==='low'});}
+        catch(err){console.warn('Table accent unavailable',err);}
+      }
+      await wait(delay);
+    }
     if (match !== u.m || !u.m.alive) return;
     for (const done of newlyFormed(before, v)) {
       if (match !== u.m || !u.m.alive) return;
@@ -1197,7 +1223,7 @@ const LEVEL_NOTE = {
 };
 function levelNote() { const el = $('#levelNote'); if (el) el.textContent = LEVEL_NOTE[prefs.level] || ''; }
 function rulesNote() { $('#rulesNote').textContent = prefs.tactics ? '指揮官や霧などの戦術カード10枚も使う、元のゲームの上級ルールです。' : '兵カード60枚だけで遊ぶ基本ルールです。はじめての方におすすめ。'; }
-function openReel(){
+function openReel(tactics=false){
   const samples=[
     ['楔形','同じ色の連番',[7,8,9]],['密集','同じ数字',[8,38,48]],
     ['大隊','同じ色',[52,56,59]],['散兵','連番',[25,36,47]],
@@ -1205,21 +1231,25 @@ function openReel(){
     ['泥沼','4枚で楔形',[43,44,45,46]],['決着','3本連続で勝利',null]
   ];
   const enabled=fx?.available?.();
-  const box=openLayer(sheet('陣形演出を見る',enabled?
-    '<p class="note">立体突撃のプレビューです。再生中は画面タップでスキップできます。</p><div class="reel-grid">'+
-    samples.map(([n,caption],i)=>'<button class="btn" data-play="'+i+'">'+n+'<small>'+caption+'</small></button>').join('')+
+  const toggle='<div class="seg reel-choices"><button data-section="formation" aria-pressed="'+(!tactics)+'">陣形・決着</button><button data-section="tactics" aria-pressed="'+tactics+'">戦術カード 10枚</button></div>';
+  const entries=tactics?window.TacticalScenes.captions.map((text,i)=>[E.TAC_NAME[i+60]+(i<2?(i?' Ⅱ':' Ⅰ'):''),text]):samples;
+  const box=openLayer(sheet('演出を見る',enabled?
+    (window.TacticalScenes?toggle:'')+'<div class="reel-grid">'+
+    entries.map(([n,caption],i)=>'<button class="btn" data-play="'+i+'">'+n+'<small>'+caption+'</small></button>').join('')+
     '</div><p class="note">対戦では「盤面・カード・演出を選ぶ」で「立体突撃」と「フル」を選ぶと再生されます。</p>':
     '<p class="note">端末の動きを減らす設定のため、突撃演出を停止しています。</p>'));
+  for(const tab of box.querySelectorAll('[data-section]'))tab.onclick=()=>openReel(tab.dataset.section==='tactics');
   for(const b of box.querySelectorAll('[data-play]'))b.onclick=async()=>{
-    const i=Number(b.dataset.play),cards=samples[i][2],fog=i===5;
+    const i=Number(b.dataset.play),cards=entries[i][2],fog=i===5;
     audioOn();closeLayer();hideScreens();
     try{
-      if(!cards)await fx.finale({preview:true,mine:true,flags:[1,4,5,6]});
+      if(tactics)await fx.tactic({preview:true,c:i+60,mine:true,flag:i<=5?4:undefined,from:i>=7?2:undefined,to:i===8?-1:6});
+      else if(!cards)await fx.finale({preview:true,mine:true,flags:[1,4,5,6]});
       else{
         const ex=E.explain(cards,fog);
         await fx.formation({preview:true,effectStyle:'charge',mine:true,rank:E.rankOf(ex.strength,fog),fog,sum:E.sumOf(ex.strength),cards,flag:4,wilds:{},colors:cards.map(c=>COLORS[E.colorOf(c)]),mode:'full',speed:1});
       }
-    }finally{if(!match){showScreen('#scrTitle');openReel();}}
+    }finally{if(!match){showScreen('#scrTitle');openReel(tactics);}}
   };
 }
 function wire() {
@@ -1228,7 +1258,7 @@ function wire() {
   $('#goRules').onclick = openRules;
   $('#goAppearance').onclick = openSettings;
   $('#goReel').hidden=!window.Legion;
-  $('#goReel').onclick=openReel;
+  $('#goReel').onclick=()=>openReel(false);
   document.querySelectorAll('[data-back]').forEach((b) => { b.onclick = () => { if (!match) tournaments.leave(); if (lobby && !match) { try { lobby.link.send({ k: 'bye' }); } catch (e) { /* ignore */ } lobby.link.close(); lobby = null; } resetOnlineUI(); showScreen('#scrTitle'); }; });
   segInit('#segLevel', prefs.level, (v) => { prefs.level = Number(v); store.set('level', prefs.level); levelNote(); });
   segInit('#segRules', prefs.tactics ? 1 : 0, (v) => { prefs.tactics = v === '1'; store.set('tactics', prefs.tactics); rulesNote(); });

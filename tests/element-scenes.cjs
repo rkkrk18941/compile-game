@@ -18,14 +18,48 @@ const W={window:null,document:{body:node(),createElement:node,addEventListener()
   addEventListener(){},removeEventListener(){},SET:{fx:1},matchMedia:()=>({matches:paused}),
   requestAnimationFrame(fn){frames.set(++serial,fn);return serial;},cancelAnimationFrame(n){frames.delete(n);},
   elOf:c=>c.element};
-W.window=W;
+W.window=W;W.HTN_ENG=engine;
 vm.createContext(W);
-for(const p of ['assets/shot.js','assets/element-scenes.js','hatatori-nine/charge.js'])vm.runInContext(read(p),W);
+for(const p of ['assets/shot.js','assets/command-scenes.js','assets/command-props.js','assets/command-chimes.js','assets/protocol-fx.js','assets/element-scenes.js','hatatori-nine/tactical-scenes.js','hatatori-nine/charge.js'])vm.runInContext(read(p),W);
 function tick(ms){
   now+=ms;
   const q=[...frames.values()];frames.clear();q.forEach(f=>f(now));
 }
-const cards={FIRE:[0,1,2,3,4,5],ICE:[1,2,3,4,5,6],GRAVITY:[0,1,2,4,5,6],DEATH:[0,1,2,3,4,5],FINAL:[0]};
+const source=read('index.html');
+const cardDB=source.slice(source.indexOf('const D5='),source.indexOf('const HEX='))+
+  source.slice(source.indexOf('Object.assign(DB,{'),source.indexOf('\n});',source.indexOf('Object.assign(DB,{')))+'\n});DB';
+W.DB=vm.runInNewContext(cardDB);
+const cards={...Object.fromEntries(Object.entries(W.DB).map(([p,v])=>[p,Object.keys(v).map(Number)])),FINAL:[0]};
+const plans=W.CommandScenes;
+let printed=0,casts=0;
+assert.equal(Object.keys(W.ProtocolFX.motif).length,20);
+assert.deepEqual(Object.keys(plans.score).sort(),Object.keys(W.DB).sort());
+for(const [p,rows] of Object.entries(W.DB))for(const [v,desc] of Object.entries(rows)){
+  printed++;
+  assert(W.ElementScenes.handles(p));
+  const directions=plans.score[p][v];
+  assert.deepEqual(typeof directions==='string'?['m']:Object.keys(directions).sort(),Object.keys(desc).sort());
+  for(const [key,str] of Object.entries(desc)){
+    casts++;
+    assert.equal(plans.channel(p,v,str),key);
+    assert.equal(plans.channel(p,v,'',{t:'上段',m:'中段',b:'下段'}[key]+'・プレビュー'),key);
+    const steps=plans.plan(p,v,key);
+    assert(steps.length);assert(steps.every(step=>step.options.every(o=>o.label&&!o.label.includes('undefined'))));
+    const preview=W.ElementScenes.portrait(p,Number(v),true,false,key);
+    for(const [i,op] of steps.entries()){
+      preview(ctx,390,844,(i+.44)/steps.length*.77+.092);
+      W.CommandChimes.play(p,'motion-'+op.kind,(f,d,len,amp,type,end)=>{assert(f>0&&len>0&&amp>0);},()=>{});
+    }
+  }
+}
+assert.equal(printed,144);assert.equal(casts,172);
+assert.equal(plans.plan('FIRE',0,'t').map(x=>x.kind).join(','),'draw,flip');
+assert.equal(plans.plan('FIRE',0,'m').map(x=>x.kind).join(','),'flip,draw');
+assert.equal(plans.plan('WATER',2)[0].count,2);assert.equal(plans.plan('WATER',2)[1].kind,'swap');
+assert.equal(plans.plan('ICE',4,'b')[0].kind,'seal');
+assert.equal(plans.plan('LIFE',1).length,2);
+assert.equal(plans.plan('FEAR',0,'m')[0].options.length,2);
+assert.equal(plans.plan('CLARITY',2).map(x=>x.kind).join(','),'reveal,draw,shuffle,play');
 (async()=>{
   for(const [protocol,values] of Object.entries(cards)){
     for(const value of values){
@@ -35,7 +69,7 @@ const cards={FIRE:[0,1,2,3,4,5],ICE:[1,2,3,4,5,6],GRAVITY:[0,1,2,4,5,6],DEATH:[0
     const cues=[];
     const cut=W.ElementScenes.cutin(node(),protocol,values[0],2,(stage)=>cues.push(stage));
     tick(894);tick(128);tick(1070);await cut.promise;
-    assert.deepEqual(cues,['opening','impact']);assert.equal(stack.size,0);
+    assert.deepEqual(cues.filter(c=>!c.startsWith('motion-')),['opening','impact']);assert.equal(stack.size,0);
     if(protocol==='FINAL')continue;
     const target={element:node(),faceDown:true,get value(){throw Error('read concealed value');},get protocol(){throw Error('read concealed protocol');}};
     text.length=0;const src={protocol,value:values[0],element:node()};
@@ -75,7 +109,7 @@ const cards={FIRE:[0,1,2,3,4,5],ICE:[1,2,3,4,5,6],GRAVITY:[0,1,2,4,5,6],DEATH:[0
   assert.deepEqual(hits,[['ICE','move'],['FIRE','flip'],['GRAVITY','move'],['DEATH','erase']]);
   const samples=[[7,8,9],[8,38,48],[52,56,59],[25,36,47],[2,17,54],[12,38,46],[43,44,45,46]];
   let finished=0;
-  const fx=W.Legion.create({clear(){},formation(){throw Error('unexpected fallback');}},{low:()=>false,sound(){}});
+  const fx=W.Legion.create({clear(){},formation(){throw Error('unexpected fallback');}},{low:()=>false,sound(){},paintCard(){}});
   for(const [j,cards] of samples.entries()){
     const fog=j===5,rank=engine.rankOf(engine.explain(cards,fog).strength,fog);
     assert.equal(rank,[4,3,2,1,0,0,4][j]);
@@ -92,8 +126,26 @@ const cards={FIRE:[0,1,2,3,4,5],ICE:[1,2,3,4,5,6],GRAVITY:[0,1,2,4,5,6],DEATH:[0
     const p=fx.finale({mine,flags:mine?[0,3,4,5]:[0,2,4,6,8],speed:1});
     tick(1450);tick(1020);tick(900);await p;
   }
+  for(let c=60;c<70;c++){
+    const e={k:c<64?'card':c<66?'env':'guile',c,p:0,f:c<66?2:undefined};
+    const next=c>66?{k:'move',p:0,from:2,to:c===68?-1:6}:null;
+    const d=W.TacticalScenes.event(e,next,0);
+    assert.equal(d.c,c);assert(d.mine);
+    if(next){assert.equal(d.from,2);assert.equal(d.to,next.to);}
+    const p=fx.tactic({...d,speed:1});assert(fx.busy);
+    tick(268);tick(507);tick(539);tick(953);await p;assert(!fx.busy);
+  }
+  for(let c=0;c<60;c++){
+    const e={k:'card',c,p:0,f:3};
+    assert.equal(W.TacticalScenes.event(e,null,0),null);
+    const a=W.TacticalScenes.accent({host:node(),scene:{screenOf:()=>[136,123]},e,mine:true,colors:Array(6).fill('#ffaa88'),speed:1,low:true});
+    tick(202);tick(368);await a.promise;
+  }
+  for(const k of ['draw','sret','sdraw','move','turn','claim']){
+    assert.equal(W.TacticalScenes.event({k,get c(){throw Error('private event');}},null,0),null);
+  }
   paused=true;assert.equal(W.ElementScenes.enabled(),false);assert.equal(fx.available(),false);
   paused=false;W.SET.fx=0;assert.equal(W.ElementScenes.enabled(),false);
   assert.equal(stack.size,0);assert.equal(frames.size,0);assert.deepEqual(warnings,[]);
-  console.log('24 card portraits + final, concealed targets, 7 formations, both results, skip and cleanup passed');
+  console.log('24 protocols / 144 cards / 172 commands, hidden targets & cleanup, 10 tactics, 60 troops, 7 formations and results passed');
 })().catch(e=>{console.error(e);process.exitCode=1;});

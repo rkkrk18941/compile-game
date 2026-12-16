@@ -1,7 +1,7 @@
 /* Cinematic presentation. Never writes to G, DB, draft, CPU, or game rule functions. */
 'use strict';
 (() => {
-  const BUILD='18.0.0';
+  const BUILD='19.0.0';
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   const enabled=()=>Number(SET.fx)>0&&!reduced.matches;
   const premium=()=>SET.cinemaQuality!=='light';
@@ -42,6 +42,9 @@
       if(kind.startsWith('element-')){
         const stage=kind.slice(8),hit=stage==='impact'||stage==='contact';
         const impact=(f=108)=>tone(f,0,.52,.48,'sine',32);
+        if(stage.startsWith('motion-')||window.ProtocolFX?.motif?.[protocol]){
+          window.CommandChimes?.play(protocol,stage,tone,air);return;
+        }
         switch(protocol){
           case 'FIRE':
             if(hit){impact(144);air(0,.74,1700,.49);for(let i=0;i<6;i++)air(.045*i,.095,3900+i*620,.2);}
@@ -88,7 +91,7 @@
     const difficulty=q('#cpuDifficultyBox'),rank=q('#rankBox');
     const title=document.createElement('div');title.className='cin-hero';
     title.innerHTML='<div class="cin-eyebrow">TACTICAL PROTOCOL WARFARE</div><h1>COMPILE</h1><div class="cin-tagline">思考を、武器に。</div><p>3つのプロトコル。無数の戦術。<br>相手の計画を崩し、すべてのラインを掌握せよ。</p><div class="cin-herodata"><span><strong>03</strong>PROTOCOLS TO VICTORY</span><span><strong>24</strong>UNIQUE PROTOCOLS</span><span><strong>01</strong>DECISIVE MOVE</span></div>';
-    const nav=document.createElement('div');nav.className='cin-nav';nav.innerHTML='<span class="cin-wordmark">COMPILE</span><span class="cin-navstatus"><i></i>CINEMATIC EDITION / 18</span>';
+    const nav=document.createElement('div');nav.className='cin-nav';nav.innerHTML='<span class="cin-wordmark">COMPILE</span><span class="cin-navstatus"><i></i>CINEMATIC EDITION / 19</span>';
     const deck=document.createElement('div');deck.className='cin-deck';
     const panel=document.createElement('div');panel.className='cin-panel';panel.innerHTML='<div class="cin-panelhead"><span>対戦設定</span><small>MATCH CONFIGURATION</small></div>';
     panel.append(form);if(difficulty)panel.append(difficulty);if(rank)panel.append(rank);
@@ -101,7 +104,7 @@
     const help=actions.querySelector('[id*="utorial"]');if(help)help.textContent='遊び方';
     const archive=document.createElement('button');archive.type='button';archive.id='cmdOpen';archive.textContent='カード図鑑・演出';
     archive.onclick=()=>window.CommandDeck.library((card,desc,channel)=>{
-      unlockCinemaAudio();void presentCut(card,cardName(card),desc,channel+'・プレビュー');
+      unlockCinemaAudio();void presentCut(card,cardName(card),desc,channel+'・プレビュー','',{showreel:true});
     });
     if(window.CommandDeck){actions.prepend(archive);window.CommandDeck.pace(modes);}
     if(window.ElementScenes){
@@ -113,11 +116,13 @@
           if(!window.ElementScenes.enabled())return toast(reduced.matches?'端末の動きの軽減設定が有効です':'「音・演出」でシネマまたは軽量を選び、演出をオンにしてください',3800);
           unlockCinemaAudio();
           if(p==='FINAL')void presentCut('LIGHT','','3つのプロトコルをコンパイル。','決着','gold',{tier:3,total:14,line:2,showreel:true});
-          else{const card={protocol:p,value:v};void presentCut(card,cardName(card),cardText(card),'演出プレビュー','',{showreel:true});}
+          else{const card={protocol:p,value:v};void presentCut(card,cardName(card),DB[p][v].m||cardText(card),'中段・演出プレビュー','',{showreel:true});}
         };
         reel.append(b);
       }
-      modes.append(reel);
+      const all=document.createElement('button');all.type='button';all.className='all-scenes';
+      all.textContent='全24属性 ›';all.onclick=()=>archive.click();all.style.setProperty('--ink','#d2faff');
+      reel.append(all);modes.append(reel);
     }
     modes.append(actions);deck.append(panel,modes);
     box.replaceChildren(nav,title,deck);box.className='setupbox cin-lobby';
@@ -273,8 +278,8 @@
     const configured=Number(SET.annSec),base=Number.isFinite(configured)?Math.max(2,Math.min(15,configured)):7;
     const text=String(desc).replace(/<[^>]*>/g,'').replace(/&[^;]+;/g,'x').replace(/\s/g,'');
     const reading=Math.min(15,base+Math.ceil(Math.max(0,Array.from(text).length-42)/14));
-    const duration=previewContext?.showreel?3.65:window.CommandDeck?.timing(reading,Array.from(text).length,compile,compile&&tier===3)??reading;
-    const art=artBG(protocol,true),cut=document.createElement('div');cut.className='cin-cut'+(compile?' compile':'')+(compile&&tier===3?' final':'');cut.style.setProperty('--ac',color);cut.style.setProperty('--duration',duration+'s');cut.setAttribute('role','button');cut.tabIndex=0;cut.setAttribute('aria-label','演出を閉じる');
+    const duration=previewContext?.showreel?Math.min(8,3.65+Math.max(0,Array.from(text).length-46)*.052):window.CommandDeck?.timing(reading,Array.from(text).length,compile,compile&&tier===3)??reading;
+    const art=window.ElementScenes?.handles(compile?(tier===3?'FINAL':null):protocol)?'':artBG(protocol,true),cut=document.createElement('div');cut.className='cin-cut'+(compile?' compile':'')+(compile&&tier===3?' final':'');cut.style.setProperty('--ac',color);cut.style.setProperty('--duration',duration+'s');cut.setAttribute('role','button');cut.tabIndex=0;cut.setAttribute('aria-label','演出を閉じる');
     const titleText=compile?(context?.recompile?'RECOMPILE':tier===3?'FINAL COMPILE':'PROTOCOL COMPILED'):title;
     const subtitle=compile?`${protocol} // ${pmeta(protocol).k}`:`${pmeta(protocol).k} / ${tag}`;
     const meta=context?`<div class="cin-compilemeta"><span>PROTOCOL<strong>${esc(protocol)}</strong></span><span>LINE<strong>${String(context.line+1).padStart(2,'0')}</strong></span><span>VALUE<strong>${context.total}</strong></span><span class="cin-compilelocks" aria-label="コンパイル ${tier}/3">${[1,2,3].map(i=>`<i class="${i<=tier?'on':''}">${i}</i>`).join('')}</span></div>`:'';
@@ -290,7 +295,7 @@
       const openedAt=performance.now(),advance=()=>{if(performance.now()-openedAt>=(SET.commandPace==='quick'?220:420))finish();};
       activeCut={node:cut,finish};cut.onclick=advance;cut.onkeydown=e=>{if(['Enter',' ','Escape'].includes(e.key)){e.preventDefault();if(e.repeat)return;if(e.key==='Escape')finish();else advance();}};document.body.append(cut);cut.focus({preventScroll:true});timer=setTimeout(finish,duration*1000);
       safe(()=>{window.COMPILE_ABILITY_FX?.stop();q('#ann')?.classList.remove('show');
-        shot=safe(()=>window.ElementScenes?.cutin(cut,scene,value||0,duration,elementSound));
+        shot=safe(()=>window.ElementScenes?.cutin(cut,scene,value||0,duration,elementSound,desc,tag));
         if(shot){window.COMPILE_AUDIO?.duck(duration,compile?.2:.42);return;}
         const vfx=window.COMPILE_VFX;
         if(vfx?.active?.()){vfx.cutin({node:cut,protocol,compile,tier,context,duration});window.COMPILE_AUDIO?.duck(duration,compile?.2:.42);}

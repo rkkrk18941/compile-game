@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<!-- バトルライン. Build-free: index.html + engine.js + ai.js + net.js + scene.js?v=20261023-battleline-1 + app.js?v=20261216-charge1 (+ cpu-worker.js).
+<!-- バトルライン. Build-free: index.html + engine.js + ai.js + net.js + scene.js?v=20261023-battleline-1 + app.js?v=20261216-effects1 (+ cpu-worker.js).
      Runtime libraries: three.js r160 (jsDelivr/unpkg), PeerJS 1.5.4 (online play only), Google Fonts. -->
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="theme-color" content="#0d1411">
@@ -283,6 +283,9 @@ body:not(.ingame) #turnBanner{display:none}
 .reel-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .reel-grid .btn{display:flex;align-items:center;flex-direction:column;gap:4px;min-height:60px}
 .reel-grid .btn small{font-size:11px;opacity:.8}
+.reel-choices{margin:0 0 14px}.reel-choices button{font-size:13px}
+.reel-grid .btn small{line-height:1.4}
+.tactical-hit{z-index:3}
 #sEffectStyle{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
 </style>
 </head>
@@ -323,7 +326,7 @@ body:not(.ingame) #turnBanner{display:none}
       <button class="btn" id="goLeague">総当たり <small>全員と対戦する</small></button>
       <button class="btn" id="goOnline">オンライン対戦</button>
       <button class="btn profile-button" id="goLogo">プレイヤーロゴ</button>
-      <button class="btn" id="goReel">陣形演出を見る <small>立体突撃・決着</small></button>
+      <button class="btn" id="goReel">演出を見る <small>陣形・戦術カード・決着</small></button>
       <button class="btn" id="goAppearance">盤面・カード・演出を選ぶ</button>
       <button class="btn ghost" id="goRules">あそびかた</button>
     </div>
@@ -431,8 +434,9 @@ body:not(.ingame) #turnBanner{display:none}
 <script src="director.js?v=20261019-parallel-1"></script>
 <script src="tournament-net.js?v=20261101-online1"></script>
 <script src="../assets/shot.js?v=18.0"></script>
-<script src="charge.js?v=18.1"></script>
-<script type="module" src="app.js?v=20261216-charge1"></script>
+<script src="tactical-scenes.js?v=19.0"></script>
+<script src="charge.js?v=19.0"></script>
+<script type="module" src="app.js?v=20261216-effects1"></script>
 <script type="module" src="../assets/game-bgm.mjs?v=20261023-gemini1" data-game-bgm="hatatori-nine"></script>
 </body>
 </html>

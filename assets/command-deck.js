@@ -142,7 +142,7 @@
     if(document.querySelector('.cmd-library'))return;
     const el=document.createElement('section'),previous=document.activeElement;
     el.className='cmd-library';el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');el.setAttribute('aria-label','カード図鑑');
-    el.innerHTML='<div class="cmd-shell"><header><div><small>COMPILE　/　ARCHIVE</small><h2>カード図鑑</h2></div><button type="button" class="cmd-close">閉じる ×</button></header><div class="cmd-search"><select aria-label="カードセット"><option value="mixed">全セット</option><option value="set1">第1セット</option><option value="set2">第2セット</option></select><input type="search" placeholder="属性名・効果で検索" aria-label="属性名・効果で検索"></div><div class="cmd-body"><nav aria-label="プロトコル"></nav><article></article></div></div>';
+    el.innerHTML='<div class="cmd-shell"><header><div><small>COMPILE　/　ARCHIVE</small><h2>カード図鑑・演出</h2></div><button type="button" class="cmd-close">閉じる ×</button></header><div class="cmd-search"><select aria-label="カードセット"><option value="mixed">全セット</option><option value="set1">第1セット</option><option value="set2">第2セット</option></select><input type="search" placeholder="属性名・効果で検索" aria-label="属性名・効果で検索"></div><div class="cmd-body"><nav aria-label="プロトコル"></nav><article></article></div></div>';
     const find=s=>el.querySelector(s);
     const nav=find('nav'),body=find('article'),filter=find('select'),input=find('input');
     let selected='FIRE',number=0,found=[];
@@ -169,8 +169,9 @@
       find('.cmd-face').append(scaled(fullCard(card),Math.min(252,Math.max(104,Math.floor(body.clientWidth*.39)))));
       for(const [key,label] of channels){
         const desc=DB[p][v][key];if(!desc)continue;
+        const plan=window.CommandScenes?.plan(p,v,key).map(e=>e.label).join(' › ');
         const b=document.createElement('button');b.className='cmd-run';b.type='button';
-        b.innerHTML='<strong>'+label+'　▷ 演出を見る</strong><span>'+esc(desc)+'</span>';
+        b.innerHTML='<strong>'+label+'　▷ 演出を見る</strong>'+(plan?'<small class="cmd-plan">'+esc(plan)+'</small>':'')+'<span>'+esc(desc)+'</span>';
         b.onclick=()=>{if(!Number(SET.fx)){toast('「音・演出」で演出をオンにしてください');return;}preview(card,desc,label);};
         cmds.append(b);
       }

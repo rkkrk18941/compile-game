@@ -34,3 +34,17 @@
  .element-cut .cin-compilemeta{gap:10px}
  .element-cut .cin-cutskip{bottom:2%}
 }
+.cin-modes .element-reel .all-scenes{flex:1.45;white-space:nowrap;min-width:74px;letter-spacing:0;font:700 11px system-ui}
+.element-steps{display:flex;align-items:center;flex-wrap:wrap;column-gap:7px;row-gap:5px;margin:0 0 clamp(7px,1.8vh,18px);font-size:clamp(11px,1.03vw,15px);font-weight:650;line-height:1.4}
+.element-steps span{color:#bec9db;background:#152033bd;padding:4px 9px;border:1px solid #52616c66;border-radius:3px}
+.element-steps i{font:18px/1 monospace;color:#9dacc0}
+.element-steps .lit{color:var(--ac);border-color:var(--ac);background:color-mix(in srgb,var(--ac) 12%,#061221);box-shadow:0 0 15px color-mix(in srgb,var(--ac) 13%,transparent)}
+.cmd-run .cmd-plan{display:block;color:#aacfdb;margin:3px 0 6px;font-weight:600;line-height:1.4}
+@media(max-width:730px) and (max-aspect-ratio:23/20){.element-steps{justify-content:center}}
+@media(max-width:530px){
+ .element-reel{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+ .element-reel>span{grid-column:1/-1}
+ .cin-modes .element-reel button{font-size:11px}
+ .element-steps span{padding:4px 6px}
+}
+@media(max-height:460px){.element-steps span{padding:2px 4px}.element-steps{font-size:10px;gap:4px}.element-cut .cin-cutline{margin:1.7vh 0}}

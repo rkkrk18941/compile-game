@@ -242,7 +242,7 @@ export class MapView {
     if (this.fogDirty || !this.fogDrawn) {
       const fc = this.fogCanvas.getContext("2d");
       const id = fc.createImageData(this.fogN, this.fogN);
-      for (let i = 0; i < this.fog.length; i++) { id.data[i * 4 + 3] = this.fog[i] ? 0 : 170; id.data[i * 4] = 18; id.data[i * 4 + 1] = 24; id.data[i * 4 + 2] = 24; }
+      for (let i = 0; i < this.fog.length; i++) { id.data[i * 4 + 3] = this.fog[i] ? 0 : 94; id.data[i * 4] = 18; id.data[i * 4 + 1] = 24; id.data[i * 4 + 2] = 24; }
       fc.putImageData(id, 0, 0);
       this.fogDirty = false;
       this.fogDrawn = true;

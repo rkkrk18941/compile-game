@@ -6,7 +6,8 @@ import { Input } from "./core/input.js";
 import { installCoast } from "./gfx/coast.js";
 import { Game } from "./game/game.js";
 import { Audio } from "./audio/audio.js";
-import { G } from "./gfx/shaderlib.js";
+import { G, patchMaterial } from "./gfx/shaderlib.js";
+import { SPECIES } from "./game/data.js";
 
 const params = new URLSearchParams(location.search);
 const $ = (id) => document.getElementById(id);
@@ -25,8 +26,10 @@ async function boot() {
   const tdata = await loadTerrainData(loader);
   const input = new Input(engine.renderer.domElement);
   const game = new Game(engine, loader, input, tdata);
+  game.kit = window.createIslandFieldKit?.(THREE,patchMaterial,G,engine);
   await game.load(msg);
   const coast = installCoast(game);
+  game.kit?.install(game, SPECIES);
   window.__engine = engine;
   window.__game = game;
   $("lbar").style.width="100%";
@@ -45,6 +48,7 @@ async function boot() {
     game.startExpedition();
     if (params.get("x")) game.player.spawn(+params.get("x"), +params.get("z"), +(params.get("yaw") || 180) * Math.PI / 180);
   } else game.toTitle();
+  if(game.state==="title" && params.get("models")==="1") game.kit?.showModels();
   if(game.state==="title" && params.get("tour")==="1") coast.begin();
   if (params.get("t")) { engine.setTime(+params.get("t")); game.dayFrac = +params.get("t"); }
 
@@ -84,7 +88,9 @@ async function boot() {
     const dt=Math.min(elapsed,0.1);
     last = now;
     const cam = engine.camera;
-    if (game.state==="vista") {
+    if (game.state==="cabinet") {
+      game.kit.display(dt);
+    } else if (game.state==="vista") {
       coast.fly(elapsed);
     } else if (fly) {
       const look = input.consumeLook();
@@ -113,6 +119,7 @@ async function boot() {
         game.update(total/steps);
       }
     }
+    game.kit?.update(game,dt);
     if (!fly && !still && (game.state==="play" ? (game.paused && !game.coop.active) : game.state!=="vista" && coast.menuReady())) {
       input.endFrame(); requestAnimationFrame(frame); return;
     }
@@ -122,9 +129,11 @@ async function boot() {
     const golden=Math.max(0,1-Math.abs(engine.sky.sunDir.y-.14)*2.8);
     engine.grade.tint.set(1.04+golden*.1-canopy*.055,1.045,1.01+night*.08-golden*.09);
     if(!fly) engine.exposure += (engine.targetExposure*(.28 + canopy*.18)-0.18*(engine.exposure-engine.targetExposure))*dt;
-    game.terrain.update(cam);
-    game.foliage.update(cam);
-    game.ground.update(cam);
+    if(game.state!=="cabinet"){
+      game.terrain.update(cam);
+      game.foliage.update(cam);
+      game.ground.update(cam);
+    }
     if(engine.quality.tier===0 && !fly) {
       engine.renderer.shadowMap.autoUpdate=false;
       engine.renderer.shadowMap.needsUpdate=(frames%3===0);

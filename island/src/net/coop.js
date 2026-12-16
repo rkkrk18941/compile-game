@@ -176,7 +176,7 @@ export class Coop {
     let r = this.g.partners.get(id);
     if (!r) {
       const idx = this.g.partners.size % TINTS.length;
-      const ex = new Explorer(this.g.exGltf, TINTS[idx], this.g.engine.csm);
+      const ex = this.g.kit ? new this.g.kit.Researcher(TINTS[idx]) : new Explorer(this.g.exGltf, TINTS[idx], this.g.engine.csm);
       this.g.engine.scene.add(ex.root);
       r = { ex, pos: new THREE.Vector3(), target: new THREE.Vector3(), yaw: 0, anim: "idle", name: name || "仲間", down: false, noise: 0.3, speed: 0 };
       this.g.partners.set(id, r);

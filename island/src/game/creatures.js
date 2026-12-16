@@ -30,6 +30,10 @@ export class Fauna {
   }
 
   async load() {
+    if(this.kit){
+      for(const id of Object.keys(DEFS))this.models[id]={make:()=>this.kit.faunaRig(id),animations:[]};
+      return;
+    }
     const entries = Object.entries(DEFS);
     const prepareOne = async ([id, d]) => {
       try {
@@ -101,7 +105,8 @@ export class Fauna {
 
   add(id, x, z, yaw, scale) {
     const gltf = this.models[id];
-    const root = SkeletonUtils.clone(gltf.scene);
+    const rig=gltf.make?.();
+    const root = rig?.root || SkeletonUtils.clone(gltf.scene);
     root.scale.setScalar(scale);
     const mixer = new THREE.AnimationMixer(root);
     const actions = {};
@@ -113,7 +118,7 @@ export class Fauna {
       actions[c.name] = a;
     }
     const c = {
-      id, uid: this.list.length, root, mixer, actions, weights: {}, def: DEFS[id], scale,
+      id, uid: this.list.length, root, rig, mixer, actions, weights: {}, def: DEFS[id], scale,
       pos: new THREE.Vector3(x, 0, z), yaw, vel: 0, state: "idle", timer: hash(this.list.length) * 4, anim: "idle",
       home: new THREE.Vector3(x, 0, z), target: null, cooldown: 0, alpha: 1, phase: hash(x + z) * 6.28, alt: 0,
       behaviour: "idle", visible: true,
@@ -138,6 +143,7 @@ export class Fauna {
   }
 
   setAnim(c, name, dt, speed = 1) {
+    if(c.rig){c.anim=name;c.animRate=speed;return;}
     const avail = c.actions[name] ? name : (c.actions.idle ? "idle" : Object.keys(c.actions)[0]);
     const k = 1 - Math.exp(-dt * 6);
     for (const n in c.actions) {
@@ -180,7 +186,7 @@ export class Fauna {
         // animation LOD: update far ones less often
         c.animAcc = (c.animAcc || 0) + dt;
         const every = d < 40 ? 0 : d < 100 ? 0.05 : 0.12;
-        if (c.animAcc >= every) { c.mixer.update(c.animAcc); c.animAcc = 0; }
+        if (c.animAcc >= every) { if(c.rig)c.rig.tick(c.animAcc,c.anim,c.animRate);else c.mixer.update(c.animAcc); c.animAcc = 0; }
       }
     }
   }

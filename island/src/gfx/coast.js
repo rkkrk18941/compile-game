@@ -211,6 +211,7 @@ function plantShore(game,rand,occlude) {
     const top=point(1);
     game.foliage.addCollider(x,z,.32,"palm");
     occlude(x,z,1.3,1.04,.87);
+    if(game.kit){game.kit.palm(game,b,h,a);continue;}
     for(let j=0;j<29;j++){
       const t=j/29,r=.128+.13*(1-t)**4;
       woods.tube(point(t),point((j+1)/29),r,shade([.24,.155,.085],.66+rand()*.5),7,r*.88);
@@ -487,6 +488,7 @@ export function installCoast(game) {
       E.canopyAtCamera=0;
     },
     menuReady(){
+      if(game.state==="cabinet"){lastMenu="";return false;}
       const key=game.state+":"+innerWidth+"x"+innerHeight;
       if(key!==lastMenu){lastMenu=key;settled=0;}
       return settled>=2;

@@ -31,6 +31,8 @@ window.createIslandFieldKit = function(T,patch,G,E) {
         outgoingLight *= .69 + .34*stroke+.25*grain;
         outgoingLight += diffuseColor.rgb * (.038 + .15*rim)*(1.-.9*uNight);
         ${plant?`
+          float ridges = vnoise(vec2(fuv.y*43.,fuv.z*7.+fuv.x*6.));
+          outgoingLight *= .82+.32*ridges;
           float beam = pow(max(dot(normalize(vAtmoRay),uSunDir),0.),4.);
           outgoingLight += diffuseColor.rgb*uSunColor*(.024+.18*beam);
           outgoingLight *= .86+.27*vnoise(vAtmoWorld.xz*2.);
@@ -255,7 +257,7 @@ window.createIslandFieldKit = function(T,patch,G,E) {
       for(const id of ["walk","run","crouch","kneel","down","wave","radio","scan"]){
         const w=this.w[id]||0;this.w[id]=w+((lo[id]||hi[id]||0)-w)*k;
       }
-      this.rate=(lo.run||0)*(speed.run||1)*1.58+(lo.walk||0)*(speed.walk||1)*1.17+(lo.crouch||0)*(speed.crouch||1)*.86;
+      this.rate=(lo.run||0)*(speed.run||1)*1.58+(lo.walk||0)*(speed.walk||1)*1.17+(lo.crouch||0)*(speed.crouch>.5?speed.crouch*.86:0);
     }
     update(dt){
       const j=this.j,w=this.w,t=this.time+=dt;
@@ -303,6 +305,8 @@ window.createIslandFieldKit = function(T,patch,G,E) {
     for(let i=0;i<4;i++)display.box([.035+i*.005,-.018+i*.001,.05],[.002,.004+i*.002,.001],ivory);
     lights.tube([[0,0,0],[.036,0,0]],.0019,0x82ffca,4);
     f.put(root);display.put(root,"light");
+    const blip=new Form();blip.oval(O,[.0038,.0038,.0015],0xffaf39,9,6);
+    const signal=blip.put(root,"light");
     const sweep=lights.put(root,"light");sweep.position.set(0,.025,.052);
     root.visible=false;root.traverse(o=>{o.castShadow=false;o.receiveShadow=false;});
     let lift=0;
@@ -312,8 +316,18 @@ window.createIslandFieldKit = function(T,patch,G,E) {
       if(!root.visible)return;
       lift+=((p.state==="scan"||p.state==="radio"?1:0)-lift)*(1-Math.exp(-dt*9));
       const bob=sin(p.stepPhase*tau)*min(.013,p.speed*.004);
-      const width=min(.251,E.camera.aspect*.189);
-      root.position.set(width-lift*width*.2,-.211+.07*lift+bob-(E.camera.aspect<1?.05:0),-.476-.012*cos(E.time*2));
+      const goal=g.field.goal;
+      signal.visible=!!goal;
+      if(goal){
+        const dx=goal.x-p.pos.x,dz=goal.z-p.pos.z;
+        const r=min(.034,Math.hypot(dx,dz)*.00096),a=Math.atan2(dx,-dz)+p.camYaw;
+        signal.position.set(r*sin(a),.025+r*cos(a),.055);
+        signal.scale.setScalar(.9+.18*sin(E.time*5));
+      }
+      const portrait=E.camera.aspect<1;
+      const width=min(.252,E.camera.aspect*(portrait?.209:.181));
+      root.scale.setScalar(portrait?clamp(E.camera.aspect*1.49,.58,.92):1);
+      root.position.set(width-lift*width*.2,-.211+.07*lift+bob-(portrait?.012:0),-.476-.012*cos(E.time*2));
       root.rotation.set(-.25+.18*lift+bob,-.34,.064+bob);sweep.rotation.z=-E.time*(2+lift*3);
     };
   }
@@ -524,7 +538,7 @@ window.createIslandFieldKit = function(T,patch,G,E) {
     const key=id+"@"+variant+":"+full;
     if(templates.has(key))return templates.get(key);
     const r=rnd(123+id.length*881+variant*53),f=new Form(),luminous=new Form(),root=joint(null,id);
-    const bark=0x694b31,green=0x477936,sage=0x83aa47,tip=0xc2bd56;
+    const bark=0x75614a,green=0x477936,sage=0x83aa47,tip=0xc2bd56;
     // Folded blade with rib and undulating margin, rising along its centreline.
     function blade(p,az,len,width,h,arc,c,steps=5,style="spear"){
       const d=dir(az),side=dir(az+PI/2),big=style==="heart", curl=r()*.28-.14;
@@ -569,10 +583,10 @@ window.createIslandFieldKit = function(T,patch,G,E) {
     if(id==="palm"||id==="treefern"){
       const tree=id==="treefern",h=(tree?4.8:9.65)*(.89+.2*r()),d=dir(variant*1.7+.2);
       const axis=t=>add([0,t*h-.135,0],d,h*(tree?.026:.15)*sin(1.91*t));
-      const cnt=tree?20:42;
+      const cnt=tree?36:74;
       f.rings(10,cnt+1,(j,a,k)=>{
-        const v=j/cnt, radial=(tree?.155:.172)*(.84+.56*pow(1-v,6)+.084*cos(j*PI)+.076*r());
-        return [add(axis(v),dir(-a),radial),tint(bark,(j%2?.61:1.12)*(.75+.45*r()))];
+        const v=j/cnt, radial=(tree?.155:.172)*(.84+.56*pow(1-v,6)+.026*cos(j*PI)+.046*r()+.012*sin(a*6));
+        return [add(axis(v),dir(-a),radial),tint(bark,(j%2?.69:1.1)*(.74+.52*r()))];
       });
       const top=axis(1);
       crown(top,tree?2.26:4.21,tree?10:15,tree);
@@ -724,11 +738,11 @@ window.createIslandFieldKit = function(T,patch,G,E) {
       #mapSheet{display:grid;grid-template-columns:1fr min(54vw,calc(100dvh - 44px));align-items:center;width:min(710px,96vw);column-gap:12px}
       #mapSheet #mapWrap{grid-column:2;grid-row:1/5;width:100%}
       #mapSheet #atlasHint{margin:0}
-      body.touch #hud #compassKit,#hud #compassKit{left:auto;right:calc(var(--sr) + 9px);top:calc(var(--st) + 57px);bottom:auto;gap:3px}
+      #hud #compassKit{bottom:calc(var(--sb) + 12px);left:calc(var(--sl) + 12px);gap:3px}
       #compassKit #nearMap,body.touch #compassKit #nearMap{width:75px;height:75px}
       #nearMap span{font-size:9px}
       body.touch #hud #fieldHUD{max-width:31vw}
-      body.touch #hud #compassKit{right:calc(var(--sr) + 102px);top:calc(var(--st) + 48px);display:flex;align-items:flex-start;flex-direction:row-reverse}
+      body.touch #hud #compassKit{left:auto;bottom:auto;right:calc(var(--sr) + 102px);top:calc(var(--st) + 48px);display:flex;align-items:flex-start;flex-direction:row-reverse}
       body.touch #hud #compassKit #nearMap{width:72px;height:72px}
       body.touch #hud #heliInfo{right:calc(var(--sr) + 14px);top:88px}
       #compassKit #viewSelect{font-size:11px;min-height:30px;padding:2px 7px}
@@ -739,7 +753,7 @@ window.createIslandFieldKit = function(T,patch,G,E) {
     const m=g.map, p=g.player, size=m.t.size, touch=g.input.touch;
     el("hud").insertAdjacentHTML("beforeend",'<div id="compassKit"><button id="nearMap" aria-label="全島地図を開く"><canvas width="280" height="280"></canvas><span>MAP'+(touch?"":"  M")+'</span></button><button id="viewSelect"></button></div>');
     el("mapWrap").insertAdjacentHTML("afterend",'<nav id="atlasTools"><button id="atlasOut" aria-label="縮小">−</button><button id="atlasIn" aria-label="拡大">＋</button><button id="atlasAll">全島</button><button id="atlasMe">現在地</button><button id="atlasGoal">目標</button><button id="atlasClear">ピンを消す</button></nav><div id="atlasHint"></div>');
-    const map=el("nearMap"), ctx=map.querySelector("canvas").getContext("2d"), fp=el("viewSelect");
+    const map=el("nearMap"), legend=map.querySelector("span"), ctx=map.querySelector("canvas").getContext("2d"), fp=el("viewSelect");
     const key="island.south.pin";
     let pin=null, press=null, last=-1;
     try{const v=JSON.parse(localStorage.getItem(key));if(v&&Number.isFinite(v.x)&&Number.isFinite(v.z))pin=v;}catch{}
@@ -766,10 +780,35 @@ window.createIslandFieldKit = function(T,patch,G,E) {
     const marker=(c,x,y,r,fill)=>{
       c.save();c.translate(x,y);c.rotate(.7854);c.fillStyle=fill;c.strokeStyle="#0b2531";c.lineWidth=r*.29;c.fillRect(-r,-r,2*r,2*r);c.strokeRect(-r,-r,2*r,2*r);c.restore();
     };
+    // Keep labels on their actual biomes, including on a different terrain seed.
+    const places=[];
+    const heart=g.terrain.landmarks.heart, b={};
+    places.push([heart[0],heart[2],"火口"]);
+    for(const [field,label,x0,z0,threshold] of [["vol","黒い尾根",-396,-195,.45],["mire","湿地",339,-3,.35],["forest","密林",-143,80,.4]]){
+      let best=Infinity, center;
+      for(let z=-620;z<=400;z+=32)for(let x=-600;x<=600;x+=32){
+        const d=(x-x0)**2+(z-z0)**2;
+        if(d>=best||Math.hypot(x-heart[0],z-heart[2])<266)continue;
+        g.terrain.biomeAt(x,z,b);
+        if(!(b[field]>threshold)||g.terrain.heightAt(x,z)<(field==="forest"?3:0))continue;
+        if(field!=="vol"&&b.vol>.45||field==="forest"&&b.mire>.35)continue;
+        best=d;center=[x,z,label];
+      }
+      if(center)places.push(center);
+    }
+    places.push([g.lz.x,g.lz.z,"上陸地点"]);
     const draw=m.draw.bind(m);
     m.draw=state=>{
       bound();draw(state);
       const c=m.c.getContext("2d"),w=m.c.clientWidth,s=w/size*m.zoom;
+      c.save();c.font="bold "+(w>480?14:12)+"px sans-serif";c.textAlign="center";
+      c.lineWidth=3.5;c.lineJoin="round";c.strokeStyle="rgba(8,28,30,.72)";c.fillStyle="#fcf4d9";
+      for(const [x,z,name] of places){
+        const px=w/2+(x-m.cx)*s,py=w/2+(z-m.cz)*s+(name==="上陸地点"?31:3);
+        if(px<32||px>w-32||py<18||py>w-17||Math.hypot(x-p.pos.x,z-p.pos.z)*s<22&&name!=="上陸地点")continue;
+        c.strokeText(name,px,py);c.fillText(name,px,py);
+      }
+      c.restore();
       if(pin)marker(c,w/2+(pin.x-m.cx)*s,w/2+(pin.z-m.cz)*s,5,"#69fcff");
       c.save();c.font="bold 12px monospace";c.fillStyle="#0b2024c4";c.fillRect(9,9,25,26);c.fillStyle="#fffadf";c.fillText("N",18,26);
       c.restore();
@@ -792,11 +831,21 @@ window.createIslandFieldKit = function(T,patch,G,E) {
         if(!v)return;
         const dx=(v.x-p.pos.x)*scale,dz=(v.z-p.pos.z)*scale,d=Math.hypot(dx,dz);
         if(!far&&d>137)return;
-        const f=min(1,111/max(1,d));marker(c,dx*f,dz*f,k,col);
+        const f=min(1,(dz>0&&abs(dx)<.55*dz?85:dz<0&&abs(dx)<.23*abs(dz)?80:111)/max(1,d));marker(c,dx*f,dz*f,k,col);
       };
       for(const r of g.partners.values())dot(r.pos,"#bbff8b",7,true);
       for(const n of g.radio.nodes)dot(n,"#faf9dc",5,false);
-      dot(g.field.goal,"#ffbd50",10,true);dot(pin,"#61faff",8,true);
+      const goal=g.field.goal;
+      const caption=pin?"◆ "+Math.round(Math.hypot(pin.x-p.pos.x,pin.z-p.pos.z))+"m":touch?"MAP":"MAP  M";
+      if(legend.textContent!==caption){legend.textContent=caption;legend.style.color=pin?"#7bf7ff":"";}
+      const visibleBearing=v=>{
+        if(!v)return null;
+        const dx=v.x-p.pos.x,dz=v.z-p.pos.z,d=Math.hypot(dx,dz);
+        if(d<1.5)return null;
+        const f=max(1,34/(d*scale));
+        return {x:p.pos.x+dx*f,z:p.pos.z+dz*f};
+      };
+      dot(visibleBearing(goal),"#ffbd50",10,true);dot(visibleBearing(pin),"#61faff",8,true);
       c.save();c.rotate(-p.camYaw);c.beginPath();c.moveTo(0,0);c.arc(0,0,126,-2.1,-1.04);c.fillStyle="#ffffde28";c.fill();
       c.beginPath();c.moveTo(0,-22);c.lineTo(14,15);c.lineTo(0,9);c.lineTo(-14,15);c.closePath();
       c.fillStyle="#fff8dd";c.strokeStyle="#0a2830";c.lineWidth=4;c.stroke();c.fill();c.restore();

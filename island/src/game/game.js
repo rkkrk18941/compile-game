@@ -50,8 +50,9 @@ export class Game {
     progress("地面の質感を読み込んでいます…");
     // Begin independent asset requests while the terrain layers are decoding.
     this.fauna = new Fauna(E, terrain, L, E.csm, q);
+    this.fauna.kit=this.kit;
     this.heli = new Helicopter(E, terrain);
-    const support = Promise.all([this.fauna.load(),this.heli.load(L,E.csm),loadExplorer(L,E.csm),L.image("terrain/map.webp")]);
+    const support = Promise.all([this.fauna.load(),this.heli.load(L,E.csm),this.kit?null:loadExplorer(L,E.csm),L.image("terrain/map.webp")]);
     support.catch(()=>{});
     const layers = await loadLayers(L, q);
     E.scene.add(terrain.createGPU(E.renderer, layers, E.csm, q));
@@ -82,7 +83,7 @@ export class Game {
     E.scene.add(this.heli.root);
     progress("調査員の準備をしています…");
     this.exGltf = character;
-    this.explorer = new Explorer(this.exGltf, null, E.csm);
+    this.explorer = this.kit ? new this.kit.Researcher() : new Explorer(this.exGltf, null, E.csm);
     E.scene.add(this.explorer.root);
     this.player = new PlayerController(E, terrain, this.foliage, this.input, this.explorer);
     this.player.extraColliders = this.world.colliders;
@@ -165,7 +166,7 @@ export class Game {
     $("menuInfo").textContent = `GPU: ${this.engine.quality.gpu.slice(0, 60)}`;
     UI.show("menuSheet");
   }
-  toggleMap() { if (UI.open === "mapSheet") UI.close(); else if (!UI.open && this.state === "play") { this.map.cx = this.player.pos.x; this.map.cz = this.player.pos.z; this.map.zoom = 1.6; UI.show("mapSheet"); } }
+  toggleMap() { if (UI.open === "mapSheet") UI.close(); else if (!UI.open && this.state === "play") { this.map.cx = 0; this.map.cz = 0; this.map.zoom = 1; UI.show("mapSheet"); } }
   toggleBook() { if (UI.open === "notebook") UI.close(); else if (!UI.open) { UI.renderNotebook(this.exp ? this.exp.pending : {}); UI.show("notebook"); } }
 
   // ------------------------------------------------------------------ states
@@ -555,7 +556,7 @@ export class Game {
     // scanning
     const scanning = !blocked && inp.held.scan && p.state !== "down" && !this.action;
     p.state = scanning ? "scan" : (p.state === "scan" ? "free" : p.state);
-    if (this.scannerProp) this.scannerProp.visible = scanning;
+    if (this.scannerProp) this.scannerProp.visible = scanning && !p.firstPerson;
     this.updateScan(dt, scanning);
     // antenna deploy (hold)
     if (!blocked && inp.wasPressed("antenna") && !this.action && p.state !== "down") {

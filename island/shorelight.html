@@ -307,6 +307,18 @@ summary{cursor:pointer}
 #coast{z-index:6}
 #stage canvas{touch-action:none}
 @media(max-height:430px) and (orientation:landscape){#mbtns:has(#useDecoy:not([hidden])) [data-act=ping]{top:-45px;width:42px;height:42px}}
+#btnVista{background:none;border:0;padding:0;color:#ffe7be;letter-spacing:.13em;font-size:13px;min-height:32px;backdrop-filter:none}
+#btnVista:hover{color:white}
+#vista{position:fixed;inset:0;z-index:29;pointer-events:none;background:linear-gradient(transparent 71%,#00121591);color:#fff2d6}
+.vistaRibbon,.vistaNav{position:absolute;bottom:calc(5vh + var(--sb));display:flex;gap:9px}
+.vistaRibbon{left:max(5vw,var(--sl));flex-direction:column;letter-spacing:.15em;text-shadow:0 1px 4px #000}
+.vistaNav{right:max(5vw,var(--sr));pointer-events:auto}
+.vistaRibbon b{font:600 15px var(--ui)}
+.vistaRibbon i{width:min(42vw,240px);height:2px;background:#fff5}
+.vistaRibbon em{display:block;height:100%;background:#ffd091;transform-origin:left center}
+#vista button{font-size:12px;background:#071c1f9e;min-height:38px}
+@media(max-width:550px){.vistaRibbon{bottom:calc(5vh + var(--sb) + 63px)}.vistaNav{left:5vw}}
+@media(max-height:430px) and (orientation:landscape){#btnVista{margin-right:20px;font-size:12px}}
 </style>
 </head>
 <body>
@@ -453,9 +465,13 @@ summary{cursor:pointer}
     <button id="btnBook">調査記録</button>
     <button id="btnSettings">設定</button>
   </div>
-  <div class="fine" id="titleFine"><span>FIELD SURVEY　/　1–4 PLAYERS</span><a class="classic" href="classic.html">旧版で遊ぶ ↗</a></div>
+  <div class="fine" id="titleFine"><button id="btnVista" aria-label="島を見渡す">▷　島を見渡す</button><a class="classic" href="classic.html">旧版で遊ぶ ↗</a></div>
 </div>
 
+<div id="vista" hidden>
+  <div class="vistaRibbon"><b id="vistaPlace"></b><i><em id="vistaLine"></em></i></div>
+  <div class="vistaNav"><button id="vistaNext">次の景色　→</button><button id="vistaClose">タイトルへ</button></div>
+</div>
 <!-- briefing / loadout -->
 <div id="brief" class="sheet" hidden>
   <h2><span>調査拠点 — 出発準備</span><button class="ghost" id="briefBack">戻る</button></h2>
@@ -517,6 +533,7 @@ summary{cursor:pointer}
   <div class="range"><span>画質</span><select id="setQ"><option value="0">低（軽い）</option><option value="1">中</option><option value="2">高</option><option value="3">最高</option></select><span></span></div>
   <div class="range"><span>視点感度</span><input type="range" id="setSens" min="0.3" max="2.5" step="0.1"><span id="setSensV"></span></div>
   <div class="range"><span>音量</span><input type="range" id="setVol" min="0" max="1" step="0.05"><span id="setVolV"></span></div>
+  <label class="chk"><input type="checkbox" id="setFP"> 一人称視点で探索する</label>
   <label class="chk"><input type="checkbox" id="setInv"> 上下の視点操作を反転</label>
   <p class="fine" id="menuInfo"></p>
   <div class="row" style="justify-content:flex-end"><button id="btnAbort">調査を中断して帰還（データは失われる）</button><button class="primary" data-close>再開</button></div>
@@ -5349,7 +5366,14 @@ void main(){
   float dayBeam = smoothstep(-.09,.16,uSun.y);
   float glow = pow(max(0.,mu),6.);
   vec3 maritime = mix(vec3(.76,.87,1.),vec3(.085,.245,.49),smoothstep(.02,.77,d.y));
-  col += dayBeam * (maritime*.83 + vec3(2.6,1.23,.46)*glow + vec3(6.,3.3,1.5)*pow(max(mu,0.),55.));
+  col += dayBeam * (maritime*.72 + vec3(2.6,1.23,.46)*glow + vec3(6.,3.3,1.5)*pow(max(mu,0.),55.));
+  // A second, higher layer of stratified clouds above the trade wind cumulus.
+  vec2 cirrus = d.xz*2.1/max(.11,d.y+.08)+uTime*.003;
+  float vapor = cloudField(cirrus*vec2(.4,1.) + cnoise(cirrus*.57));
+  float low = 1.-smoothstep(.025,.37,d.y);
+  float sheet = smoothstep(.012,.19,d.y)*vapor;
+  col = mix(col,col*vec3(.41,.52,.71),dayBeam*sheet*.87);
+  col += dayBeam * low * vec3(.47,.214,.066) * (1.-.85*sheet);
   // sun disc with limb darkening
   float disc = smoothstep(0.99996, 0.999985, mu);
   col += uSunC * disc * 60.0 * smoothstep(-0.02, 0.02, d.y);
@@ -5684,6 +5708,9 @@ TerrainSurface terrainSurface(vec3 wp){
     A *= exp(-d * vec3(0.32, 0.09, 0.06));
   }
 
+  // Dampen the exposed forest floor and break up dry slopes at distance.
+  float litter = smoothstep(2.,6.5,h) * (1.-vol) * (1.-rock);
+  A *= mix(vec3(1.),vec3(.48,.75,.63)*(.81+macro*.35),litter);
   s.albedo = A;
   s.normal = Nd;
   s.rough = clamp(R, 0.05, 1.0);
@@ -5795,13 +5822,20 @@ void main(){
     g = ripple(vWorld.xz, uTime);
   }
   float detail = mix(1.0, 0.25, mire) * (1.0 - smoothstep(80.0, 900.0, dist) * 0.75);
-  N = normalize(N + vec3(g.x, 0.0, g.y) * detail * 0.55);
+  // Roll off sub-pixel ripples, replacing them with a longer wind pattern.
+  float subPixel = max(length(dFdx(vWorld.xz)),length(dFdy(vWorld.xz)));
+  vec2 gust = vec2(vnoise(vWorld.xz*.31+uTime*.13),vnoise(vWorld.zx*.23-uTime*.1))-.5;
+  g = mix(g, gust*.27, smoothstep(.085,.48,subPixel));
+  N = normalize(N + vec3(g.x, 0.0, g.y) * detail * 0.42);
 
   // fresnel + reflection
   float NdV = max(dot(N, V), 0.0);
   float F = 0.02 + 0.98 * pow(1.0 - NdV, 5.0);
   vec3 R = reflect(-V, N);
   vec3 refl = skyReflect(R) * uExposure;
+  float sunny = smoothstep(.0,.2,uSunDir.y)*(1.-uNight);
+  float rim = pow(max(0.,dot(R,uSunDir)),27.);
+  refl += (mix(vec3(.12,.192,.34),vec3(.47,.61,.86),smoothstep(.05,.23,R.y)) + rim * vec3(1.7,.872,.32))*sunny;
   // sun glint (GGX-ish), widened by distance to avoid aliasing
   vec3 H = normalize(V + uSunDir);
   float rough = mix(0.035, 0.18, smoothstep(30.0, 800.0, dist)) + mire * 0.1;
@@ -5853,7 +5887,9 @@ void main(){
   float shoalDay = smoothstep(.01,.35,sunUp) * (1.0-uNight) * (1.0-mire);
   float reef = fbm3(vWorld.xz*.055 + vec2(.72,-.8)*fbm3(vWorld.xz*.015));
   col += vec3(.024,.335,.244) * (shoal+.57*(1.-smoothstep(2.,13.,depth))) * (skyAmb + uSunC*sunUp*.92) * (.48+reef);
-  col += (vec3(.012,.072,.118)+vec3(.18,.22,.28)*F) * shoalDay;
+  col += vec3(.003,.035,.078)*shoalDay;
+  vec3 lagoon = mix(vec3(.009,.05,.114),vec3(.036,.35,.34),smoothstep(.26,.84,reef));
+  col = mix(col,lagoon+refl*F+spec*.34,shoalDay*.57*smoothstep(1.2,5.,depth));
   float breaker = 1.-smoothstep(.01,.31,abs(vDepth-1.3+sin(reef*6.+uTime*.72)*.39));
   foam = min(1.,foam + .72 * breaker * smoothstep(.26,.7,fbm3(vWorld.xz*.74+uTime*.075)) * (1.-mire));
   foamC += vec3(.92,1.,1.14)*shoalDay;
@@ -5881,7 +5917,7 @@ varying vec2 vCrown;
  vMapUv = vec2((uv.x + aVar) / uCells, uv.y); vNormalMapUv = vMapUv;`),l.fragmentShader=l.fragmentShader.replace("#include <normal_fragment_maps>",`#include <normal_fragment_maps>
         { vec3 sph = normalize(vec3(vCrown.x, vCrown.y, 0.9));
           vec3 sphV = normalize(tbn * sph);
-          normal = normalize(mix(normal, sphV, 0.55)); }`)},a}async load(e,t){let n=this.terrain,i=new Map,s={};try{s=await this.loader.json("plants/impostors.json")}catch{s={}}let a=0;for(let o of hp){let c;try{c=await this.loader.glb(o.glb)}catch{console.warn("missing",o.glb);continue}let l={def:o,variants:[],instances:[]};for(let h=0;h<o.variants;h++){let u=[];for(let d=0;d<2;d++){let f=c.scene.getObjectByName(`${o.id}${h}_lod${d}`);if(!f)continue;let p=[];f.updateMatrixWorld(!0),f.traverse(x=>{if(!x.isMesh)return;let g=Yi(x,c.scene);g.attributes.color?x.material.name.startsWith("fruit")||(g.setAttribute("aWind",g.attributes.color),g.deleteAttribute("color")):g.setAttribute("aWind",new nt(new Float32Array(g.attributes.position.count*4).fill(1),4)),p.push({geo:g,matName:x.material.name})}),u.push(p)}l.variants.push(u)}for(let h of l.variants)for(let u of h)for(let d of u)i.has(d.matName)||i.set(d.matName,await this.makeMaterial(d.matName,e)),d.m=i.get(d.matName);if(this.place(l),this.buildMeshes(l),s[o.id]){let h=await this.impostorMaterial(o.id,s[o.id],e);h&&this.buildImpostor(l,h)}this.species.push(l),a++,t&&t(a/hp.length)}}place(e){let t=e.def,n=this.terrain,i=n.half-4,s=t.spacing,a=Math.floor(i*2/s),o={forest:0,mire:0,vol:0},c=t.id.length*977+t.id.charCodeAt(0),l=this.q.foliageDensity;for(let h=0;h<a;h++)for(let u=0;u<a;u++){if(Yn(u,h,c)>.98*l+.02&&l<1)continue;let f=-i+(u+.15+.7*Yn(u,h,c+1))*s,p=-i+(h+.15+.7*Yn(u,h,c+2))*s,x=n.heightAt(f,p);if(x<-1)continue;n.biomeAt(f,p,o);let g=n.slopeAt(f,p),m=t.density(f,p,x,g,o);if(m<=0)continue;let y=.55+.9*R_(f/60,p/60,c);if(Yn(u,h,c+3)>m*y)continue;let T=!1;for(let E of this.exclude)if((f-E.x)**2+(p-E.z)**2<E.r*E.r){T=!0;break}if(T)continue;let b=t.scale[0]+(t.scale[1]-t.scale[0])*Yn(u,h,c+4),M={x:f,y:x-.05,z:p,rot:Yn(u,h,c+5)*Math.PI*2,s:b,v:Math.floor(Yn(u,h,c+6)*e.variants.length)%e.variants.length,cell:up(f,p)};e.instances.push(M),t.collide&&this.addCollider(f,p,t.collide*b,t.id)}e.cells=new Map;for(let h=0;h<e.instances.length;h++){let u=e.instances[h];e.cells.has(u.cell)||e.cells.set(u.cell,[]),e.cells.get(u.cell).push(h)}}addCollider(e,t,n,i){let s=up(e,t);this.colliders.has(s)||this.colliders.set(s,[]),this.colliders.get(s).push({x:e,z:t,r:n,kind:i})}collidersNear(e,t,n=[]){n.length=0;let i=Math.floor(e/Tn),s=Math.floor(t/Tn);for(let a=-1;a<=1;a++)for(let o=-1;o<=1;o++){let c=this.colliders.get(i+o+","+(s+a));if(c)for(let l of c)n.push(l)}return n}buildMeshes(e){let t=Math.max(16,e.instances.length);e.tiers=[];for(let n=0;n<e.variants.length;n++){let i=[];for(let s=0;s<3;s++){let a=Math.min(s,1),o=e.variants[n][a]||e.variants[n][0],c=s===0?Math.min(t,400):t,l=new Qt(new Float32Array(c*16),16);l.setUsage(Ei);let h=o.map(u=>{let d=new Ln(u.geo,u.m.mat,c);return d.instanceMatrix=l,d.count=0,d.name=`${e.def.id}:t${s}`,d.frustumCulled=!1,d.castShadow=s<2&&(this.q.tier>0||s===0),d.receiveShadow=!0,u.m.depth&&(d.customDepthMaterial=u.m.depth),this.group.add(d),d});i.push({attr:l,meshes:h,cap:c,count:0})}e.tiers.push(i)}}buildImpostor(e,t){let n=Math.max(16,e.instances.length),i=new wi;i.setAttribute("position",new nt([-.5,0,0,.5,0,0,.5,1,0,-.5,1,0],3)),i.setAttribute("normal",new nt([0,0,1,0,0,1,0,0,1,0,0,1],3)),i.setAttribute("uv",new nt([0,0,1,0,1,1,0,1],2)),i.setIndex([0,1,2,0,2,3]);let s=new Qt(new Float32Array(n*4),4),a=new Qt(new Float32Array(n),1);s.setUsage(Ei),a.setUsage(Ei),i.setAttribute("aPos",s),i.setAttribute("aVar",a),i.instanceCount=0,i.boundingSphere=new Nt(new P,1e6);let o=new Qe(i,t);o.frustumCulled=!1,o.name=e.def.id+":imp",this.group.add(o),e.imp={geo:i,aPos:s,aVar:a,cap:n,count:0}}update(e,t=!1){let n=e.position,i=C_.set(0,0,-1).applyQuaternion(e.quaternion);if(!t&&n.distanceToSquared(this.lastCam)<1.5&&i.dot(this.lastDir)>.995)return;this.lastCam.copy(n),this.lastDir.copy(i),dp.multiplyMatrices(e.projectionMatrix,e.matrixWorldInverse),fp.setFromProjectionMatrix(dp);let s=this.q.shadowFar;for(let a of this.species){let o=a.def;for(let f of a.tiers)for(let p of f)p.count=0;a.imp&&(a.imp.count=0);let c=Math.min(o.far,this.q.viewDist),l=o.lod[0]*(this.q.tier>=2?1:.75),h=Math.ceil(c/Tn),u=Math.floor(n.x/Tn),d=Math.floor(n.z/Tn);for(let f=-h;f<=h;f++)for(let p=-h;p<=h;p++){let x=a.cells.get(u+p+","+(d+f));if(!x)continue;let g=(u+p)*Tn,m=(d+f)*Tn,y=Math.max(g,Math.min(n.x,g+Tn)),T=Math.max(m,Math.min(n.z,m+Tn)),b=Math.hypot(y-n.x,T-n.z);if(!(b>c||(Su.min.set(g-12,-10,m-12),Su.max.set(g+Tn+12,260,m+Tn+12),!fp.intersectsBox(Su)&&b>30)))for(let E of x){let A=a.instances[E],_=Math.hypot(A.x-n.x,A.z-n.z);if(_>c)continue;let w=s*.55,R=_<l?0:_<w?1:_<o.lod[1]?2:3;if(R===3&&a.imp,R===3&&a.imp){let k=a.imp;k.count<k.cap&&(k.aPos.array[k.count*4]=A.x,k.aPos.array[k.count*4+1]=A.y,k.aPos.array[k.count*4+2]=A.z,k.aPos.array[k.count*4+3]=A.s,k.aVar.array[k.count]=A.v,k.count++);continue}let I=a.tiers[A.v][Math.min(R,2)];I.count>=I.cap||(Fc.makeRotationY(A.rot),Fc.scale(P_.set(A.s,A.s,A.s)),Fc.setPosition(A.x,A.y,A.z),Fc.toArray(I.attr.array,I.count*16),I.count++)}}if(a.imp){let f=a.imp;f.geo.instanceCount=f.count,f.mesh=f.mesh||this.group.children.find(p=>p.geometry===f.geo),f.mesh&&(f.mesh.visible=f.count>0),f.aPos.clearUpdateRanges(),f.aPos.addUpdateRange(0,f.count*4),f.aPos.needsUpdate=!0,f.aVar.clearUpdateRanges(),f.aVar.addUpdateRange(0,f.count),f.aVar.needsUpdate=!0}for(let f of a.tiers)for(let p of f){for(let x of p.meshes)x.count=p.count,x.visible=p.count>0;p.attr.clearUpdateRanges(),p.attr.addUpdateRange(0,p.count*16),p.attr.needsUpdate=!0}}}clear(e,t,n){this.exclude.push({x:e,z:t,r:n})}};function up(r,e){return Math.floor(r/Tn)+","+Math.floor(e/Tn)}function R_(r,e,t){let n=Math.floor(r),i=Math.floor(e),s=r-n,a=e-i,o=s*s*(3-2*s),c=a*a*(3-2*a),l=Yn(n,i,t),h=Yn(n+1,i,t),u=Yn(n,i+1,t),d=Yn(n+1,i+1,t);return(l+(h-l)*o)*(1-c)+(u+(d-u)*o)*c}var C_=new P,P_=new P,Fc=new Ee,dp=new Ee,fp=new Dn,Su=new At;var I_=`
+          normal = normalize(mix(normal, sphV, 0.55)); }`)},a}async load(e,t){let n=this.terrain,i=new Map,s={};try{s=await this.loader.json("plants/impostors.json")}catch{s={}}let a=0;for(let o of hp){let c;try{c=await this.loader.glb(o.glb)}catch{console.warn("missing",o.glb);continue}let l={def:o,variants:[],instances:[]};for(let h=0;h<o.variants;h++){let u=[];for(let d=0;d<2;d++){let f=c.scene.getObjectByName(`${o.id}${h}_lod${d}`);if(!f)continue;let p=[];f.updateMatrixWorld(!0),f.traverse(x=>{if(!x.isMesh)return;let g=Yi(x,c.scene);g.attributes.color?x.material.name.startsWith("fruit")||(g.setAttribute("aWind",g.attributes.color),g.deleteAttribute("color")):g.setAttribute("aWind",new nt(new Float32Array(g.attributes.position.count*4).fill(1),4)),p.push({geo:g,matName:x.material.name})}),u.push(p)}l.variants.push(u)}for(let h of l.variants)for(let u of h)for(let d of u)i.has(d.matName)||i.set(d.matName,await this.makeMaterial(d.matName,e)),d.m=i.get(d.matName);if(this.place(l),this.buildMeshes(l),s[o.id]){let h=await this.impostorMaterial(o.id,s[o.id],e);h&&this.buildImpostor(l,h)}this.species.push(l),a++,t&&t(a/hp.length)}}place(e){let t=e.def,n=this.terrain,i=n.half-4,s=t.spacing*(t.id==="canopy"?.83:1),a=Math.floor(i*2/s),o={forest:0,mire:0,vol:0},c=t.id.length*977+t.id.charCodeAt(0),l=this.q.foliageDensity;for(let h=0;h<a;h++)for(let u=0;u<a;u++){if(Yn(u,h,c)>.98*l+.02&&l<1)continue;let f=-i+(u+.15+.7*Yn(u,h,c+1))*s,p=-i+(h+.15+.7*Yn(u,h,c+2))*s,x=n.heightAt(f,p);if(x<-1)continue;n.biomeAt(f,p,o);let g=n.slopeAt(f,p),m=t.density(f,p,x,g,o);if(m<=0)continue;let y=.55+.9*R_(f/60,p/60,c);if(Yn(u,h,c+3)>m*y)continue;let T=!1;for(let E of this.exclude)if((f-E.x)**2+(p-E.z)**2<E.r*E.r){T=!0;break}if(T)continue;let b=t.scale[0]+(t.scale[1]-t.scale[0])*Yn(u,h,c+4),M={x:f,y:x-.05,z:p,rot:Yn(u,h,c+5)*Math.PI*2,s:b,v:Math.floor(Yn(u,h,c+6)*e.variants.length)%e.variants.length,cell:up(f,p)};e.instances.push(M),t.collide&&this.addCollider(f,p,t.collide*b,t.id)}e.cells=new Map;for(let h=0;h<e.instances.length;h++){let u=e.instances[h];e.cells.has(u.cell)||e.cells.set(u.cell,[]),e.cells.get(u.cell).push(h)}}addCollider(e,t,n,i){let s=up(e,t);this.colliders.has(s)||this.colliders.set(s,[]),this.colliders.get(s).push({x:e,z:t,r:n,kind:i})}collidersNear(e,t,n=[]){n.length=0;let i=Math.floor(e/Tn),s=Math.floor(t/Tn);for(let a=-1;a<=1;a++)for(let o=-1;o<=1;o++){let c=this.colliders.get(i+o+","+(s+a));if(c)for(let l of c)n.push(l)}return n}buildMeshes(e){let t=Math.max(16,e.instances.length);e.tiers=[];for(let n=0;n<e.variants.length;n++){let i=[];for(let s=0;s<3;s++){let a=Math.min(s,1),o=e.variants[n][a]||e.variants[n][0],c=s===0?Math.min(t,400):t,l=new Qt(new Float32Array(c*16),16);l.setUsage(Ei);let h=o.map(u=>{let d=new Ln(u.geo,u.m.mat,c);return d.instanceMatrix=l,d.count=0,d.name=`${e.def.id}:t${s}`,d.frustumCulled=!1,d.castShadow=s<2&&(this.q.tier>0||s===0),d.receiveShadow=!0,u.m.depth&&(d.customDepthMaterial=u.m.depth),this.group.add(d),d});i.push({attr:l,meshes:h,cap:c,count:0})}e.tiers.push(i)}}buildImpostor(e,t){let n=Math.max(16,e.instances.length),i=new wi;i.setAttribute("position",new nt([-.5,0,0,.5,0,0,.5,1,0,-.5,1,0],3)),i.setAttribute("normal",new nt([0,0,1,0,0,1,0,0,1,0,0,1],3)),i.setAttribute("uv",new nt([0,0,1,0,1,1,0,1],2)),i.setIndex([0,1,2,0,2,3]);let s=new Qt(new Float32Array(n*4),4),a=new Qt(new Float32Array(n),1);s.setUsage(Ei),a.setUsage(Ei),i.setAttribute("aPos",s),i.setAttribute("aVar",a),i.instanceCount=0,i.boundingSphere=new Nt(new P,1e6);let o=new Qe(i,t);o.frustumCulled=!1,o.name=e.def.id+":imp",this.group.add(o),e.imp={geo:i,aPos:s,aVar:a,cap:n,count:0}}update(e,t=!1){let n=e.position,i=C_.set(0,0,-1).applyQuaternion(e.quaternion);if(!t&&n.distanceToSquared(this.lastCam)<1.5&&i.dot(this.lastDir)>.995)return;this.lastCam.copy(n),this.lastDir.copy(i),dp.multiplyMatrices(e.projectionMatrix,e.matrixWorldInverse),fp.setFromProjectionMatrix(dp);let s=this.q.shadowFar;for(let a of this.species){let o=a.def;for(let f of a.tiers)for(let p of f)p.count=0;a.imp&&(a.imp.count=0);let c=Math.min(o.far,this.q.viewDist),l=o.lod[0]*(this.q.tier>=2?1:.75),h=Math.ceil(c/Tn),u=Math.floor(n.x/Tn),d=Math.floor(n.z/Tn);for(let f=-h;f<=h;f++)for(let p=-h;p<=h;p++){let x=a.cells.get(u+p+","+(d+f));if(!x)continue;let g=(u+p)*Tn,m=(d+f)*Tn,y=Math.max(g,Math.min(n.x,g+Tn)),T=Math.max(m,Math.min(n.z,m+Tn)),b=Math.hypot(y-n.x,T-n.z);if(!(b>c||(Su.min.set(g-12,-10,m-12),Su.max.set(g+Tn+12,260,m+Tn+12),!fp.intersectsBox(Su)&&b>30)))for(let E of x){let A=a.instances[E],_=Math.hypot(A.x-n.x,A.z-n.z);if(_>c)continue;let w=s*.55,R=_<l?0:_<w?1:_<o.lod[1]?2:3;if(R===3&&a.imp,R===3&&a.imp){let k=a.imp;k.count<k.cap&&(k.aPos.array[k.count*4]=A.x,k.aPos.array[k.count*4+1]=A.y,k.aPos.array[k.count*4+2]=A.z,k.aPos.array[k.count*4+3]=A.s,k.aVar.array[k.count]=A.v,k.count++);continue}let I=a.tiers[A.v][Math.min(R,2)];I.count>=I.cap||(Fc.makeRotationY(A.rot),Fc.scale(P_.set(A.s,A.s,A.s)),Fc.setPosition(A.x,A.y,A.z),Fc.toArray(I.attr.array,I.count*16),I.count++)}}if(a.imp){let f=a.imp;f.geo.instanceCount=f.count,f.mesh=f.mesh||this.group.children.find(p=>p.geometry===f.geo),f.mesh&&(f.mesh.visible=f.count>0),f.aPos.clearUpdateRanges(),f.aPos.addUpdateRange(0,f.count*4),f.aPos.needsUpdate=!0,f.aVar.clearUpdateRanges(),f.aVar.addUpdateRange(0,f.count),f.aVar.needsUpdate=!0}for(let f of a.tiers)for(let p of f){for(let x of p.meshes)x.count=p.count,x.visible=p.count>0;p.attr.clearUpdateRanges(),p.attr.addUpdateRange(0,p.count*16),p.attr.needsUpdate=!0}}}clear(e,t,n){this.exclude.push({x:e,z:t,r:n})}};function up(r,e){return Math.floor(r/Tn)+","+Math.floor(e/Tn)}function R_(r,e,t){let n=Math.floor(r),i=Math.floor(e),s=r-n,a=e-i,o=s*s*(3-2*s),c=a*a*(3-2*a),l=Yn(n,i,t),h=Yn(n+1,i,t),u=Yn(n,i+1,t),d=Yn(n+1,i+1,t);return(l+(h-l)*o)*(1-c)+(u+(d-u)*o)*c}var C_=new P,P_=new P,Fc=new Ee,dp=new Ee,fp=new Dn,Su=new At;var I_=`
 uniform vec4 uGrid;       // x spacing, y grid size, z radius, w seed
 uniform vec4 uClearSeg;   // keeps a corridor (segment xz -> xz, radius uClearR) free of grass
 uniform float uClearR;
@@ -6007,7 +6043,10 @@ class PlayerController {
       this.camPitch = THREE.MathUtils.clamp(this.camPitch - look.dy, -1.2, 0.95);
       if (inp.zoom) this.camDist = THREE.MathUtils.clamp(this.camDist + inp.zoom * 0.5, 1.8, 7);
     }
-    if (inp.wasPressed("view")) this.firstPerson = !this.firstPerson;
+    if (inp.wasPressed("view")) {
+      this.firstPerson = !this.firstPerson;
+      localStorage.setItem("island.south.first",this.firstPerson ? "1" : "0");
+    }
     if (inp.wasPressed("crouch") && !inp.touch) this.crouch = !this.crouch;
     if (inp.touch) this.crouch = !!inp.held.crouch;
 
@@ -6124,7 +6163,7 @@ class PlayerController {
       cam.position.copy(eye);
       cam.rotation.set(this.camPitch, this.camYaw, 0);
       if (this.ex.head) this.ex.head.visible = false;
-      this.ex.root.traverse((o) => { if (o.isMesh && /gear_head|head/.test(o.name)) o.visible = false; });
+      this.ex.root.traverse((o) => { if (o.isMesh) o.visible = false; });
       return;
     }
     if (this.ex.head) this.ex.head.visible = true;
@@ -7882,7 +7921,7 @@ class CoastMesh {
 // Distant volcanic islands. Geometry stays beyond the playable coast and has
 // real parallax, so the silhouettes also hold up looking out from the summit.
 function buildRidges(game) {
-  const m=new CoastMesh(), rnd=rng(19075), detail=game.engine.quality.tier;
+  const rnd=rng(19075), detail=game.engine.quality.tier;
   const salt=Float32Array.from({length:4096},rnd);
   function noise(x,y) {
     const i=Math.floor(x),j=Math.floor(y),f=x-i,g=y-j,u=f*f*(3-2*f),v=g*g*(3-2*g);
@@ -7891,11 +7930,12 @@ function buildRidges(game) {
   }
   const rings=[
     [-565,-1280,900,420,625,1.62], [400,-1630,870,550,490,2.18],
-    [-1240,84,475,955,390,1.8], [1480,175,590,1120,284,1.56],
-    [710,1340,512,335,196,1.68],[-1000,1280,460,360,325,1.28]
+    [-1240,84,475,955,390,1.8], [1410,-42,532,910,437,1.75],
+    [570,1430,362,307,135,1.68],[-1000,1280,460,360,325,1.28]
   ];
   for (const [cx,cz,w,d,h,sharp] of rings) {
-    const n=(detail>=2?124:82), base=m.v.length/3;
+    const m=new CoastMesh();
+    const n=(detail>=2?99:65);
     for(let j=0;j<=n;j++)for(let i=0;i<=n;i++) {
       const x=i*2/n-1,z=j*2/n-1;
       const a=x*4+cx*.04,b=z*3+cz*.07;
@@ -7903,20 +7943,21 @@ function buildRidges(game) {
       const spine=1-Math.hypot(x*.86+warp*.22,z+.18*Math.sin(x*6)+warp*.32);
       const F=(k)=>1-Math.abs(2*noise(a*k+warp,b*k)-1);
       const f=F(1)*.53+F(2.12)*.27+F(4.3)*.13+F(9)*.07;
-      const y=h*(Math.pow(Math.max(0,spine),sharp*.68)*(.49+.7*f)+Math.max(spine+.16,0)*(.28*noise(a*1.4,b*.51)-.15)) - 17;
+      const cutoff=Math.min(1,8*(1-Math.max(Math.abs(x),Math.abs(z))));
+      const y=h*cutoff*(Math.pow(Math.max(0,spine),sharp*.68)*(.49+.7*f)+Math.max(spine+.16,0)*(.28*noise(a*1.4,b*.51)-.15)) - 17;
       const alt=Math.max(0,y/h);
       const col=shade(alt>.52?[.092,.083,.071]:[.026,.065,.033],.44+f*.56+noise(45*a,b*30)*.36);
       const id=m.point([cx+x*w,y,cz+z*d],col);
       if(i&&j)m.link(id-n-2,id-1,id,id-n-1);
     }
-  }
-  m.finish(game,"offshore ridges",{far:true,extra:{key:"basalt",
+    m.finish(game,"offshore ridges",{far:true,extra:{key:"basalt",
     fragment:`
       float erode = fbm3(vAtmoWorld.xz*vec2(.024,.055)+vAtmoWorld.y*.003);
-      outgoingLight *= .55+.8*erode;
+      outgoingLight *= .33+1.08*erode;
       float wisp = exp(-abs(vAtmoWorld.y-96.-erode*134.)*.017);
       outgoingLight += uFogColor*wisp*.24*(1.-uNight);
     `}});
+  }
 }
 
 // Rain fly, lattice radio mast, utility lines and equipment tied down for the night.
@@ -8112,7 +8153,7 @@ function plantShore(game,rand,occlude) {
     const p=at(x,z);
     const perimeter=Math.hypot(x,z-346)>15.1;
     if(p[1]<0)continue;
-    const r=.016+rand()**4*((perimeter&&!path(x,z)&&z<345)?.35:.071);
+    const r=.016+rand()**4*((perimeter&&!path(x,z)&&z<345) ? .35 : .071);
     if(r>.097)occlude(x,z,r*1.95,r*1.88,.69);
     rock(add(p,up,-r*.12),r);
   }
@@ -8153,7 +8194,7 @@ function sandPass(game,canvas) {
       float campr = max(abs(offset.x),abs(offset.y));
       float contact = mix(occlusion,1.,smoothstep(36.,41.,campr));
       vec2 hiker = vAtmoWorld.xz-uHiker.xz;
-      contact *= 1.-.79*exp(-dot(hiker,hiker)*7.9);
+      contact *= 1.-.79*exp(-dot(hiker,hiker)*7.9)*step(.1,uHiker.y);
       // Broad dappled cover under palms, small organic flecks of shell underfoot.
       vec2 st = vAtmoWorld.xz;
       float wash = fbm3(st*.47 + fbm3(st*.09));
@@ -8180,7 +8221,7 @@ function sandPass(game,canvas) {
 // ground, and the sky. The original depth buffer is shared with the sun rays.
 function finishFilm(engine) {
   const post=engine.post, m=post.final, u=post.u;
-  u.uVignette.value=.43;u.uNoise.value=.009;u.uBloom.value=.046;
+  u.uVignette.value=.43;u.uNoise.value=.007;u.uBloom.value=.046;
   u.uSat.value=1.095;u.uContrast.value=1.14;
   if(post.sceneRT.depthTexture) {
     u.tContact={value:post.sceneRT.depthTexture};
@@ -8250,7 +8291,7 @@ function installCoast(game) {
   for(const s of game.foliage.species)for(const t of s.instances){
     if(Math.hypot(t.x,t.z-346)<40)contact(t.x,t.z,2.4*t.s,2.3*t.s,.68);
   }
-  contact(-5.8,347.4,1.08,.86,.91);
+  contact(-5.8,347.4,.94,.69,.69);
   buildRidges(game);
   makeStation(game,random,contact);
   plantShore(game,random,contact);
@@ -8264,7 +8305,52 @@ function installCoast(game) {
   const sun=E.sky.sunDir;
   let lastMenu="",settled=0;
   const loadingArt=document.getElementById("coast");
+  // Real-time camera studies. These use the same scene and never create an expedition.
+  const bar=document.getElementById("vista"), place=document.getElementById("vistaPlace");
+  const line=document.getElementById("vistaLine");
+  const stillLife=window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+  const views=[
+    ["01   /   南岸の入り江",[-77,43,313,-99,-9],[-54,39,319,-96,-12],.294],
+    ["02   /   浜辺の通信塔",[-12,13,375,-17,-19],[-6,10,369,-9,-13],.324],
+    ["03   /   調査拠点",[-6.9,3.86,356,-13,3],[-5.3,3.78,350,2,4],.3125]
+  ];
+  let index=0, seconds=0;
+  function show(n){
+    index=n;seconds=0;
+    place.textContent=views[n][0];
+    E.setTime(views[n][3]);
+    document.getElementById("vistaNext").textContent=n===views.length-1?"最初から　↻":"次の景色　→";
+  }
+  function begin(){
+    if(game.state!=="title")return;
+    game.state="vista";game.input.enabled=false;
+    document.getElementById("title").hidden=true;bar.hidden=false;
+    settled=0;lastMenu="";show(0);
+  }
+  function leave(){
+    bar.hidden=true;game.toTitle();settled=0;lastMenu="";
+    game.input.endFrame();
+  }
+  document.getElementById("btnVista").onclick=begin;
+  document.getElementById("vistaClose").onclick=leave;
+  document.getElementById("vistaNext").onclick=()=>show((index+1)%views.length);
+  window.addEventListener("keydown",e=>{if(game.state==="vista" && e.key==="Escape")leave();});
   return {
+    begin,
+    fly(elapsed) {
+      if(!document.hidden && !stillLife)seconds+=Math.min(.33,elapsed);
+      if(seconds>=7){
+        if(index+1===views.length){leave();game.update(0);return;}
+        show(index+1);
+      }
+      const t=seconds/7, u=stillLife ? .5 : t*t*(3-2*t);
+      line.style.transform="scaleX("+(stillLife?1:t)+")";
+      const [,a,b]=views[index];
+      const [x,y,z,yaw,pitch]=a.map((v,i)=>v+(b[i]-v)*u);
+      E.camera.position.set(x,y,z);
+      E.camera.rotation.set((pitch-(E.camera.aspect<1&&index===0?10:0))*Math.PI/180,yaw*Math.PI/180,0);
+      E.canopyAtCamera=0;
+    },
     menuReady(){
       const key=game.state+":"+innerWidth+"x"+innerHeight;
       if(key!==lastMenu){lastMenu=key;settled=0;}
@@ -8274,15 +8360,15 @@ function installCoast(game) {
       const playing=game.state==="play" || game.state==="debug";
       if(playing){ lastMenu="";settled=0; } else {
         settled++;
-        E.exposure=E.targetExposure*1.22;
-        }
+        E.exposure=E.targetExposure*1.14;
+      }
       if(loadingArt)loadingArt.hidden=true;
       const dawn=Math.max(0,1-Math.abs(sun.y-.22)*1.65)*(1-G.uNight.value);
       const daylight=1-G.uNight.value;
       const focus=game.state==="play" ? E.canopyAtCamera : 0;
       E.post.u.uGrade.value.set(1.08+.075*dawn,1.06,1.06+.025*dawn);
       E.post.u.uTint.value.copy(E.grade.tint);
-        const light=G.uSunColor.value;
+      const light=G.uSunColor.value;
       light.r*=1.25+dawn*.13; light.g*=1.12-dawn*.03;light.b*=1.08-.26*dawn;
       for(const l of E.csm.lights)l.color.copy(light);
       E.scene.environmentIntensity=.85-.16*daylight+.19*focus;
@@ -8411,6 +8497,11 @@ class Game {
     $("setQ").onchange = (e) => { saveQuality(+e.target.value); $("menuInfo").textContent = "画質は再読み込み後に反映されます。"; };
     $("setSens").oninput = (e) => { this.input.sensitivity = +e.target.value; localStorage.setItem("island.sens", e.target.value); $("setSensV").textContent = (+e.target.value).toFixed(1); };
     $("setVol").oninput = (e) => { Audio.setVolume(+e.target.value); $("setVolV").textContent = Math.round(e.target.value * 100); };
+    this.player.firstPerson = localStorage.getItem("island.south.first") === "1";
+    $("setFP").onchange = e => {
+      this.player.firstPerson = e.target.checked;
+      localStorage.setItem("island.south.first",e.target.checked ? "1" : "0");
+    };
     $("setInv").onchange = (e) => { this.input.invertY = e.target.checked; localStorage.setItem("island.invertY", e.target.checked ? "1" : "0"); };
     $("coopHost").onclick = () => this.coop.host($("coopName").value || "調査員");
     $("coopJoin").onclick = () => this.coop.join($("coopCode").value, $("coopName").value || "調査員");
@@ -8423,6 +8514,7 @@ class Game {
     $("setSensV").textContent = this.input.sensitivity.toFixed(1);
     $("setVol").value = String(Audio.volume);
     $("setVolV").textContent = Math.round(Audio.volume * 100);
+    $("setFP").checked = this.player.firstPerson;
     $("setInv").checked = this.input.invertY;
     $("btnAbort").hidden = this.state !== "play";
     $("menuInfo").textContent = `GPU: ${this.engine.quality.gpu.slice(0, 60)}`;
@@ -8754,8 +8846,8 @@ class Game {
       this.titleT = (this.titleT || 0) + dt;
       const portrait = E.camera.aspect < 1;
       const cam = E.camera;
-      cam.position.set(-112, 46, 362);
-      cam.lookAt(136, portrait ? -49 : 1, 241);
+      cam.position.set(-67, 41, 316);
+      cam.lookAt(134, portrait ? -33 : 4, portrait ? 360 : 352);
       cam.updateMatrixWorld();
       E.canopyAtCamera = 0;
       this.ocean.mesh.visible = true;
@@ -9105,6 +9197,7 @@ async function boot() {
     game.startExpedition();
     if (params.get("x")) game.player.spawn(+params.get("x"), +params.get("z"), +(params.get("yaw") || 180) * Math.PI / 180);
   } else game.toTitle();
+  if(game.state==="title" && params.get("tour")==="1") coast.begin();
   if (params.get("t")) { engine.setTime(+params.get("t")); game.dayFrac = +params.get("t"); }
 
   input.onLockChange = () => {};
@@ -9143,7 +9236,9 @@ async function boot() {
     const dt=Math.min(elapsed,0.1);
     last = now;
     const cam = engine.camera;
-    if (fly) {
+    if (game.state==="vista") {
+      coast.fly(elapsed);
+    } else if (fly) {
       const look = input.consumeLook();
       yaw -= look.dx;
       pitch = Math.max(-1.45, Math.min(1.45, pitch - look.dy));
@@ -9170,7 +9265,7 @@ async function boot() {
         game.update(total/steps);
       }
     }
-    if (!fly && !still && (game.state==="play" ? (game.paused && !game.coop.active) : coast.menuReady())) {
+    if (!fly && !still && (game.state==="play" ? (game.paused && !game.coop.active) : game.state!=="vista" && coast.menuReady())) {
       input.endFrame(); requestAnimationFrame(frame); return;
     }
     cam.updateMatrixWorld();

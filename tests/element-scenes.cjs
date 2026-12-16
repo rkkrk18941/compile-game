@@ -45,6 +45,34 @@ const cards={FIRE:[0,1,2,3,4,5],ICE:[1,2,3,4,5,6],GRAVITY:[0,1,2,4,5,6],DEATH:[0
     assert.equal(stack.size,0);
     assert.equal(await W.ElementScenes.impact({...src,faceDown:true},[target],'erase'),false);
   }
+  // Exercise the exact table functions with the animated renderer used by the UI.
+  // No target should move while a hit is playing, and every effect must settle once.
+  const html=read('index.html');
+  const until=(from,to)=>{const a=html.indexOf(from),b=html.indexOf(to,a+from.length);assert(a>=0&&b>a);return html.slice(a,b);};
+  const player=()=>({lines:[[],[],[]],hand:[],discard:[],deck:[]});
+  W.G={players:[player(),player()]};
+  W.cardName=c=>c.protocol;W.stackRectOf=()=>node().getBoundingClientRect();
+  for(const name of ['pace','fxAtCard','flyCard','floatLabel','log','render','revealTopIfNeeded','beforeCover','handRect','fxBurst'])W[name]=()=>{};
+  const hits=[];
+  W.COMPILE_CINEMA={hit:(s,targets,k,o,d)=>{hits.push([s.protocol,k]);return W.ElementScenes.impact(s,targets,k,o,d,()=>{});}};
+  vm.runInContext(['let FXSRC=null;',until('function cardLocation(card){','function topCommandActive('),
+    until('function sendToDiscard(card){','\n'),until('async function moveCard(card,targetLine=null,fxSource=FXSRC){','/* ---- 画面下シート'),
+    until('async function attackFrom(tRect,target,kind,fxSource=FXSRC){','async function discardCardsFromHand(')].join('\n'),W);
+  const target={element:node(),protocol:'SPEED',value:3,owner:1},holder=W.G.players[1];
+  const src=(protocol,value)=>({element:node(),protocol,value,owner:0});
+  holder.lines[0].push(target);
+  for(const [op,line] of [
+    [()=>W.moveCard(target,1,src('ICE',2)),0],
+    [()=>W.flipCard(target,src('FIRE',3)),1],
+    [()=>W.moveCard(target,2,src('GRAVITY',4)),1],
+    [()=>W.deleteCard(target,{fxSource:src('DEATH',3)}),2]
+  ]){
+    const anim=op();
+    tick(390);assert.equal(holder.lines[line][0],target);tick(800);assert.equal(await anim,true);
+    assert.equal(stack.size,0);
+  }
+  assert.equal(holder.discard.length,1);assert.equal(holder.discard[0],target);
+  assert.deepEqual(hits,[['ICE','move'],['FIRE','flip'],['GRAVITY','move'],['DEATH','erase']]);
   const samples=[[7,8,9],[8,38,48],[52,56,59],[25,36,47],[2,17,54],[12,38,46],[43,44,45,46]];
   let finished=0;
   const fx=W.Legion.create({clear(){},formation(){throw Error('unexpected fallback');}},{low:()=>false,sound(){}});
@@ -54,6 +82,7 @@ const cards={FIRE:[0,1,2,3,4,5],ICE:[1,2,3,4,5,6],GRAVITY:[0,1,2,4,5,6],DEATH:[0
     const d={cards,rank,fog,colors:cards.map(()=> '#ec513e'),mine:j!==3,flag:4,sum:27,mode:'full',effectStyle:'charge',speed:1,onEnd:()=>finished++};
     const actors=W.Legion.formation(d,.57);
     assert.equal(actors.length,cards.length);
+    if(j===6)assert.equal(new Set(actors.map(a=>a.x)).size,4);
     if(j===0)assert(actors[0].z>actors[1].z&&actors[0].z>actors[2].z);
     if(j===1)assert(actors.every(a=>a.z===actors[0].z));
     const p=fx.formation(d);assert(fx.busy);tick(420);tick(795);tick(760);fx.skip();fx.clear();

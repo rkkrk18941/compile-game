@@ -156,8 +156,16 @@
       else if(k===2){x=side*.97;z=-.24*i;}
       else if(k===1){x=side*1.49;z=-.41*(i-1);}
       else if(k<=0){x=side*(i===1?1.34:1.12);z=-1.62*(i===2?1:.18*i);}
-      if(n===4&&k!==3&&i===3){x=.072;z=-1.87;}
-      x+=side*(1-assemble)*1.95;
+      // Mud permits a fourth card. Keep both staggered ranks visible from the
+      // front, even as the camera crosses the formation's centre on a phone.
+      if(n===4&&k!==3){
+        const layout=k===4?[[.42,0],[-.54,-.86],[1.58,-.74],[-2.07,-1.88]]:
+          k===2?[[.46,0],[-.49,-.22],[1.56,-.38],[-1.62,-.54]]:
+          k===1?[[.49,-.27],[-.53,.12],[1.84,-.54],[-1.92,-.72]]:
+          [[.46,0],[-.57,-.57],[1.88,-1.22],[-1.78,-.91]];
+        [x,z]=layout[i];
+      }
+      x+=Math.sign(x)*(1-assemble)*1.95;
       z-=i*(1-assemble)*.87;
       const phase=.3+(k===3?.08*i:k===4?.21*i:i*1.93);
       result.push({x,z,phase,index:i,cloth:d.colors[i]||'#c64032',leader:i===0});
@@ -340,7 +348,7 @@
       const dist=mix(8.7,near,dolly)-smooth(t,.71,1)*(d.final?.19:.45);
       const eye=1.28-.39*dolly+.067*smooth(t,.67,1);
       const horizon=h*(.468+.024*dolly+.003*impact*sin(t*122));
-      const focal=min(h*.88,w*(d.cards.length===4?.81:.933));
+      const focal=min(h*.88,w*(d.cards.length===4?.89-.061*smooth(t,.7,1):1.015));
       const cam=(x,y,z)=>{
         const dep=max(.18,dist-z*cos(yaw)+x*sin(yaw)),k=focal/dep;
         return [w*.5+(x*cos(yaw)+z*sin(yaw))*k,horizon+(eye-y)*k,dep];

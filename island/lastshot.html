@@ -29,10 +29,10 @@ button:hover,a:hover{filter:brightness(1.14)}
 #glass{box-shadow:inset 0 0 15vmin rgba(195,35,9,var(--heat,0))}
 #flash{background:white;opacity:0;z-index:5}
 header{position:absolute;top:var(--top);left:var(--side);right:var(--side);display:flex;align-items:flex-start;justify-content:space-between;gap:9px;text-shadow:0 2px 6px #000a}
-header div:first-child{flex:1}
+header>div:first-child{flex:1;display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-width:0}
 sup,.tag{font:700 11px/1.4 var(--type);letter-spacing:.17em;color:var(--gold)}
-header h1{font:600 clamp(19px,2.35vw,32px) "Yu Mincho",serif;margin:4px 0;letter-spacing:.09em}
-header small{font:12px var(--type);color:#f0f3ec;letter-spacing:.05em}
+header h1{font:600 clamp(19px,2.35vw,32px)/1.18 "Yu Mincho",serif;margin:0;letter-spacing:.09em}
+header small{font:12px/1.2 var(--type);color:#f0f3ec;letter-spacing:.05em}
 header button{width:41px;height:40px;min-width:41px;padding:0;font-size:18px}
 #score{font:bold 19px/1.3 var(--type);margin:0 12px;text-align:right;letter-spacing:.07em}
 #score span{display:block;font:11px var(--type);color:#e2e8e0;letter-spacing:.12em}
@@ -46,10 +46,6 @@ header button{width:41px;height:40px;min-width:41px;padding:0;font-size:18px}
 #dock{position:absolute;bottom:calc(var(--bottom) + 1.1vh);left:50%;transform:translateX(-50%);text-align:center;width:min(550px,94vw)}
 #callout{font-size:clamp(17px,2.05vw,26px);font-weight:800;letter-spacing:.025em;line-height:1.4;text-shadow:0 1px 5px #000,0 2px 18px #000}
 #help{font-size:13px;margin:5px auto 15px;line-height:1.65;text-shadow:0 1px 4px #000,0 1px 11px #000;color:#f8f5e7;white-space:pre-line}
-#charge{position:relative;width:min(307px,83vw);margin:0 auto 13px;height:6px;background:#13292dbd;box-shadow:0 0 0 1px #fffc;display:flex;border-radius:2px}
-#charge b{position:absolute;left:0;width:0;top:0;bottom:0;background:#fff}
-#charge i{position:absolute;top:-3px;bottom:-3px;left:69%;width:25%;background:#fdba36ac;border-left:2px solid #fff0aa;border-right:2px solid #fff0aa}
-#charge:after{content:"";position:absolute;inset:0 0 0 94%;background:#dc4f40}
 #shoot,.solid{display:inline-flex;align-items:center;justify-content:center;gap:13px;color:#101e1c;background:var(--gold);border-color:#fff3c1b0;font-size:16px;min-height:53px;padding:12px clamp(20px,4vw,45px);letter-spacing:.05em;box-shadow:0 3px 14px #0003}
 #shoot{min-width:min(308px,84vw);touch-action:none;cursor:pointer}
 #shoot:before{content:"";width:17px;height:17px;border-radius:50%;border:2px solid currentColor;box-shadow:inset 0 0 0 3px var(--gold);background:currentColor}
@@ -58,10 +54,6 @@ header button{width:41px;height:40px;min-width:41px;padding:0;font-size:18px}
 #dodge{display:flex;justify-content:center;gap:14px}
 #dodge button{width:40%;max-width:186px;min-height:54px;font-size:18px}
 #dodge .safe{background:var(--mint);color:#052720;border-color:white;box-shadow:0 0 28px #5dfdbd55}
-#dodge .danger{border-color:#f1785e;color:#ffb19e;background:#381611cf}
-#clockBar{width:60%;height:5px;background:#fff3;margin:0 auto 14px}
-#clockBar b{display:block;background:var(--mint);height:100%;transform-origin:left}
-#ring{position:absolute;width:32px;height:32px;top:48%;left:50%;margin:-16px;border-radius:50%;border:1px solid #ffd278;opacity:0;pointer-events:none}
 #report{z-index:6;background:#020c0fc2;display:flex;align-items:center;justify-content:center;padding:var(--top) var(--side) var(--bottom);backdrop-filter:blur(7px);overflow:auto;touch-action:pan-y}
 #paper{width:min(1020px,100%);display:grid;grid-template-columns:minmax(0,1.44fr) minmax(278px,1fr);align-items:center;gap:clamp(19px,4vw,55px);margin:auto}
 figure{margin:0;padding:8px;background:#edeadd;color:#142529;box-shadow:0 18px 65px #0007;transform:rotate(-1deg);align-self:center;min-width:0}
@@ -94,7 +86,7 @@ figcaption{padding:12px 6px 6px;display:flex;justify-content:space-between;gap:8
   :root{--top:9px;--bottom:9px;--side:16px}
   #dock{bottom:var(--bottom)}#callout{font-size:16px}#help{font-size:12px;margin:1px 0 5px}
   #shoot,#dodge button{min-height:39px;padding:6px 18px;font-size:14px}
-  #dodge{gap:9px}#charge,#clockBar{margin-bottom:8px;height:4px}
+  #dodge{gap:9px}
   header h1{font-size:17px}header small{font-size:10px}
   #frame{height:35vh;top:44%;width:43vh}
   #report h2{font-size:25px;margin:5px 0}#reason{margin:3px 0 7px;font-size:12px}
@@ -105,7 +97,7 @@ figcaption{padding:12px 6px 6px;display:flex;justify-content:space-between;gap:8
 /* In motion, keep the middle of the course free. */
 #progress{position:absolute;top:0;left:0;width:100%;height:4px;background:#071a1f90}
 #progress i,#danger i{display:block;width:100%;height:100%;transform-origin:left;background:var(--mint)}
-#danger{position:absolute;left:var(--side);top:calc(var(--top) + 87px);font:bold 14px var(--type);text-shadow:0 1px 6px #000}
+#danger{margin-top:7px;font:bold 14px/1.2 var(--type);text-shadow:0 1px 6px #000}
 #danger div{width:min(145px,34vw);height:5px;border-radius:5px;overflow:hidden;margin:6px 0;background:#08131bd9}
 #shots{color:#fff7db;font-size:12px}
 #cue{position:absolute;top:27%;left:50%;transform:translate(-50%,-50%);background:#051114b8;border-left:3px solid var(--mint);color:var(--mint);font-size:clamp(15px,2.5vw,23px);letter-spacing:.04em;padding:5px 12px;font-weight:800;white-space:nowrap;pointer-events:none}
@@ -119,13 +111,25 @@ figcaption{padding:12px 6px 6px;display:flex;justify-content:space-between;gap:8
 #veil{background:linear-gradient(#041920bf,transparent 25%,transparent 57%,#001316c9),radial-gradient(ellipse,transparent 51%,#020d1160)}
 #frame{top:46%;height:min(66vw,53vh)}
 #frame i{width:8%}
-@media (orientation:portrait){#danger{top:calc(var(--top) + 78px)}#dock{bottom:calc(var(--bottom) + 1vh)}#cue{top:26%}#dodge button{padding:5px 9px}}
+@media (orientation:portrait){#danger{font-size:13px}#dock{bottom:calc(var(--bottom) + 1vh)}#cue{top:26%}#dodge button{padding:5px 9px}}
 @media(max-height:520px) and (orientation:landscape){
-  #danger{top:calc(var(--top) + 68px);font-size:12px}
+  #danger{margin-top:2px;font-size:12px}
   #dodge button:not(#shoot),#dodge #shoot{min-height:41px}
   #dock:has(#go[hidden]) #help{display:none}
   #callout{margin-bottom:5px}#cue{top:21%}
   #frame{top:44%;height:43vh}#dock{width:90vw}
+}
+@media (orientation:portrait){
+  #cue{top:23%}#aim{bottom:calc(100% + 6px)}
+  #cue:not([hidden])+#frame #aim{bottom:auto;top:7%}
+}
+@media(max-width:365px){
+  :root{--side:12px}header{gap:6px}header h1{font-size:16px}header .tag{font-size:9px}
+  #danger{font-size:12px}header button{min-width:35px;width:35px;height:36px}
+  #dodge #shoot{width:138px}#dodge button:not(#shoot){width:60px}
+}
+@media(max-height:420px) and (orientation:landscape){
+  #cue{top:13%}#cue:not([hidden])+#frame #aim{bottom:auto;top:4%}
 }
 </style>
 </head>
@@ -134,14 +138,13 @@ figcaption{padding:12px 6px 6px;display:flex;justify-content:space-between;gap:8
 <div id="load"><span class="tag">THE ISLAND　 /　 FIELD CAMERA</span><h1>逃走撮影</h1><p id="loadingText">島の脱出ルートを読み込んでいます</p><div><i id="bar"></i></div><a href="./">本編へ戻る</a></div>
 <main id="screen" hidden>
   <div id="veil"></div><div id="glass"></div>
-  <header><div><span class="tag" id="seq"></span><h1 id="target"></h1><small id="loc"></small></div>
+  <header><div><span class="tag" id="seq"></span><h1 id="target"></h1><small id="loc"></small><div id="danger" hidden><b id="gap"></b><div><i></i></div><span id="shots"></span></div></div>
     <div id="score"><span>合計点</span><b id="sum">0000</b></div>
     <button id="sound" aria-label="音を切り替える">♪</button><button id="stop" aria-label="一時停止">Ⅱ</button>
   </header>
   <div id="progress" hidden><i></i></div>
-  <div id="danger" hidden><b id="gap"></b><div><i></i></div><span id="shots"></span></div>
   <div id="cue" hidden></div>
-  <div id="frame"><i></i><i></i><i></i><i></i><b id="aim"></b></div><div id="ring"></div>
+  <div id="frame"><i></i><i></i><i></i><i></i><b id="aim"></b></div>
   <section id="dock">
     <div id="callout"></div><div id="help"></div>
     
@@ -150,7 +153,7 @@ figcaption{padding:12px 6px 6px;display:flex;justify-content:space-between;gap:8
   </section>
 </main>
 <div id="flash"></div>
-<aside id="pause" hidden><span class="tag">THE ISLAND　 /　 FIELD CAMERA</span><h2>一時停止</h2><p>左右に動いて、赤い柵をかわせ。<br>走りながら長押しで振り向き、離して撮影。<br>撮影中は足が遅くなる。</p><button class="solid" id="resume">再開する</button><a href="./">本編に戻る</a></aside>
+<aside id="pause" hidden><span class="tag">THE ISLAND　 /　 FIELD CAMERA</span><h2>一時停止</h2><p>左右に動いて、赤い柵をかわせ。<br>走りながら長押しで振り向き、離して撮影。<br>撮影中は減速。金色の枠か超接写で撮ると加速。</p><button class="solid" id="resume">再開する</button><a href="./">本編に戻る</a></aside>
 <section id="report" hidden><div id="paper">
   <figure><img id="plate" alt="直前の撮影記録" draggable="false"><figcaption><span id="label"></span><span id="distance"></span></figcaption></figure>
   <article><span class="tag" id="out"></span><h2 id="headline"></h2><div id="reason"></div><div id="record"></div>
@@ -166,13 +169,13 @@ const $=id=>document.getElementById(id), {sin,cos,PI,min,max,abs,exp,hypot}=Math
 const clamp=(v,lo=0,hi=1)=>max(lo,min(hi,v)),mix=(a,b,k)=>a+(b-a)*k;
 const rounds=[
   {id:"denkui",name:"デンクイ",where:"南岸の樹林橋",time:.319,len:208,pace:11.6,high:1.54,scale:1.23,action:"strike",text:"電波に気づいた。撮れたら、すぐ前を向け。"},
-  {id:"numa",name:"ヌマカクシ",where:"潮だまりの桟橋",time:.673,len:240,pace:13,high:.39,scale:1.39,action:"lunge",text:"水面から飛び出す瞬間を狙え。"},
+  {id:"numa",name:"ヌマカクシ",where:"潮だまりの桟橋",time:.673,len:240,pace:13,high:.39,scale:1.39,action:"lunge",text:"カニに食いつく瞬間を撮れば、さらに高得点。"},
   {id:"kurohami",name:"クロハミ",where:"夕闇の密林",time:.716,len:278,pace:14,high:1,scale:1.48,action:"pounce",text:"耳を広げたら、次の一歩で跳んでくる。"}
 ];
 const album=[null,null,null],routes=[],laneWidth=1.43;
-let g,E,cam,rig,round,bridge,actors,track,runner,stage=0,phase="loading",paused=false,gameTime=0;
+let g,E,cam,rig,prey,round,bridge,actors,track,runner,stage=0,phase="loading",paused=false,gameTime=0;
 let course,clock=0,s=0,lane=0,side=0,sideV=0,gap=0,speed=0,face=false,enemySide=0;
-let best=null,lastPhoto=null,pending=null,burn=0,stun=0,shock=0,bonus=0,chain=0,bumps=0,perfect=0,gateNo=0;
+let best=null,lastPhoto=null,pending=null,burn=0,rush=0,stun=0,shock=0,bonus=0,chain=0,bumps=0,perfect=0,gateNo=0;
 let display="",notice="",ttl=0,nextCall=0,focusTime=0,hitTime=0,shotCooldown=0,caught=false;
 const vec=(x,y,z)=>new g.lz.constructor(x,y,z);
 const put=(dst,p)=>dst.set(p.x,p.y,p.z);
@@ -237,7 +240,11 @@ function clearPaths(){
     }
     if(i%8===-1||i%8===7)g.ground.exclude.push({x:p.x,z:p.z,r:4.8});
   }
+  // Keep the near plants, switch distant forest to the island's lightweight models.
+  for(const t of g.ground.types||[])t.def={...t.def,dist:min(t.def.dist,19)};
   for(const sp of g.foliage.species){
+    const d=sp.def;
+    sp.def={...d,lod:[min(18,d.lod[0]),min(59,d.lod[1])],far:min(sp.imp?350:116,d.far)};
     const rad=/buttress|canopy/.test(sp.def.id)?8.8:5.55;
     for(const [id,list] of sp.cells)sp.cells.set(id,list.filter(k=>{
       const p=sp.instances[k];return !bins.get(key(p.x,p.z))?.some(t=>hypot(t.x-p.x,t.z-p.z)<rad);
@@ -384,11 +391,16 @@ function turnOn(){
 }
 function showShot(){
   if(!face||phase!=="run")return;
-  face=false;shotCooldown=.3;
+  face=false;shotCooldown=.3;quick=0;
   if(focusTime<.07)return;
   const rare=burst()>.62, close=gap<5.4;
-  const rating=Math.round(150+clamp((15-gap)/12.95)*690+(rare?215:0)+(close?90:0));
-  pending={d:gap,points:rating,stage,rare,close};
+  const hunt=rare&&stage===1;
+  const rating=Math.round(150+clamp((15-gap)/12.95)*690+(hunt?385:rare?215:0)+(close?90:0));
+  pending={d:gap,points:rating,stage,rare,close,hunt,at:clock};
+  if(rare||close){
+    rush=1.15;shotCooldown=.68;
+    note(170,820,.53,.14,"triangle",.1);
+  }
   note(1200,190,.058,.098,"square");note(860,260,.083,.075,"triangle",.085);
   pulse("#fff7df",.17);
 }
@@ -401,10 +413,10 @@ function capture(o){
   try{o.url=c.toDataURL("image/jpeg",.91);}catch{o.url=null;}
   lastPhoto=o;
   if(!best||best.points<o.points)best=o;
-  say((o.rare?"躍動の瞬間　":o.close?"超接写　":"撮影　")+"+"+o.points,1.2);
+  say((o.hunt?"捕食の瞬間　":o.rare?"躍動の瞬間　":o.close?"超接写　":"撮影　")+"+"+o.points,1.2);
 }
-function burst(){
-  const p=(clock+(stage===1?.34:.12))%(stage===2?3.28:4.1);
+function burst(at=clock){
+  const p=(at+(stage===1?.34:.12))%(stage===2?3.28:4.1);
   return sin(PI*clamp((p-1.06)/1.45));
 }
 function choose(dir){
@@ -421,6 +433,13 @@ function reset(index){
   if(bridge)for(const part of bridge)free(part.mesh);
   quick=0;stage=index;round=rounds[index];course=routes[index];phase="ready";paused=false;g.paused=false;
   rig=g.kit.faunaRig(round.id);E.scene.add(rig.root);rig.root.scale.setScalar(round.scale);
+  prey=null;
+  if(stage===1){
+    prey=g.kit.faunaRig("crab");
+    prey.jaw=rig.root.getObjectByName("jaw");
+    prey.head=rig.root.getObjectByName("head");
+    rig.root.add(prey.root);
+  }
   E.setTime(round.time);E.canopyAtCamera=0;E.flash=0;
   bridge=buildBridge(course,stage);actors=[];
   const n=stage===0?6:stage===1?8:10;
@@ -432,7 +451,7 @@ function reset(index){
     actors.push(obstruction(35+(round.len-51)*i/(n-1),sign));
   }
   clock=0;s=0;lane=0;side=0;sideV=0;gap=8.7;speed=0;enemySide=0;gateNo=0;face=false;
-  bonus=chain=burn=stun=shock=ttl=shotCooldown=bumps=perfect=hitTime=focusTime=0;
+  bonus=chain=burn=rush=stun=shock=ttl=shotCooldown=bumps=perfect=hitTime=focusTime=0;
   best=null;lastPhoto=null;pending=null;caught=false;
   timing.foot=0;timing.beat=0;timing.cry=1;
   flag("report",false);flag("pause",false);flag("screen",true);flag("go",true);flag("dodge",false);
@@ -440,7 +459,7 @@ function reset(index){
   words("seq","THE ISLAND   /   0"+(index+1)+" — 03");words("target",round.name);words("loc",round.where);
   words("aim","●   "+round.len+" m");words("sum",String(total()).padStart(4,"0"));
   words("callout","1枚撮って、逃げ切れ。");
-  words("help",index===0?"赤い柵を左右にかわす。長押しで振り返り、離して撮影。":round.text);
+  words("help",index===0?(coarse?"左右で赤い柵を回避。「振り向く」を長押しし、離して撮影。":"← → で赤い柵を回避。スペースを長押しし、離して撮影。"):round.text);
   words("go",stage===0?"走り出す　→":"逃走開始　→");
   $("glass").style.setProperty("--heat",0);
   setCam(.016);
@@ -450,7 +469,7 @@ function run(){
   phase="run";gap=12.1;speed=round.pace*.78;face=false;
   flag("frame",false);flag("go",false);flag("dodge",true);flag("progress",true);flag("danger",true);
   words("target",round.where);words("loc","");words("seq","逃走撮影   /   0"+(stage+1)+" — 03");
-  words("help","");say("青緑の側へ！",1.25);
+  words("help","");say("青緑の側へ！",1.25);setCam(0);hud();
 }
 function total(){return album.reduce((n,v)=>n+(v?.score||0),0);}
 function currentScore(){return bonus+(best?.points||0);}
@@ -468,14 +487,14 @@ function end(lost){
     if(o.url){$("plate").src=o.url;$("download").href=o.url;$("download").download="Island-"+spec.id+"-"+o.points+".jpg";}
     else $("plate").removeAttribute("src");
     flag("download",!!o.url&&o.points>0);
-    words("label",spec.name+"　"+(o.points?o.rare?"躍動の瞬間":o.close?"超接写":"撮影記録":"最終映像"));
+    words("label",spec.name+"　"+(o.points?o.hunt?"捕食の瞬間":o.rare?"躍動の瞬間":o.close?"超接写":"撮影記録":"最終映像"));
     words("distance",o.d.toFixed(1)+" m"+(o.points?"  /  "+o.points+" pt":""));
     for(const btn of $("roll").children)btn.classList.toggle("active",+btn.dataset.stage===o.stage);
   }
   const heading=lost?"追いつかれた。":!best?"写真がない！":all?"3枚、生還。":bumps===0?"無傷で突破！":"逃走成功！";
   words("out","0"+(stage+1)+"   /   "+round.where+"　"+Math.round(s)+" m");
   words("headline",heading);
-  let reason=lost?(gap<2.2&&stun>.1?"柵にぶつかって足が止まった。青緑の矢印に合わせて左右へ。":"近づきすぎた。残り4 mでシャッターを離し、前を向こう。"):!best?"走っている間に「振り向く」を長押し。離せば1枚撮れる。":("ベストショット "+best.points+" 点　回避 "+bonus+" 点\n"+perfect+" 回回避　衝突 "+bumps+" 回");
+  let reason=lost?(gap<2.2&&stun>.1?"柵にぶつかって足が止まった。青緑の矢印に合わせて左右へ。":"近づきすぎた。残り4 mでシャッターを離し、前を向こう。"):!best?"走っている間に「振り向く」を長押し。離せば1枚撮れる。":("ベストショット "+best.points+" 点　回避 "+bonus+" 点\n回避 "+perfect+" 回　衝突 "+bumps+" 回");
   if(all){
     const name="island.lastshot.best.v1";let prev=0;
     try{prev=+localStorage.getItem(name)||0;if(total()>prev)localStorage.setItem(name,total());}catch{}
@@ -501,9 +520,9 @@ function step(dt){
   if(phase==="run"){
     clock+=dt;ttl-=dt;shotCooldown-=dt;
     if(face)focusTime+=dt;
-    stun=max(0,stun-dt);burn=max(0,burn-dt);shock=max(0,shock-dt*2.5);
+    stun=max(0,stun-dt);burn=max(0,burn-dt);rush=max(0,rush-dt);shock=max(0,shock-dt*2.5);
     const prev=side;side=mix(side,lane*laneWidth,1-exp(-dt*12));sideV=mix(sideV,(side-prev)/max(.001,dt),1-exp(-dt*15));
-    const boost=burn>0?1.19:1, pace=round.pace*(stun>0?.51:face?.71:boost);
+    const boost=rush>0?1.35:burn>0?1.19:1, pace=round.pace*(stun>0?.51:face?.71:boost);
     speed=mix(speed,pace,1-exp(-dt*8));s=min(round.len,s+speed*dt);
     const chase=round.pace-(gap<6?1.45:.61)+sin(clock*2.2+stage)*.54+burst()*(.57+stage*.34);
     gap=min(14,gap+(speed-chase)*dt);
@@ -512,7 +531,7 @@ function step(dt){
       gateNo++;
       if(side*gate.blocked>-.44){
         gate.group.rotation.z=-gate.blocked*.26;gate.group.position.y-=.58;
-        bumps++;chain=0;stun=.32;burn=0;shock=1;
+        bumps++;chain=0;stun=.32;burn=rush=0;shock=1;
         gap-=.61+min(3.6,(bumps-1)*1.48);speed=round.pace*.57;
         note(105,22,.29,.37,"sawtooth");pulse("#cc421c",.27);say("衝突！　追いつかれる",.84);
       }else{
@@ -539,20 +558,42 @@ function step(dt){
   setCam(dt);
   if(phase==="run")hud();
 }
+// On the tidal crossing the pursuer lunges sideways for a scuttling crab.
+// Lock the event to shutter time even when several physics ticks share a draw.
+function feeding(dt,t,start){
+  const phaseTime=start?1.14:(t+.34)%4.1;
+  const bite=clamp((phaseTime-1.05)/1.45);
+  const strike=sin(PI*bite),snap=clamp((bite-.42)/.18),swallow=clamp((bite-.64)/.21);
+  const side=Math.floor((t+.34)/4.1)%2?1:-1;
+  const show=start||phaseTime>.56&&bite<.85;
+  const p=prey.root;
+  p.visible=show;
+  if(!show)return;
+  const approach=start?.64:clamp((phaseTime-.56)/1.08);
+  p.position.set(side*1.97*(1-approach)**1.36,start?.02:.002+.025*abs(sin(t*18))-.053*strike+.066*snap,1.78-.17*strike-.37*swallow);
+  p.scale.setScalar((start?.89:1.12)*(1-swallow));
+  p.rotation.y=side*(.34+snap*.57);
+  p.rotation.z=side*(-.11*strike-.43*snap);
+  prey.tick(dt,approach>.68?"threat":"run",1.6);
+  prey.jaw.rotation.x=.15+.39*strike-.41*snap+.14*swallow;
+  prey.head.rotation.y=.24*side*(1-approach);
+  prey.head.rotation.x=-.14*strike+.09*snap;
+}
 function setCam(dt){
   const start=phase==="ready",lost=phase==="caught",back=start||lost||face||!!pending;
-  const a=course.at(s,side);
+  const a=course.at(s,side),moment=pending?.at??clock, leap=burst(moment);
   const target=face?side:side*.86;
   enemySide=mix(enemySide,target,1-exp(-dt*3.3));
   rig.root.visible=back||gap>8;
-  const d=start?6.8+.86*sin(gameTime*1.2):lost?max(1.78,2.65-hitTime*3):gap;
+  const d=start?6.8+.86*sin(gameTime*1.2):lost?max(1.78,2.65-hitTime*3):(pending?.d??gap);
   const critter=course.at(s-d,enemySide+(start?.48:.34)*sin(gameTime*2.9));
-  const motion=lost?round.action:start?(sin(gameTime*1.6)>.62?"listen":"idle"):burst()>.57?round.action:"run";
+  const motion=lost?round.action:start?(sin(gameTime*1.6)>.62?"listen":"idle"):leap>.57?round.action:"run";
   rig.tick(dt,motion,stage===0?1.35:1.19);
   put(rig.root.position,critter);
   rig.root.rotation.y=Math.atan2(a.x-critter.x,a.z-critter.z)+(start?.43*sin(gameTime*.78):.069*sin(gameTime*6));
-  rig.root.position.y+=start?0:(stage===2?.55:stage===1?.31:.126)*burst();
-  if(stage===1&&start)rig.root.rotation.y+=.86;
+  rig.root.position.y+=start?0:(stage===2?.55:stage===1?.23:.126)*leap;
+  if(prey)feeding(dt,moment,start);
+  if(stage===1&&start)rig.root.rotation.y+=.71;
   runner.root.visible=!back;
   if(!back){
     runner.setPose({run:1},{run:1},{run:speed/10.8},dt);runner.update(dt);
@@ -564,7 +605,7 @@ function setCam(dt){
   const thump=sin(gameTime*(face?13:19))*(face?.018:.046),jolt=shock*sin(gameTime*57);
   let from,to;
   if(back){
-    from=course.at(s,side,stage===1?.74:stage===2?1.35:1.53);
+    from=course.at(s+max(0,(stage===1?3.98:stage===2?3.55:2.93)-d),side,stage===1?.79:stage===2?1.35:1.53);
     from.y+=start?sin(gameTime*2)*.05:thump+.12*jolt;
     to={x:critter.x,y:rig.root.position.y+round.high*round.scale+(start?-.11:.03),z:critter.z};
   }else{
@@ -575,7 +616,9 @@ function setCam(dt){
   }
   put(cam.position,from);cam.lookAt(to.x,to.y,to.z);
   cam.rotateZ(back?.009*sin(6*gameTime):clamp(-sideV*.009,-.095,.095)+.011*sin(gameTime*9)+.05*jolt);
-  const fov=back?start?(portrait?62:47):lost?79:clamp((portrait?85:62)*6.2/max(d,4),portrait?47:34,portrait?97:82):portrait?84:74+7*burn-5*stun;
+  const fovBack=stage===1?clamp((portrait?282:192)/max(d,4),portrait?22:15,72):
+    clamp((portrait?439:326)/max(d,3.9),portrait?34:26,portrait?96:84);
+  const fov=back?start?(portrait?62:stage===1?34:43):lost?(stage===1?66:79):fovBack:(portrait?84:74)+max(7*burn,9*clamp(rush*1.6))-5*stun;
   if(abs(cam.fov-fov)>.1){cam.fov=fov;cam.updateProjectionMatrix();}
   for(const part of bridge)part.mesh.visible=part.a<s+101&&part.a>s-80;
   for(const item of actors)item.group.visible=item.s<s+74&&item.s>s-(back?.25:3.7);
@@ -594,14 +637,15 @@ function hud(){
   words("shots",best?"写真  "+best.points+" pt":"写真  0 / 1");
   words("sum",String(total()-(album[stage]?.score||0)+currentScore()).padStart(4,"0"));
   flag("frame",face);$("frame").style.color=rare?"#ffcb65":"#f9fff7";
-  words("aim",rare?"◆  シャッターチャンス":gap.toFixed(1)+" m");
-  const label=warn&&!aligned?(dir<0?"◀　左へ！":"右へ！　▶"):urgent&&face?"すぐ離して！":ttl>0?notice:face&&rare?"今だ！":"";
+  words("aim",rare?(stage===1?"◆  捕食の瞬間":"◆  シャッターチャンス"):gap.toFixed(1)+" m");
+  const canTurn=!face&&!urgent&&!warn&&shotCooldown<=0&&burst(clock+.66)>.51;
+  const label=warn&&!aligned?(dir<0?"◀　左へ！":"右へ！　▶"):urgent&&face?"すぐ離して！":face&&rare?"今だ！":ttl>0?notice:canTurn?"振り向け！":"";
   flag("cue",!!label);words("cue",label);
   $("cue").style.color=urgent?"#ffb090":"var(--mint)";
   $("left").classList.toggle("safe",dir<0&&!aligned);
   $("right").classList.toggle("safe",dir>0&&!aligned);
   $("shoot").dataset.on=String(face);words("shoot",face?"離して撮る":"振り向く");
-  words("callout",face?(urgent?"離せ！":"近いほど高得点"):warn&&!aligned?"赤い柵をかわせ":!best?"長押しで振り返る　→　離して撮影":gap<5?"走って距離を取れ！":"逃げ切るか、もっと近くで撮るか");
+  words("callout",face?(urgent?"離せ！":rare?"今、離すと加速！":"近いほど高得点"):warn&&!aligned?"赤い柵をかわせ":rush>0?"撮影成功　加速中！":!best?"長押しで振り返る　→　離して撮影":gap<5?"走って距離を取れ！":canTurn?"金色の枠で撮ると加速！":"逃げ切るか、もっと近くで撮るか");
   words("help",coarse?"左右のボタンかスワイプで回避":"A・D ／ ← → で移動　　スペース長押しで撮影");
 }
 
@@ -669,9 +713,30 @@ function setup(game){
   g.explorer.root.visible=false;g.heli.root.visible=false;g.world.group.visible=false;g.fauna.group.visible=false;
   g.ocean.mesh.visible=true;g.grass.group.visible=false;
   runner=g.explorer;
+  // During a chase neither the survey map nor the expedition camera is in use.
+  g.kit.update=()=>{};
+  // Resizing a WebGL back buffer after drawing erases the current image.
+  // Run the adaptive scaler ahead of the next frame, and cap the pixel budget.
+  let adaptive=()=>{};
+  if(E.dynres&&E.resize){
+    const dynamic=E.dynres,q=E.quality;
+    const budget=[460000,910000,1536000,2073600][q.tier]||910000;
+    const fit=()=>{
+      const ratio=min(q.pixelRatio,Math.sqrt(budget/max(1,innerWidth*innerHeight)));
+      dynamic.q={...q,pixelRatio:ratio,minPixelRatio:min(q.minPixelRatio,ratio*.8)};
+      dynamic.scale=q.tier===0?.85:1;
+      E.pixelRatio=ratio*dynamic.scale;E.resize();
+    };
+    fit();addEventListener("resize",fit);
+    const tick=dynamic.tick.bind(dynamic);
+    let elapsed=0;
+    dynamic.tick=dt=>{elapsed=dt;};
+    adaptive=()=>{if(elapsed){tick(elapsed);elapsed=0;}};
+  }
   for(let i=0;i<3;i++)routes.push(pathData(i));
   clearPaths();
   g.update=dt=>{
+    adaptive();
     if(quick>0&&phase==="run"&&!paused&&(quick-=dt)<=0)showShot();
     step(dt);
   };

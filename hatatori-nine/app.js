@@ -7,7 +7,7 @@ import {createField, forecast, recordPosition, showReview} from './field.js?v=20
 import { loadThree, createScene, sortHand, COLORS, UNIT_NAME, paintCard } from './scene.js?v=20261023-battleline-1';
 import { createFx } from './fx.js?v=20261019-arena-1';
 import { createTournaments } from './tournaments.js?v=20261023-battleline-2';
-import { CARD_STYLES, EFFECT_STYLES, getCardStyle, setCardStyle, loadCardStyle, styledCardURL, clearCardFaceCache } from './card-skins.js?v=20261023-battleline-1';
+import { CARD_STYLES, EFFECT_STYLES as ORIGINAL_EFFECTS, getCardStyle, setCardStyle, loadCardStyle, styledCardURL, clearCardFaceCache } from './card-skins.js?v=20261023-battleline-1';
 
 import { tacticDetailHTML } from './tactic-details.js?v=20261023-battleline-1';
 import { EndTurnClock } from './turn-clock.js?v=20261023-battleline-1';
@@ -21,9 +21,10 @@ const store = {
   get(k, d) { try { const v = localStorage.getItem('htn.' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem('htn.' + k, JSON.stringify(v)); } catch (e) { /* private mode */ } }
 };
+const EFFECT_STYLES=window.Legion?{charge:'立体突撃',...ORIGINAL_EFFECTS}:ORIGINAL_EFFECTS;
 const prefs = {
   name: store.get('name', ''), level: store.get('level', 2), tactics: store.get('tactics', true), onTactics: store.get('onTactics', true),
-  sound: store.get('sound', true), bgm: store.get('bgm', true), fx: store.get('fx', 'full'), felt: store.get('felt', 'green'), speed: store.get('speed', 1), quality: store.get('quality', 'high'), format: store.get('format', 'cup'), cardStyle: store.get('cardStyleBattleLine', 'classic'), effectStyle: store.get('effectStyle', 'classic')
+  sound: store.get('sound', true), bgm: store.get('bgm', true), fx: store.get('fx', 'full'), felt: store.get('felt', 'green'), speed: store.get('speed', 1), quality: store.get('quality', 'high'), format: store.get('format', 'cup'), cardStyle: store.get('cardStyleBattleLine', 'classic'), effectStyle: store.get('effectStyle', 'charge')
 };
 if (TEST && params.get('speed')) prefs.speed = Number(params.get('speed')) || 1;
 if (!Object.hasOwn(CARD_STYLES, prefs.cardStyle)) prefs.cardStyle = 'classic';
@@ -177,6 +178,23 @@ const sfx = (() => {
     win: () => { [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, i === 4 ? 0.7 : 0.3, 'triangle', 0.14, i * 0.12)); },
     lose: () => { [392, 349, 311, 262].forEach((f, i) => tone(f, 0.34, 'triangle', 0.11, i * 0.16)); },
     turn: () => tone(1180, 0.09, 'sine', 0.06),
+    advance: () => {
+      tone(93,.52,'sine',.34,0,.43); noise(.6,420,.32,0,.55);
+      [146.83,220,293.66].forEach((f,i)=>tone(f,.75,'triangle',.1,.045+i*.064,1.02));
+    },
+    stride: () => {
+      tone(112,.19,'sine',.23,0,.38); noise(.21,360,.28,0,.68);noise(.11,3300,.09,.026);
+      tone(76,.13,'triangle',.09,.062,.55);
+    },
+    charge: () => {
+      noise(.48,1700,.25,0,.65);tone(136,.72,'sine',.47,0,.23);
+      [196,293.66,392,493.88].forEach((f,i)=>{tone(f,.97,'triangle',.087,i*.036);tone(f*1.007,.84,'sawtooth',.019,i*.036);});
+    },
+    triumph: () => {
+      tone(124,.86,'sine',.37,0,.28);noise(.69,4200,.22,0,.7);
+      [196,293.66,392,493.88,587.33,784].forEach((f,i)=>tone(f,1.38,'triangle',.15,i*.092));
+    },
+    lostBattle: () => {tone(103,.75,'sine',.36,0,.28);[349.23,293.66,220,146.83].forEach((f,i)=>tone(f,.86,'triangle',.11,i*.15));},
     /* a formation stands: a drum hit and a chord that grows with the formation */
     formation: (rank, mine) => {
       noise(0.5, 120, 0.7, 0, 0.6); tone(70, 0.5, 'sine', 0.35, 0, 0.5);
@@ -448,7 +466,7 @@ async function showFormation(done, v) {
   const fl = v.flags[done.f], cap = E.capOf(fl), fog = fl.fog >= 0, cards = fl.side[done.p].map((e) => e.c);
   const ex = E.explain(cards, fog), mine = done.p === v.me, rank = E.rankOf(ex.strength, fog);
   const wilds = {}; ex.wilds.forEach((w) => { wilds[w.c] = w; });
-  sfx.play('formation', fog ? 0 : rank, mine);
+  if(prefs.effectStyle!=='charge'||prefs.fx!=='full'||!fx?.available?.())sfx.play('formation', fog ? 0 : rank, mine);
   if (prefs.fx === 'off' || !fx) {
     scene.formationFx(done.f, mine, fog ? 0 : rank);
     toast((match && match.tournament ? who(done.p) : mine ? 'あなた' : who(done.p)) + 'の陣形：<b>' + esc(E.strengthLabel(ex.strength, fog)) + '</b>（旗' + (done.f + 1) + '）', mine ? 'me' : 'op', 2200);
@@ -456,7 +474,7 @@ async function showFormation(done, v) {
     return;
   }
   const colors = cards.map((c) => c < 60 ? COLORS[E.colorOf(c)] : wilds[c] ? COLORS[wilds[c].color] : '#e8c46a');
-  await fx.formation({ effectStyle: prefs.effectStyle, mine, rank, fog, sum: E.sumOf(ex.strength), cards, wilds, colors, mode: prefs.fx, speed: prefs.speed * watchSpeed, mineName: match && match.tournament ? match.names[v.me] : null, oppName: match && match.mode === 'cpu' ? 'CPU' : (match && match.oppName) || '相手', cap,
+  await fx.formation({ flag:done.f, effectStyle: prefs.effectStyle, mine, rank, fog, sum: E.sumOf(ex.strength), cards, wilds, colors, mode: prefs.fx, speed: prefs.speed * watchSpeed, mineName: match && match.tournament ? match.names[v.me] : null, oppName: match && match.mode === 'cpu' ? 'CPU' : (match && match.oppName) || '相手', cap,
     onEnd: () => { if (match === owner) scene.formationFx(done.f, mine, fog ? 0 : rank); } });
 }
 function hintsFor(e, v) {
@@ -526,6 +544,13 @@ async function showOver() {
   if (!m) return;
   if (m.mode === 'guest' && v.winner >= 0 && !m.scored) { m.scored = true; }
   const won = v.winner === v.me, draw = v.winner === 2;
+  if(!draw && prefs.fx==='full' && prefs.effectStyle==='charge' && fx?.available?.()){
+    const flags=v.flags.flatMap((flag,i)=>flag.claimed===v.winner?[i]:[]);
+    renderHud();
+    await fx.finale({mine:won,flags,tournament:!!m.tournament,winnerName:m.tournament?m.names[v.winner]:who(v.winner),speed:prefs.speed*watchSpeed});
+    if(match===m){if(m.tournament)tournaments.result();else openResult();}
+    return;
+  }
   if (m.tournament) {
     stamp(draw ? '引き分け' : m.names[v.winner] + 'の勝利！', draw ? 'info' : 'yes'); sfx.play(draw ? 'tap' : 'win');
     renderHud(); await wait(1.5); if (match === m) tournaments.result(); return;
@@ -1123,6 +1148,7 @@ function openResult() {
 function hideScreens() { ['#scrTitle', '#scrSolo', '#scrTour', '#scrOnline'].forEach((s) => { $(s).hidden = true; }); }
 function showScreen(id) { hideScreens(); $(id).hidden = false; }
 function quitToTitle() {
+  fx?.clear();
   tournaments.leave(); watchSpeed = 1;
   if (match) match.alive = false;
   match = null; queue.length = 0; presenting = false; view = null;
@@ -1171,11 +1197,38 @@ const LEVEL_NOTE = {
 };
 function levelNote() { const el = $('#levelNote'); if (el) el.textContent = LEVEL_NOTE[prefs.level] || ''; }
 function rulesNote() { $('#rulesNote').textContent = prefs.tactics ? '指揮官や霧などの戦術カード10枚も使う、元のゲームの上級ルールです。' : '兵カード60枚だけで遊ぶ基本ルールです。はじめての方におすすめ。'; }
+function openReel(){
+  const samples=[
+    ['楔形','同じ色の連番',[7,8,9]],['密集','同じ数字',[8,38,48]],
+    ['大隊','同じ色',[52,56,59]],['散兵','連番',[25,36,47]],
+    ['寄せ集め','数字の合計',[2,17,54]],['霧','霧の中の布陣',[12,38,46]],
+    ['泥沼','4枚で楔形',[43,44,45,46]],['決着','3本連続で勝利',null]
+  ];
+  const enabled=fx?.available?.();
+  const box=openLayer(sheet('陣形演出を見る',enabled?
+    '<p class="note">立体突撃のプレビューです。再生中は画面タップでスキップできます。</p><div class="reel-grid">'+
+    samples.map(([n,caption],i)=>'<button class="btn" data-play="'+i+'">'+n+'<small>'+caption+'</small></button>').join('')+
+    '</div><p class="note">対戦では「盤面・カード・演出を選ぶ」で「立体突撃」と「フル」を選ぶと再生されます。</p>':
+    '<p class="note">端末の動きを減らす設定のため、突撃演出を停止しています。</p>'));
+  for(const b of box.querySelectorAll('[data-play]'))b.onclick=async()=>{
+    const i=Number(b.dataset.play),cards=samples[i][2],fog=i===5;
+    audioOn();closeLayer();hideScreens();
+    try{
+      if(!cards)await fx.finale({preview:true,mine:true,flags:[1,4,5,6]});
+      else{
+        const ex=E.explain(cards,fog);
+        await fx.formation({preview:true,effectStyle:'charge',mine:true,rank:E.rankOf(ex.strength,fog),fog,sum:E.sumOf(ex.strength),cards,flag:4,wilds:{},colors:cards.map(c=>COLORS[E.colorOf(c)]),mode:'full',speed:1});
+      }
+    }finally{if(!match){showScreen('#scrTitle');openReel();}}
+  };
+}
 function wire() {
   $('#goSolo').onclick = () => { sfx.unlock(); showScreen('#scrSolo'); };
   $('#goOnline').onclick = () => { sfx.unlock(); resetOnlineUI(); showScreen('#scrOnline'); };
   $('#goRules').onclick = openRules;
   $('#goAppearance').onclick = openSettings;
+  $('#goReel').hidden=!window.Legion;
+  $('#goReel').onclick=openReel;
   document.querySelectorAll('[data-back]').forEach((b) => { b.onclick = () => { if (!match) tournaments.leave(); if (lobby && !match) { try { lobby.link.send({ k: 'bye' }); } catch (e) { /* ignore */ } lobby.link.close(); lobby = null; } resetOnlineUI(); showScreen('#scrTitle'); }; });
   segInit('#segLevel', prefs.level, (v) => { prefs.level = Number(v); store.set('level', prefs.level); levelNote(); });
   segInit('#segRules', prefs.tactics ? 1 : 0, (v) => { prefs.tactics = v === '1'; store.set('tactics', prefs.tactics); rulesNote(); });
@@ -1228,6 +1281,7 @@ async function boot() {
   const highlight=scene.setHighlights.bind(scene);
   scene.setHighlights=h=>{highlight(h);fieldHighlight=h||{};refreshForecast();};
   fx = createFx($('#stageWrap'));
+  if(window.Legion)fx=window.Legion.create(fx,{paintCard,sound:key=>sfx.play(key),low:()=>prefs.quality==='low'});
   scene.speed = prefs.speed;
   if (prefs.quality !== 'high') scene.setQuality(prefs.quality);
   scene.onFrame = placeTags;

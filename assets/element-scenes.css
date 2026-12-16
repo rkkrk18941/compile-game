@@ -1,0 +1,36 @@
+.element-reel{display:flex;align-items:center;gap:5px;padding:7px 0 1px;flex-wrap:wrap}
+.element-reel>span{color:#adbdc9;letter-spacing:.08em;font-size:11px;padding-right:7px}
+.cin-modes .element-reel button{font:700 10px/1.2 ui-monospace,monospace;letter-spacing:.055em;flex:1;padding:10px 6px;min-height:36px;background:#08101b;color:var(--ink);border:1px solid color-mix(in srgb,var(--ink) 30%,transparent);border-radius:3px;clip-path:none;cursor:pointer}
+.cin-modes .element-reel button:is(:hover,:focus-visible){background:color-mix(in srgb,var(--ink) 15%,#0c101a);border-color:var(--ink)}
+.element-hit{position:fixed;inset:0;pointer-events:none;z-index:215;overflow:hidden}
+.cin-cut.element-cut{display:block;padding:0;background:#030611;isolation:isolate;overflow:hidden}
+.cin-cut.element-cut>.element-art{z-index:0}
+.element-cut>.cin-cutbar,.element-cut>.cin-cutart,.element-cut .cin-cutsigil{display:none}
+.cin-cut.element-cut .cin-cutcontent{position:absolute;inset:5% 4% 9% 54%;width:auto;max-width:none;display:flex;flex-direction:column;justify-content:center;align-items:stretch;gap:0;text-align:left;z-index:2}
+.element-cut .cin-cutcontent>div:last-child{min-height:0;overflow-y:auto;max-height:100%;overscroll-behavior:contain;scrollbar-width:thin}
+.element-cut .cin-cuttag{font:500 clamp(9px,1.04vw,14px) ui-monospace,monospace;letter-spacing:.2em;color:#adbacc;margin:0 0 1.8vh}
+.element-cut .cin-cuttag::before{content:attr(data-code);display:block;font:700 11px/1.4 monospace;color:var(--ac);letter-spacing:.32em;margin:0 0 1.15vh}
+.cin-cut.element-cut .cin-cuttitle{font-size:clamp(26px,min(5.15vw,11.2vh),86px);font-weight:900;letter-spacing:-.026em;text-wrap:balance;line-height:1.03}
+.element-cut .cin-cutline{width:26%;margin:2.75vh 0}
+.cin-cut.element-cut .cin-cutdesc{font-size:clamp(13px,min(1.6vw,2.8vh),19px);line-height:1.75;color:#e4ebf1;text-wrap:pretty}
+.element-cut .cin-cutskip{z-index:3;bottom:4%;line-height:1.5;font-size:clamp(9px,1.18vw,12px);letter-spacing:.04em}
+.element-cut .cin-cutskip span{padding:4px 9px;border:0;background:none}
+.element-cut .cin-cuttimer{bottom:0;z-index:3}
+.element-cut .cin-compilemeta{gap:clamp(7px,1.45vw,21px);margin-top:2.2vh;padding-top:2vh;justify-content:flex-start;flex-wrap:wrap}
+@media(max-width:730px) and (max-aspect-ratio:23/20){
+ .cin-cut.element-cut .cin-cutcontent{inset:48% 6% 9%;text-align:center}
+ .element-cut .cin-cuttag{margin-bottom:1.5vh}
+ .cin-cut.element-cut .cin-cuttitle{font-size:clamp(28px,min(11vw,6.3vh),54px)}
+ .element-cut .cin-cutline{margin:2vh auto}
+ .cin-cut.element-cut .cin-cutdesc{font-size:clamp(13px,3.7vw,16px);line-height:1.7}
+ .element-cut .cin-compilemeta{justify-content:center;gap:14px}
+}
+@media(max-width:530px){
+ .element-reel>span{width:100%}
+ .cin-modes .element-reel button{font-size:9px;min-height:38px;padding-inline:3px}
+}
+@media(max-height:480px){
+ .cin-cut.element-cut .cin-cutdesc{font-size:12px;line-height:1.55}
+ .element-cut .cin-compilemeta{gap:10px}
+ .element-cut .cin-cutskip{bottom:2%}
+}

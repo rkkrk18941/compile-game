@@ -1,3 +1,4 @@
+import {createField, forecast, recordPosition, showReview} from './field.js?v=20261216-field1';
 /* ハタトリ・ナイン — the app: screens, the action bar, turn flow, CPU and online play.
    Solo: the engine runs here and the CPU (cpu-worker.js) plays the other seat.
    Online: the host's browser runs the engine; the guest sends actions and gets back its own view.
@@ -263,6 +264,7 @@ function startSolo(again) {
   beginMatch(m, E.viewFor(s, 0));
 }
 function beginMatch(m, v) {
+  recordPosition(m,v);
   announcedTurn = '';
   if (match && match !== m) match.alive = false;
   match = m; if (fx) fx.clear(); queue.length = 0; presenting = false;
@@ -394,7 +396,7 @@ async function presentOne(u) {
   if (!view || u.reset) {
     await tournaments.beforeSettle(u);
     if (match !== u.m || !u.m.alive) return;
-    view = u.finalView; scene.setView(view, { instant: true }); renderAll();
+    view = u.finalView; recordPosition(match,view,{k:"sync"}); scene.setView(view, { instant: true }); renderAll();
     if (view.phase === 'over') await showOver();
     return;
   }
@@ -404,6 +406,7 @@ async function presentOne(u) {
     const hints = hintsFor(e, v);
     const before = v;
     v = E.reduceView(v, e);
+    recordPosition(match,v,e);
     view = v;
     scene.setView(v, hints);
     if (e.k === 'card' || e.k === 'env') { scene.setHighlights({ last: e.c }); setFocus(e.f, true); }
@@ -562,6 +565,10 @@ function button(label, fn, cls = '', disabled = false) {
   const b = document.createElement('button'); b.type = 'button'; b.className = 'btn sm ' + cls; b.innerHTML = label; b.disabled = disabled;
   b.onclick = () => { sfx.unlock(); sfx.play('tap'); fn(); };
   return b;
+}
+let fieldHighlight={};
+function refreshForecast() {
+  if (view && match) forecast(view, fieldHighlight, focus, f => setFocus(f));
 }
 function renderPanel() {
   const P = $('#prompt'), A = $('#actions');
@@ -776,13 +783,14 @@ function renderDock() {
     const how = { direct: 'そろった役の比べ合い', proof: '相手が追いつけないと分かった', tie: '同点で、先にそろえた', end: '動けなくなった時にそろっていた' }[fl.claim.how] || '';
     hint = (fl.claimed === me ? 'あなた' : '相手') + 'が確保（' + how + '）';
   }
-  D.innerHTML = '<div class="insp-h"><span class="fn">旗 ' + (f + 1) + '</span>' + st0 + wx +
+  D.innerHTML = '<div id="fieldRail" hidden></div><div class="insp-h"><span class="fn">旗 ' + (f + 1) + '</span>' + st0 + wx +
     '<span class="nav"><button type="button" data-d="-1" aria-label="左の旗"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><button type="button" data-d="1" aria-label="右の旗"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button></span></div>' +
     row(1 - me) + row(me) + (hint ? '<div class="insp-hint">' + hint + '</div>' : '') +
     '<div class="insp-ref" data-rules>役の強さ：<b>楔形</b>(同色の連番)＞<b>密集</b>(同じ数)＞<b>大隊</b>(同色)＞<b>散兵</b>(連番)＞<b>合計</b> ・同じ役は合計で勝負</div>';
   D.querySelectorAll('.nav button').forEach((b) => { b.onclick = () => setFocus((focus + Number(b.dataset.d) + 9) % 9); });
   D.querySelector('[data-rules]').onclick = openRules;
   bindTacticInfo(D);
+  refreshForecast();
 }
 
 /* ================================================================ labels on the table */
@@ -795,7 +803,7 @@ function buildTags() {
   for (let f = 0; f < 9; f++) tags.form.push([mk('form'), mk('form')]);
 }
 function renderTags() {
-  if (!view || !tags.deckT) return;
+  if (!view || !tags.deckT || scene?.flat) return;
   const v = view, me = v.me;
   tags.deckT.innerHTML = '兵 <b>' + v.deck.T + '</b>';
   tags.deckX.innerHTML = '戦術 <b>' + v.deck.X + '</b>';
@@ -839,10 +847,10 @@ function flagOf(hit) {
   if (hit.card != null && view) { const at = E.locate(st(), hit.card); if (at) return at.f; }
   return null;
 }
-function onTap(x, y) {
+function onTap(x, y, direct) {
   if (!scene || !match || !view) return;
   sfx.unlock();
-  const hit = scene.pick(x, y);
+  const hit = direct || scene.pick(x, y);
   const v = view;
   if (hit.disc) { openDiscards(); return; }
   if (hit.card >= 60 && (ui.sel == null || !myTurn() || presenting)) {
@@ -974,12 +982,14 @@ function openMenu() {
   const inGame = !!(match && match.alive);
   const el = openLayer(sheet('メニュー', '<div class="menu-list">' +
     '<button class="btn" data-m="rules">あそびかた</button>' +
+    (inGame && match.review?.length ? '<button class="btn" data-m="review">対局を振り返る</button>' : '') +
     (inGame ? '<button class="btn" data-m="disc">捨て札を見る</button>' : '') +
     '<button class="btn" data-m="settings">設定</button>' +
     (inGame ? '<button class="btn danger" data-m="quit">タイトルへ戻る</button>' : '') + '</div>'));
   el.querySelectorAll('[data-m]').forEach((b) => b.onclick = () => {
     const k = b.dataset.m;
     if (k === 'rules') openRules();
+    else if (k === 'review') showReview(match,openLayer,sheet);
     else if (k === 'disc') openDiscards();
     else if (k === 'settings') openSettings();
     else if (k === 'quit') confirmQuit();
@@ -1011,6 +1021,7 @@ async function renderSkinPreviews(el) {
 function openSettings() {
   const seg = (id, opts, cur) => '<div class="seg" id="' + id + '">' + opts.map((o) => '<button data-v="' + o[0] + '" aria-pressed="' + (String(cur) === String(o[0])) + '">' + o[1] + '</button>').join('') + '</div>';
   const el = openLayer(sheet('設定',
+    '<div class="field"><span>テーブル表示</span>' + seg('sTable', [['auto','3D優先'],['flat','軽量2D']], store.get('table','auto')) + '</div><p class="note" id="tableNote">現在は'+(scene.flat?'2D':'3D')+'表示です。変更は次の起動時に反映されます。</p>' +
     '<div class="field"><span>カードの絵柄・盤面</span>' + seg('sCardStyle', Object.entries(CARD_STYLES), prefs.cardStyle) + '</div><div class="skin-previews">' + Object.keys(CARD_STYLES).map(k => '<canvas width="204" height="286" data-skin-preview="' + k + '" aria-label="' + CARD_STYLES[k] + '"></canvas>').join('') + '</div>' +
     '<div class="field"><span>演出スタイル（絵柄とは別に選べます）</span>' + seg('sEffectStyle', Object.entries(EFFECT_STYLES), prefs.effectStyle) + '</div><p class="note">演出には、上で選んだカードの絵を使います。絵柄と演出は自由に組み合わせられます。</p><button class="btn" id="sTryFx">この組み合わせの演出を見る</button>' +
     '<div class="field"><span>音（効果音とBGM）</span>' + seg('sSound', [['1', 'オン'], ['0', 'オフ']], prefs.sound ? 1 : 0) + '</div>' +
@@ -1022,6 +1033,12 @@ function openSettings() {
   const bind = (id, fn) => el.querySelectorAll('#' + id + ' button').forEach((b) => b.onclick = () => {
     el.querySelectorAll('#' + id + ' button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
     fn(b.dataset.v);
+  });
+  bind('sTable', value => {
+    store.set('table',value);
+    const note=el.querySelector('#tableNote');
+    note.textContent='次の起動時から適用します。';
+    if (!match && !lobby && !$('#scrTitle').hidden) note.append(button('今すぐ再読み込み',()=>location.reload(),'primary'));
   });
   bind('sCardStyle', (v) => { applyCardStyle(v).catch(e => toast(esc(e.message), 'warn')); });
   bind('sEffectStyle', (v) => { prefs.effectStyle = v; store.set('effectStyle', v); document.body.dataset.effectStyle = v; });
@@ -1093,10 +1110,11 @@ function openResult() {
     '<p style="text-align:center;margin:0">' + esc((v.winner === v.me ? 'あなたが' : draw ? '' : '相手が') + howTxt) + '</p>' +
     '<div class="scoreline"><span>あなた <b style="color:var(--brass)">' + mf + '</b>本</span><span>' + oppNm + ' <b style="color:var(--them)">' + of + '</b>本</span></div>' + series +
     '<div class="row">' + (canAgain ? '<button class="btn primary" id="rAgain">もう一度</button>' : m.mode === 'guest' ? '<p class="note" style="flex:1 1 100%;text-align:center">ホストが次のゲームを始めるのを待っています</p>' : '') +
-    '<button class="btn ghost" id="rTable">盤面を見る</button><button class="btn" id="rTitle">タイトルへ</button></div>';
+    '<button class="btn" id="rReview">対局を振り返る</button><button class="btn ghost" id="rTable">盤面を見る</button><button class="btn" id="rTitle">タイトルへ</button></div>';
   const el = openLayer(sheet('結果', body));
   const again = el.querySelector('#rAgain');
   if (again) again.onclick = () => { closeLayer(); if (m.mode === 'cpu') startSolo(true);  };
+  el.querySelector('#rReview').onclick = () => showReview(m,openLayer,sheet,()=>{if(match===m)openResult();});
   el.querySelector('#rTable').onclick = closeLayer;
   el.querySelector('#rTitle').onclick = () => { closeLayer(); quitToTitle(); };
 }
@@ -1201,15 +1219,15 @@ async function boot() {
   try {
     try { await loadCardStyle(prefs.cardStyle); setCardStyle(prefs.cardStyle); } catch (e) { prefs.cardStyle = 'classic'; setCardStyle('classic'); }
     document.body.dataset.cardStyle = prefs.cardStyle; document.body.dataset.effectStyle = prefs.effectStyle;
-    await loadThree();
-    scene = createScene($('#stage'), { felt: prefs.felt, quality: prefs.quality });
-    fx = createFx($('#stageWrap'));
-  } catch (e) {
-    console.error(e);
-    $('#loader').classList.add('err');
-    $('#loaderMsg').textContent = '3D表示を準備できませんでした。通信状況を確認して、ページを再読み込みしてください。';
-    return;
-  }
+    if(store.get('table','auto')!=='flat') {
+      await Promise.race([loadThree(),new Promise((_,reject)=>setTimeout(()=>reject(new Error('3D timeout')),5500))]);
+      scene=createScene($('#stage'),{felt:prefs.felt,quality:prefs.quality});
+    }
+  } catch(e) { console.warn('軽量テーブルへ切り替えました',e); }
+  if(!scene) scene=createField($('#stage'),{felt:prefs.felt,sortHand,paintCard,activate:hit=>onTap(0,0,hit)});
+  const highlight=scene.setHighlights.bind(scene);
+  scene.setHighlights=h=>{highlight(h);fieldHighlight=h||{};refreshForecast();};
+  fx = createFx($('#stageWrap'));
   scene.speed = prefs.speed;
   if (prefs.quality !== 'high') scene.setQuality(prefs.quality);
   scene.onFrame = placeTags;

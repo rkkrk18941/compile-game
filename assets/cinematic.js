@@ -1,7 +1,7 @@
 /* Cinematic presentation. Never writes to G, DB, draft, CPU, or game rule functions. */
 'use strict';
 (() => {
-  const BUILD='16.0.0';
+  const BUILD='17.0.0';
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   const enabled=()=>Number(SET.fx)>0&&!reduced.matches;
   const premium=()=>SET.cinemaQuality!=='light';
@@ -59,7 +59,7 @@
     const difficulty=q('#cpuDifficultyBox'),rank=q('#rankBox');
     const title=document.createElement('div');title.className='cin-hero';
     title.innerHTML='<div class="cin-eyebrow">TACTICAL PROTOCOL WARFARE</div><h1>COMPILE</h1><div class="cin-tagline">思考を、武器に。</div><p>3つのプロトコル。無数の戦術。<br>相手の計画を崩し、すべてのラインを掌握せよ。</p><div class="cin-herodata"><span><strong>03</strong>PROTOCOLS TO VICTORY</span><span><strong>24</strong>UNIQUE PROTOCOLS</span><span><strong>01</strong>DECISIVE MOVE</span></div>';
-    const nav=document.createElement('div');nav.className='cin-nav';nav.innerHTML='<span class="cin-wordmark">COMPILE</span><span class="cin-navstatus"><i></i>CINEMATIC EDITION / 16</span>';
+    const nav=document.createElement('div');nav.className='cin-nav';nav.innerHTML='<span class="cin-wordmark">COMPILE</span><span class="cin-navstatus"><i></i>CINEMATIC EDITION / 17</span>';
     const deck=document.createElement('div');deck.className='cin-deck';
     const panel=document.createElement('div');panel.className='cin-panel';panel.innerHTML='<div class="cin-panelhead"><span>対戦設定</span><small>MATCH CONFIGURATION</small></div>';
     panel.append(form);if(difficulty)panel.append(difficulty);if(rank)panel.append(rank);
@@ -70,6 +70,11 @@
     const join=q('#netJoinBtn');if(join)join.textContent='招待コードで参加';
     const settings=q('#setupSettingsBtn');if(settings)settings.textContent='音・演出';
     const help=actions.querySelector('[id*="utorial"]');if(help)help.textContent='遊び方';
+    const archive=document.createElement('button');archive.type='button';archive.id='cmdOpen';archive.textContent='カード図鑑・演出';
+    archive.onclick=()=>window.CommandDeck.library((card,desc,channel)=>{
+      unlockCinemaAudio();void presentCut(card,cardName(card),desc,channel+'・プレビュー');
+    });
+    if(window.CommandDeck){actions.prepend(archive);window.CommandDeck.pace(modes);}
     modes.append(actions);deck.append(panel,modes);
     box.replaceChildren(nav,title,deck);box.className='setupbox cin-lobby';
     const footer=document.createElement('div');footer.className='cin-lobbyfooter';footer.innerHTML='<span>機略戦術カードゲーム / DIGITAL ARENA</span><span>SELECT. DISRUPT. COMPILE.</span>';box.append(footer);
@@ -120,6 +125,7 @@
       Array.from(protos.children).forEach((proto,i)=>{
         const total=stackTotal(p,i),key=p+':'+i;nowScores.set(key,total);
         const count=proto.querySelector('.pctotal');if(count&&lastScores.has(key)&&lastScores.get(key)!==total&&enabled())count.classList.add('cin-total-change');
+        window.CommandDeck?.score(proto,p,i,total,stackTotal(other(p),i));
         const meter=document.createElement('span');meter.className='cin-progress';meter.setAttribute('aria-hidden','true');meter.innerHTML=`<i style="width:${Math.max(0,Math.min(100,total*10))}%"></i>`;proto.append(meter);
       });
     }
@@ -223,16 +229,20 @@
     const configured=Number(SET.annSec),base=Number.isFinite(configured)?Math.max(2,Math.min(15,configured)):7;
     const text=String(desc).replace(/<[^>]*>/g,'').replace(/&[^;]+;/g,'x').replace(/\s/g,'');
     const reading=Math.min(15,base+Math.ceil(Math.max(0,Array.from(text).length-42)/14));
-    const duration=reading+(compile&&tier===3?.65:0);
+    const duration=window.CommandDeck?.timing(reading,Array.from(text).length,compile,compile&&tier===3)??reading;
     const art=artBG(protocol,true),cut=document.createElement('div');cut.className='cin-cut'+(compile?' compile':'')+(compile&&tier===3?' final':'');cut.style.setProperty('--ac',color);cut.style.setProperty('--duration',duration+'s');cut.setAttribute('role','button');cut.tabIndex=0;cut.setAttribute('aria-label','演出を閉じる');
     const titleText=compile?(context?.recompile?'RECOMPILE':tier===3?'FINAL COMPILE':'PROTOCOL COMPILED'):title;
     const subtitle=compile?`${protocol} // ${pmeta(protocol).k}`:`${pmeta(protocol).k} / ${tag}`;
     const meta=context?`<div class="cin-compilemeta"><span>PROTOCOL<strong>${esc(protocol)}</strong></span><span>LINE<strong>${String(context.line+1).padStart(2,'0')}</strong></span><span>VALUE<strong>${context.total}</strong></span><span class="cin-compilelocks" aria-label="コンパイル ${tier}/3">${[1,2,3].map(i=>`<i class="${i<=tier?'on':''}">${i}</i>`).join('')}</span></div>`:'';
     cut.innerHTML=`<div class="cin-cutbar"></div><div class="cin-cutbar bottom"></div><div class="cin-cutart" style='${art}'></div><div class="cin-cutcontent"><div class="cin-cutsigil" aria-hidden="true">${hexIcon(protocol,'')}</div><div><div class="cin-cuttag">${esc(subtitle)}</div><h2 class="cin-cuttitle">${esc(titleText)}</h2><div class="cin-cutline"></div><div class="cin-cutdesc">${kw(desc)}</div>${meta}</div></div><div class="cin-cutskip"><span>内容を読んだらタップ / Enter で次へ · Esc でスキップ</span></div><div class="cin-cuttimer"></div>`;
+    if(!compile&&window.CommandDeck)safe(()=>{
+      const value=typeof subject==='object'&&subject!=null?subject.value:Number(String(title).match(/(?:^|\s)([0-6])(?:\s|$)/)?.[1]);
+      if(Number.isInteger(value))window.CommandDeck.animate(cut,protocol,value,desc,duration);
+    });
     const previouslyFocused=document.activeElement;
     return new Promise(resolve=>{
       let done=false,timer=0;const finish=()=>{if(done)return;done=true;clearTimeout(timer);cut.remove();if(activeCut?.node===cut)activeCut=null;stopVfx();window.COMPILE_VFX?.cutinEnd?.(cut);if(previouslyFocused?.isConnected)previouslyFocused.focus({preventScroll:true});resolve();};
-      const openedAt=performance.now(),advance=()=>{if(performance.now()-openedAt>=500)finish();};
+      const openedAt=performance.now(),advance=()=>{if(performance.now()-openedAt>=(SET.commandPace==='quick'?220:420))finish();};
       activeCut={node:cut,finish};cut.onclick=advance;cut.onkeydown=e=>{if(['Enter',' ','Escape'].includes(e.key)){e.preventDefault();if(e.repeat)return;if(e.key==='Escape')finish();else advance();}};document.body.append(cut);cut.focus({preventScroll:true});timer=setTimeout(finish,duration*1000);
       safe(()=>{window.COMPILE_ABILITY_FX?.stop();q('#ann')?.classList.remove('show');
         const vfx=window.COMPILE_VFX;
@@ -255,8 +265,9 @@
   const oldSettings=openSettings;
   openSettings=function(){const result=oldSettings.apply(this,arguments);safe(()=>{
     const body=q('#dialog .dialogbody');if(!body||q('#cinQuality'))return;
-    const readingLabel=q('#setAnn')?.closest('.setrow')?.querySelector('label');if(readingLabel)readingLabel.textContent='能力表示時間（最低）';
-    const panel=document.createElement('div');panel.className='cin-presentation-panel';panel.id='cinQuality';panel.innerHTML='<small>能力説明は演出速度に関係なく表示し、長い文章は最大15秒まで延長します。読めたらタップで先へ進めます。</small><label style="display:block;margin-top:16px">描画品質</label><div class="cin-presentation-options"></div><small>シネマ：GPUで光・粒子・カードの破砕まで描きます。軽量：解像度と粒子数を抑えます。クラシック：以前の演出に戻します。<br>演出オフ・画面シェイク・音量も上の設定で調整できます。</small><label style="display:block;margin-top:16px">演出プレビュー</label><div class="cin-presentation-options" id="cinPreviews"></div>';
+    const readingLabel=q('#setAnn')?.closest('.setrow')?.querySelector('label');if(readingLabel)readingLabel.textContent='じっくりの表示時間';
+    const panel=document.createElement('div');panel.className='cin-presentation-panel';panel.id='cinQuality';panel.innerHTML='<small>高速は約1〜3秒、標準は文章量に合わせて最大7秒。じっくりは上の設定に合わせて最大15秒まで延長します。タップで先へ進めます。</small><label style="display:block;margin-top:16px">描画品質</label><div class="cin-presentation-options"></div><small>シネマ：GPUで光・粒子・カードの破砕まで描きます。軽量：解像度と粒子数を抑えます。クラシック：以前の演出に戻します。<br>演出オフ・画面シェイク・音量も上の設定で調整できます。</small><label style="display:block;margin-top:16px">演出プレビュー</label><div class="cin-presentation-options" id="cinPreviews"></div>';
+    if(window.CommandDeck)panel.prepend(window.CommandDeck.pace(panel));
     const controls=panel.querySelector('.cin-presentation-options');
     const paint=()=>{controls.replaceChildren();for(const [value,label]of [['cinema','シネマ'],['light','軽量'],['classic','クラシック']]){const b=document.createElement('button');b.textContent=label;b.className=(SET.cinemaQuality||'cinema')===value?'on':'';b.onclick=()=>{SET.cinemaQuality=value;saveSettings();paint();};controls.append(b);}};paint();body.append(panel);
     const previews=panel.querySelector('#cinPreviews');
@@ -281,7 +292,7 @@
   reduced.addEventListener?.('change',()=>{stopVfx();cancelAnimationFrame(ambientRaf);ambientRaf=0;startAmbient();});
   let resizeTimer=0;addEventListener('resize',()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(()=>{stopVfx();if(G)safe(()=>render());},120);});
   // Give existing short settings one readable default; later user changes stay saved.
-  safe(()=>{if(Number(SET.cinemaReadingVersion||0)<1){const seconds=Number(SET.annSec);SET.annSec=Number.isFinite(seconds)?Math.max(7,seconds):7;SET.cinemaReadingVersion=1;saveSettings();}});
+  safe(()=>{if(Number(SET.cinemaReadingVersion||0)<1){if(!SET.commandPace)SET.commandPace='normal';const seconds=Number(SET.annSec);SET.annSec=Number.isFinite(seconds)?Math.max(7,seconds):7;SET.cinemaReadingVersion=1;saveSettings();}});
   window.COMPILE_CINEMA=Object.freeze({version:BUILD,themes:()=>({...THEME}),state:()=>({effects:jobs.length,cut:!!activeCut,quality:SET.cinemaQuality||'cinema',reducedMotion:reduced.matches}),stop:()=>{stopCut();stopVfx();}});
   safe(()=>{if(q('#setup:not(.hidden)'))lobby();if(G)board();});startAmbient();
 })();

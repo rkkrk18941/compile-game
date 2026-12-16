@@ -1,0 +1,85 @@
+.cmd-pace{display:flex;align-items:center;gap:4px;padding:6px 0;font:600 12px/1.5 system-ui;color:#c7dbe5}
+.cmd-pace span{margin-right:auto;letter-spacing:.06em}
+.cmd-pace button,.cmd-library button{font-family:inherit;cursor:pointer;border:1px solid #385366;background:#101e2b;color:#e5f3ff;box-shadow:none;clip-path:none;border-radius:5px;padding:8px 12px;letter-spacing:normal;min-height:36px}
+.cmd-pace button[aria-pressed=true],.cmd-library button[aria-pressed=true]{background:#163343;border-color:#80dcef;color:#c5f3ff}
+.cmd-pace button:hover,.cmd-library button:hover{border-color:#d4bd94}
+.cin-support #cmdOpen{border-color:#80c0cd!important;color:#b9ecf4!important}
+.proto.pchip .pctotal[data-need]{display:flex;flex-direction:column;align-items:flex-end;line-height:.95;font-size:22px}
+.proto.pchip .pctotal[data-need]::after{content:attr(data-need);font:600 10px/1.15 system-ui;white-space:nowrap;letter-spacing:.01em;color:#c8dbea;margin-top:2px}
+.proto.pchip .pctotal.rdy::after{color:#ffdd92}
+.proto.pchip .pctotal.ready-final,.proto.pchip .pctotal.ready-final::after{color:#ffe588;text-shadow:0 0 10px #ebbc3e}
+.proto.pchip .pctotal[data-need="禁止"]::after{color:#ffa09c}
+.proto.pchip:has(.ready-final){outline:1px solid #ffd17b;outline-offset:-2px;box-shadow:0 0 14px #ffcb5944}
+.cmd-stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:min(100%,620px);flex:none;font:500 13px/1.6 system-ui;color:#d7e5ef}
+.cmd-stats div{padding:10px;background:#101b26;border:1px solid #314858;display:grid;gap:4px}
+.cmd-stats b{color:#ffdb99}.cmd-stats p{grid-column:1/-1;margin:0;font-size:12px}
+.cmd-stats small{color:#b6cede}
+.ghostcard .gtot{font-size:11px;white-space:nowrap;letter-spacing:0;max-width:100%;padding:4px;text-align:center}
+.ghostcard .gtot em{font:600 10px/1.4 system-ui;color:#e8d2aa;display:block}
+#ghostbar{width:max-content;box-sizing:border-box}
+#ghostbar button{white-space:nowrap}
+.cmd-library{position:fixed;inset:0;z-index:253;background:#020711ee;display:grid;place-items:center;color:#e7f2f8;font:500 14px/1.45 system-ui;overscroll-behavior:none;padding:clamp(8px,3vw,32px);box-sizing:border-box}
+.cmd-shell{display:flex;flex-direction:column;gap:15px;max-width:960px;width:100%;height:min(730px,94dvh);padding:20px;box-sizing:border-box;background:linear-gradient(143deg,#102737,#09121d 65%);border:1px solid #49657c;box-shadow:0 28px 80px #0009;overflow:hidden}
+.cmd-library header,.cmd-search,.cmd-values{display:flex;align-items:center;gap:8px}
+.cmd-library header{justify-content:space-between}
+.cmd-library header small{color:#97ccdd;letter-spacing:.14em;font:600 10px monospace}
+.cmd-library h2{font-size:21px;margin:2px 0}
+.cmd-library input,.cmd-library select{background:#060f19;border:1px solid #466075;color:#e0eff9;font:inherit;padding:10px 9px;border-radius:4px;min-width:0;box-sizing:border-box;max-width:100%}
+.cmd-library input{flex:1}
+.cmd-body{flex:1;display:flex;gap:16px;min-height:0}
+.cmd-body nav{flex:none;position:relative;width:178px;display:flex;flex-direction:column;gap:5px;overflow:auto;overscroll-behavior:contain}
+.cmd-body nav button{display:flex;gap:10px;align-items:center;flex:none;min-height:60px;text-align:left;font:bold 13px/1.4 monospace;padding:8px}
+.cmd-body nav svg{width:30px;height:33px;color:var(--ac)}
+.cmd-body nav small{display:block;color:var(--ac);font:500 11px system-ui}
+.cmd-body nav [aria-pressed=true],.cmd-library .cmd-values [aria-pressed=true]{border-color:var(--ac);background:color-mix(in srgb,var(--ac) 13%,#0b1826);box-shadow:inset 0 -2px var(--ac)}
+.cmd-body article{flex:1;min-width:0;overflow:auto;overscroll-behavior:contain}
+.cmd-values{position:sticky;top:0;z-index:2;background:#0b1826;padding-bottom:8px}
+.cmd-values button{flex:1;min-width:0;font:bold 18px monospace;min-height:44px;padding:6px}
+.cmd-stage{display:flex;gap:18px;align-items:flex-start;padding:12px 0}
+.cmd-face{flex:none}
+.cmd-commands{flex:1;display:grid;gap:10px;min-width:0}
+.cmd-commands h3{font:700 20px monospace;color:var(--ac);margin:0}
+.cmd-commands h3 small{font:600 12px system-ui;white-space:nowrap}
+.cmd-library .cmd-run{display:grid;gap:7px;font:500 14px/1.65 system-ui;padding:12px;text-align:left;overflow-wrap:anywhere}
+.cmd-run strong{color:var(--ac);font-size:12px}
+.cmd-id{position:absolute;z-index:2;bottom:8%;right:12%;font:700 16px monospace;color:#fff;background:#06101d;border:1px solid var(--ac);padding:2px 5px;box-shadow:0 0 14px var(--ac)}
+.cmd-motion,.cmd-orbit{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;perspective:440px}
+.cmd-motion .cmd-piece{position:absolute;width:36px;height:52px;border:1.8px solid #e8ffff;background:linear-gradient(145deg,var(--ac),#051220 68%);box-shadow:0 0 18px var(--ac);border-radius:4px;display:grid;place-items:center;opacity:0}
+.cmd-piece::after{content:'';width:13px;height:13px;border:1px solid #eeffff;transform:rotate(45deg)}
+.cmd-piece.erase{clip-path:polygon(0 15%,100% 0,78% 85%,31% 100%)}
+.cmd-piece.seal{width:13px;height:94px}
+.cmd-piece.peek{box-shadow:0 0 38px #fff}
+.cmd-orbit i{position:absolute;height:125%;width:4px;background:linear-gradient(#fff 0 5%,var(--ac) 5% 10%,transparent 10%);filter:drop-shadow(0 0 6px var(--ac))}
+@media(max-width:760px){
+ .proto.pchip .pctotal[data-need]{font-size:18px;min-width:22px}
+ .proto.pchip .pctotal[data-need]::after{font-size:9px}
+ .proto.pchip .pcname{overflow:hidden}
+ .cmd-shell{padding:11px;gap:10px}
+ .cmd-body{flex-direction:column;gap:8px}
+ .cmd-body nav{width:100%;flex-direction:row}
+ .cmd-body nav button{min-height:52px;font-size:11px;gap:5px}
+ .cmd-body nav svg{width:23px}
+ .cmd-stage{gap:10px}
+ .cmd-commands h3{font-size:15px}
+ .cmd-library .cmd-run{padding:9px;font-size:13px}
+ .cmd-search input{font-size:16px}
+ .cmd-pace button{padding:7px 9px}
+ .cmd-motion{transform:scale(.78)}
+}
+@media(max-width:480px){
+ .proto.pchip.done .pcstamp{font-size:0;width:10px;height:10px;min-width:10px;flex:none;background:#e7cd98;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)}
+ .proto.pchip{gap:3px}
+ .cmd-commands h3 small{display:block}
+ .cmd-run strong{font-size:11px}
+}
+@media(max-height:500px){
+ .cmd-library .cmd-shell{gap:5px;padding:6px}
+ .cmd-library header small{display:none}
+ .cmd-body{flex-direction:row}
+ .cmd-body nav{width:123px;flex-direction:column}
+ .cmd-values{position:static}
+ .cin-cut .cin-cutcontent{grid-template-columns:26% 1fr;gap:16px;text-align:left}
+ .cin-cut .cin-cutsigil{width:100%;height:125px}
+ .cin-cut .cin-cuttitle{font-size:24px}
+ .cin-cut .cin-cutdesc{line-height:1.45}
+}

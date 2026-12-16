@@ -2660,8 +2660,9 @@ function openProto(pr,p,l){
   wrap.innerHTML=pcardHTML(pr.name,{compiled:pr.compiled});
   $('#ovList').appendChild(wrap);
   const st=document.createElement('div');st.className='cardmeta';
-  st.textContent=pr.compiled?`${playerName(p)} はこのプロトコルをコンパイル済み。再コンパイルで相手デッキの一番上を奪えます。`:`LINE ${l+1} の合計値10以上でコンパイルできます。`;
+  st.textContent=pr.compiled?`${playerName(p)} はこのプロトコルをコンパイル済み。再コンパイルで相手デッキの一番上を奪えます。`:`LINE ${l+1} で合計10以上かつ相手より高い値が必要です。`;
   $('#ovList').appendChild(st);
+  window.CommandDeck?.details(pr,p,l);
 }
 /* ---- announce cut-in ---- */
 function announce(subj,title,desc='',tag='能力発動',cls=''){
@@ -2899,6 +2900,15 @@ function announce(subj,title,desc='',tag='能力発動',cls=''){
 }
 
 /* ---- プレイ先の選択：ラインにゴーストを重ねて結果（合計値）を見せる ---- */
+// Preview only the static score at placement. No mutation or effect resolution.
+function placementScore(p,line,card,mode) {
+  const q=other(p), a=G.players[p], b=G.players[q];
+  const own=a.lines[line].concat({...card,faceDown:mode==='down'}),opp=b.lines[line];
+  const value=mode==='down'?(own.some(c=>!c.faceDown&&c.protocol==='DARKNESS'&&c.value===2)?4:2):card.value;
+  const mine=projectedTotal(own,opp,a.hand.length-1);
+  const theirs=projectedTotal(opp,own,b.hand.length);
+  return {value,mine,theirs,need:Math.max(0,10-mine,theirs+1-mine)};
+}
 function pickLineWithGhost(p,card,lines,mode,{cancelLabel='キャンセル'}={}){
   return new Promise(res=>{
     const row=$('#myStacks');if(!row){res(null);return;}
@@ -2911,13 +2921,12 @@ function pickLineWithGhost(p,card,lines,mode,{cancelLabel='キャンセル'}={})
     stacks.forEach((st,i)=>{
       if(lines.includes(i)){
         st.classList.add('legal');
-        const val=mode==='down'?2:card.value;
-        const tot=stackTotal(p,i)+val;
+        const {value:val,mine:tot,theirs,need}=placementScore(p,i,card,mode);
         const g=document.createElement('div');g.className='ghostcard';
         g.innerHTML=(mode==='down'
-          ?`<div class="gc back"><b>2</b><span>裏向き</span></div>`
+          ?`<div class="gc back"><b>${val}</b><span>裏向き</span></div>`
           :`<div class="gc" style='${artBG(card.protocol,false)}'><b>${card.value}</b><span>${esc(card.protocol)}</span></div>`)
-          +`<div class="gtot">${stackTotal(p,i)} → <b>${tot}</b>${tot>=10&&tot>stackTotal(other(p),i)?' ◆':''}</div>`;
+          +`<div class="gtot">${stackTotal(p,i)} → <b>${tot}</b> 対 ${theirs}<em>${need?'あと'+need+'点':'点数条件達成'}</em></div>`;
         st.appendChild(g);
         st.onclick=e=>{e.stopPropagation();cleanup();res(i);};
       }else{
@@ -2926,7 +2935,7 @@ function pickLineWithGhost(p,card,lines,mode,{cancelLabel='キャンセル'}={})
       }
     });
     const bar=document.createElement('div');bar.id='ghostbar';
-    bar.innerHTML=`<span>${esc(cardName(card))} を${mode==='down'?'裏向き':'表向き'}で置くラインをタップ</span><button id="ghostCancel">${esc(cancelLabel)}</button>`;
+    bar.innerHTML=`<span>${esc(cardName(card))} を${mode==='down'?'裏向き':'表向き'}で置くラインをタップ（効果解決前の予測）</span><button id="ghostCancel">${esc(cancelLabel)}</button>`;
     document.body.appendChild(bar);
     document.getElementById('ghostCancel').onclick=()=>{cleanup();res(null);};
   });
@@ -3610,7 +3619,7 @@ async function promptPlayCard(p,card,{free=false,required=free}={}){
     let d;
     const btns=[];
     if(up.length)btns.push({html:`<strong>表向きでプレイ</strong><small>効果発動／ライン ${up.map(x=>x+1).join('・')}</small>`,cls:'gold',onClick:()=>{d.remove();res('up');}});
-    if(down.length)btns.push({html:`<strong>裏向きでプレイ</strong><small>値2・効果なし／ライン ${down.map(x=>x+1).join('・')}</small>`,onClick:()=>{d.remove();res('down');}});
+    if(down.length)btns.push({html:`<strong>裏向きでプレイ</strong><small>通常は値2・効果なし／ライン ${down.map(x=>x+1).join('・')}</small>`,onClick:()=>{d.remove();res('down');}});
     if(!up.length)btns.push({html:`<strong style="opacity:.45">表向き不可</strong><small>同名プロトコルのラインがありません</small>`,onClick:()=>{}});
     btns.push({label:required?'カード選択に戻る':'キャンセル',cls:'danger',onClick:()=>{d.remove();res(null);}});
     d=uiSheet({title:esc(cardName(card)),sub:kw(cardText(card)),buttons:btns,cardEl:scaled(fullCard(card),Math.min(120,Math.round(innerWidth*0.3)))});
@@ -5851,11 +5860,18 @@ function set2NormalizeDeckCard(card){if(card)card.faceDown=false;return card;}
 
 const set2BaseStackTotal=stackTotal;
 stackTotal=function(player,line){
-  let total=set2BaseStackTotal(player,line);
-  const own=G?.players?.[player]?.lines?.[line]||[],opp=G?.players?.[other(player)]?.lines?.[line]||[];
+  const own=G.players[player].lines[line],opp=G.players[other(player)].lines[line];
+  return scoreModifiers(set2BaseStackTotal(player,line),own,opp,G.players[player].hand.length);
+};
+function projectedTotal(own,opp,handSize){
+  const down=own.some(c=>!c.faceDown&&c.protocol==='DARKNESS'&&c.value===2)?4:2;
+  const base=own.reduce((t,c)=>t+(c.faceDown?down:c.value),0)-2*opp.filter(c=>!c.faceDown&&c.protocol==='METAL'&&c.value===0).length;
+  return scoreModifiers(base,own,opp,handSize);
+}
+function scoreModifiers(total,own,opp,handSize){
   for(const card of own){
     if(card.faceDown)continue;
-    if(card.protocol==='CLARITY'&&card.value===0)total+=G.players[player].hand.length;
+    if(card.protocol==='CLARITY'&&card.value===0)total+=handSize;
     if(card.protocol==='MIRROR'&&card.value===0)total+=opp.length;
     if(card.protocol==='SMOKE'&&card.value===2)total+=own.filter(c=>c.faceDown).length+opp.filter(c=>c.faceDown).length;
   }
@@ -11557,7 +11573,8 @@ globalThis.COMPILE_AUDIO=Object.freeze({
 })();
 </script>
 <link rel="stylesheet" href="assets/cinematic.css?v=15.0">
-<script src="assets/cinematic.js?v=16.1"></script>
+<script src="assets/command-deck.js?v=17.0"></script>
+<script src="assets/cinematic.js?v=17.0"></script>
 <link rel="stylesheet" href="assets/vfx.css?v=15.0">
 <script src="assets/vfx.js?v=15.0"></script>
 <link rel="stylesheet" href="assets/lobby.css?v=1">
@@ -11565,6 +11582,7 @@ globalThis.COMPILE_AUDIO=Object.freeze({
 <link rel="stylesheet" href="assets/cup.css?v=1">
 <script src="assets/cup-core.js?v=1"></script>
 <script src="assets/cup.js?v=1"></script>
+<link rel="stylesheet" href="assets/command-deck.css?v=17.0">
 <script type="module" src="assets/game-bgm.mjs?v=20261022-gemini1" data-game-bgm="compile"></script>
 </body>
 </html>

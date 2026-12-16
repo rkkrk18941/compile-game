@@ -35,8 +35,9 @@ window.createIslandFieldKit = function(T,patch,G,E) {
           outgoingLight += diffuseColor.rgb*uSunColor*(.024+.18*beam);
           outgoingLight *= .86+.27*vnoise(vAtmoWorld.xz*2.);
         `:hide?`
-          float spots = vnoise(fuv.xz*17.+fuv.y*45.);
-          outgoingLight *= .66 + smoothstep(.25,.66,spots)*.52;
+          float spots = fbm3((fuv.xz+fuv.y*vec2(.55,.39))*24.+.87*stroke);
+          outgoingLight *= .71 + smoothstep(.25,.66,spots)*.62;
+          outgoingLight += vec3(.049,.08,.09)*rim*(1.-uNight);
         `:glow?'outgoingLight += diffuseColor.rgb*2.7;':wet?`
           outgoingLight += vec3(.18,.28,.32)*rim*rim*(1.-uNight);
         `:`
@@ -261,7 +262,7 @@ window.createIslandFieldKit = function(T,patch,G,E) {
       this.phase=(this.phase+tau*dt*this.rate)%tau;this.hurt=max(0,this.hurt-dt*3);
       const a=this.phase, run=w.run, stride=.335*w.walk+.472*run+.21*w.crouch*min(1,this.rate);
       const bend=w.crouch*.277+w.kneel*.333, h=.899-bend-.061*stride*(1+cos(2*a))-.16*stride*stride;
-      j.hips.position.y=h*(1-w.down)+.162*w.down;
+      j.hips.position.y=h*(1-w.down)+.305*w.down;
       j.hips.rotation.set(-1.4*w.down,.27*stride*cos(a),-.07*stride*sin(a));
       j.body.rotation.set(.022+.14*run+.38*w.crouch+.52*w.kneel+.06*w.scan+.23*this.hurt+.012*sin(2.5*t),-.54*stride*cos(a),.032*sin(a)*stride);
       j.skull.rotation.set(-.09*run-.21*w.crouch+.22*w.radio,.12*sin(t*.76)*(1-clamp(stride*3)),.022*sin(t*1.31));
@@ -727,6 +728,9 @@ window.createIslandFieldKit = function(T,patch,G,E) {
       #compassKit #nearMap,body.touch #compassKit #nearMap{width:75px;height:75px}
       #nearMap span{font-size:9px}
       body.touch #hud #fieldHUD{max-width:31vw}
+      body.touch #hud #compassKit{right:calc(var(--sr) + 102px);top:calc(var(--st) + 48px);display:flex;align-items:flex-start;flex-direction:row-reverse}
+      body.touch #hud #compassKit #nearMap{width:72px;height:72px}
+      body.touch #hud #heliInfo{right:calc(var(--sr) + 14px);top:88px}
       #compassKit #viewSelect{font-size:11px;min-height:30px;padding:2px 7px}
       body.touch #heliInfo{top:55px;right:116px}
     }
@@ -768,8 +772,7 @@ window.createIslandFieldKit = function(T,patch,G,E) {
       const c=m.c.getContext("2d"),w=m.c.clientWidth,s=w/size*m.zoom;
       if(pin)marker(c,w/2+(pin.x-m.cx)*s,w/2+(pin.z-m.cz)*s,5,"#69fcff");
       c.save();c.font="bold 12px monospace";c.fillStyle="#0b2024c4";c.fillRect(9,9,25,26);c.fillStyle="#fffadf";c.fillText("N",18,26);
-      const d=s*100<40?200:s*100>180?50:100;
-      c.fillStyle="#082023cc";c.fillRect(10,w-37,d*s+14,29);c.fillStyle="#fffadf";c.fillRect(17,w-16,d*s,2);c.fillText(d+" m",17,w-21);c.restore();
+      c.restore();
       const str=pin?"◆ ピンまで "+Math.round(Math.hypot(pin.x-p.pos.x,pin.z-p.pos.z))+" m　｜　タップで移動":"地図をタップしてピンを置く　／　ドラッグで移動";
       if(el("atlasHint").textContent!==str)el("atlasHint").textContent=str;
       el("atlasClear").disabled=!pin;el("atlasGoal").disabled=!g.field.goal;
@@ -794,7 +797,7 @@ window.createIslandFieldKit = function(T,patch,G,E) {
       for(const r of g.partners.values())dot(r.pos,"#bbff8b",7,true);
       for(const n of g.radio.nodes)dot(n,"#faf9dc",5,false);
       dot(g.field.goal,"#ffbd50",10,true);dot(pin,"#61faff",8,true);
-      c.save();c.rotate(-p.camYaw);c.beginPath();c.moveTo(0,0);c.arc(0,126,-2.1,-1.04);c.fillStyle="#ffffde28";c.fill();
+      c.save();c.rotate(-p.camYaw);c.beginPath();c.moveTo(0,0);c.arc(0,0,126,-2.1,-1.04);c.fillStyle="#ffffde28";c.fill();
       c.beginPath();c.moveTo(0,-22);c.lineTo(14,15);c.lineTo(0,9);c.lineTo(-14,15);c.closePath();
       c.fillStyle="#fff8dd";c.strokeStyle="#0a2830";c.lineWidth=4;c.stroke();c.fill();c.restore();
       c.save();for(let k=0;k<36;k++){c.fillStyle=k?"#e7e9d4ca":"#ffac54";c.fillRect(-1.5,-138,3,k%9===0?13:6);c.rotate(tau/36);}c.restore();
@@ -827,7 +830,7 @@ window.createIslandFieldKit = function(T,patch,G,E) {
       trim.tube([mul(dir(a),j%8?.938:.91),mul(dir(a),.965)],j%8?.0015:.0028,j%8?0x89a09c:0xf2da9e,5);
     }
     const ticks=trim.put(rig,"shell");ticks.castShadow=false;
-    const Light=E.csm.lights[0].constructor,fill=new Light(0xffeddc,2.4),edge=new Light(0xa3eeff,3.1);
+    const Light=E.csm.lights[0].constructor,fill=new Light(0xffeddc,3.35),edge=new Light(0xa3eeff,4.8);
     fill.position.set(-4,5,3);edge.position.set(4,3,-3);fill.target=rig;edge.target=rig;rig.add(fill,edge);
     let i=0,anim,spin=0,drag=null,zoom=1,tilt=.1,hold=0,move=false,height=1,radius=1,oldBg;
     const info=v=>{el("specSub").textContent=String(i+1).padStart(2,"0")+"  /  17     "+(i===0?"調査隊":i<4?"未記載種":i<=6?"動物":"植物・菌類");
@@ -857,11 +860,11 @@ window.createIslandFieldKit = function(T,patch,G,E) {
       const cx=(xmin+xmax)/2,cz=(zmin+zmax)/2;
       height=ymax-ymin;radius=0;
       for(let j=0;j<pts.length;j+=2)radius=max(radius,Math.hypot(pts[j]-cx,pts[j+1]-cz));
-      const base=max(height*.38,radius*1.13);
+      const base=max(height*.38,radius*1.046);
       root.position.set(-cx,-ymin,-cz);
       turn.add(root);table.scale.setScalar(base);ticks.scale.setScalar(base);ticks.position.y=.002*base;
-      spin=i>0&&i<7?1.02:-.53;tilt=height<radius?.32:.11;zoom=1;move=false;
-      el("pose").hidden=i>6;el("pose").textContent="動きを見る";hold=.72;
+      spin=i>0&&i<7?1.02:-.53;tilt=height<radius?.29:.115;zoom=1;move=false;
+      el("pose").hidden=i>6;el("pose").textContent="動きを見る";hold=1.35;
     }
     function open(){
       if(g.state!=="title")return;
@@ -901,7 +904,7 @@ window.createIslandFieldKit = function(T,patch,G,E) {
       turn.rotation.y=spin;
       const cam=E.camera,tan=Math.tan(cam.fov*PI/360);
       const wide=cam.aspect>1.26,narrow=cam.aspect<.9;
-      const dist=max((height*.53+radius*abs(sin(tilt)))/(wide?.72:narrow?.46:.58),radius/(cam.aspect*(wide?.595:.78)))/tan+.54*radius;
+      const dist=max((height*.53+radius*abs(sin(tilt)))/(wide?.72:narrow?.46:.58),radius/(cam.aspect*(wide?.53:.78)))/tan+.54*radius;
       const d=max(dist/zoom,radius+.195),h=25+height*.51;
       rig.position.x=wide?d*tan*cam.aspect*.155:0;
       cam.position.set(0,h+sin(tilt)*d,cos(tilt)*d);cam.lookAt(0,h,0);

@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import bisect
 import math
+from datetime import date, datetime, time, timedelta, timezone
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -37,6 +38,8 @@ class Market:
     ATR: np.ndarray
     sig: dict              # strategy id -> {"entry", "exit", "score", "max_hold", "label"}
     sidx: dict = field(default_factory=dict)
+
+    units: np.ndarray | None = None  # historical 100-share lots on adjusted scale
 
     def __post_init__(self):
         self.sidx = {s: i for i, s in enumerate(self.syms)}
@@ -108,16 +111,45 @@ def _close(acct, pos, price, date, reason, fee, record):
     _event(acct, record, date, "sell", pos["sym"], reason, shares=shares, price=round(price, 2), pnl=round(pnl))
 
 
-def step(acct: dict, m: Market, t: int, entry_sid: str | None, risk: dict, costs: dict, record: bool = False):
+JST = timezone(timedelta(hours=9))
+
+
+def timely(signal_day, now):
+    # Conservative weekday deadline. A holiday can cause a skip, never a backfill.
+    nxt = date.fromisoformat(signal_day) + timedelta(days=1)
+    while nxt.weekday() >= 5:
+        nxt += timedelta(days=1)
+    return now < datetime.combine(nxt, time(8, 45), JST)
+
+
+def count_skip(acct, key):
+    counts = acct.setdefault("skips", {})
+    counts[key] = counts.get(key, 0) + 1
+
+
+def step(acct: dict, m: Market, t: int, entry_sid: str | None, risk: dict, costs: dict, record: bool = False, *, decided_at=None):
     """Advance the account by trading day t (see module docstring)."""
     d = m.dates[t]
     slip, fee = costs["slippage"], costs["commission"]
     lot = risk["lot"]
     O, H, L, C, A = m.O[t], m.H[t], m.L[t], m.C[t], m.ATR[t]
 
+    live = decided_at is not None
+    can_plan = not live or (t == len(m.dates) - 1 and timely(d, decided_at))
+    if not can_plan:
+        acct["missed_days"] = acct.get("missed_days", 0) + 1
+        _event(acct, record, d, "late", None, "締切後のため新しい注文・逆指値の変更を見送り")
+
     # 1. fill yesterday's orders at today's open — sells first
     keep = []
     for o in sorted(acct["pending"], key=lambda o: 0 if o["side"] == "sell" else 1):
+        if live:
+            made = o.get("created_at")
+            if (not made or o.get("signal_date", d) >= d or
+                    datetime.fromisoformat(made) >= datetime.combine(date.fromisoformat(d), time(8, 45), JST)):
+                count_skip(acct, "late")
+                _event(acct, record, d, "skip", o["sym"], "締切前の記録がないため失効")
+                continue
         s = m.sidx.get(o["sym"])
         op = O[s] if s is not None else float("nan")
         if not _ok(op):
@@ -134,10 +166,20 @@ def step(acct: dict, m: Market, t: int, entry_sid: str | None, risk: dict, costs
             continue
         if o["sym"] in acct["positions"]:
             continue
+        if "unit" in o and m.units is not None and o["unit"] != int(m.units[t, s]):
+            count_skip(acct, "split")
+            continue
         px = op * (1 + slip)
+        lot = o.get("unit", risk["lot"])
+        if risk.get("cash_only") and (px * o["shares"] + fee > acct["cash"] or
+                px * o["shares"] > o["limit"] or len(acct["positions"]) >= risk["max_positions"]):
+            count_skip(acct, "gap")
+            _event(acct, record, d, "skip", o["sym"], "寄付き時点で予算超過")
+            continue
         affordable = int(max(0.0, acct["cash"] - fee) // (px * lot)) * lot
         shares = min(o["shares"], affordable)
         if shares < lot:
+            count_skip(acct, "gap")
             _event(acct, record, d, "skip", o["sym"], "寄付きの値上がりで資金が足りず見送り")
             continue
         acct["cash"] -= shares * px + fee
@@ -146,7 +188,7 @@ def step(acct: dict, m: Market, t: int, entry_sid: str | None, risk: dict, costs
             "entry_fee": fee, "stop": px - risk["stop_atr"] * o["atr"],
             "high_close": px, "last_price": px, "strategy": o["strategy"],
         }
-        _event(acct, record, d, "buy", o["sym"], o.get("reason", "買い"), shares=shares, price=round(px, 2))
+        _event(acct, record, d, "buy", o["sym"], o.get("reason", "買い"), shares=shares, price=round(px, 2), created_at=o.get("created_at"))
     acct["pending"] = keep
 
     # 2. stop orders, checked against today's range
@@ -180,6 +222,10 @@ def step(acct: dict, m: Market, t: int, entry_sid: str | None, risk: dict, costs
         _event(acct, record, d, "halt", None,
                f"口座が最高値から{risk['max_drawdown']:.0%}以上減ったため、{risk['cooldown_days']}営業日は新規の買いを停止")
 
+    if not can_plan:
+        acct["last_date"] = d
+        return equity
+
     # 4. trailing stops and exit signals
     selling = {o["sym"] for o in acct["pending"] if o["side"] == "sell"}
     for sym, pos in acct["positions"].items():
@@ -199,7 +245,7 @@ def step(acct: dict, m: Market, t: int, entry_sid: str | None, risk: dict, costs
         reason = None
         if sg["exit"][t, s]:
             reason = f"{sg['label']}の売りサイン"
-        elif sg["max_hold"] and held >= sg["max_hold"]:
+        elif sg["max_hold"] is not None and held >= sg["max_hold"]:
             reason = f"保有期限（{sg['max_hold']}営業日）"
         if reason:
             acct["pending"].append({"side": "sell", "sym": sym, "shares": pos["shares"], "reason": reason,
@@ -219,21 +265,33 @@ def step(acct: dict, m: Market, t: int, entry_sid: str | None, risk: dict, costs
             cash = acct["cash"] + sum(
                 acct["positions"][o["sym"]]["shares"] * (o.get("est_price") or acct["positions"][o["sym"]]["last_price"]) * (1 - slip)
                 for o in acct["pending"] if o["side"] == "sell" and o["sym"] in acct["positions"])
+            if risk.get("cash_only"):
+                cash = acct["cash"]  # never spend proceeds of a simultaneous sale
             for s in cands:
                 if slots <= 0:
                     break
                 c, a = float(C[s]), float(A[s])
+                lot = int(m.units[t, s]) if m.units is not None else risk["lot"]
+                if lot < 1:
+                    count_skip(acct, "split")
+                    continue
                 n = min(equity * risk["risk_per_trade"] / (risk["stop_atr"] * a),
-                        equity * risk["max_position_pct"] / c,
+                        equity * risk["max_position_pct"] / (c * (1 + slip) if risk.get("cash_only") else c),
                         max(0.0, cash - fee) / (c * (1 + slip) * 1.02))  # 2% room for a gap up
                 n = int(n // lot) * lot
                 if n < lot:
+                    count_skip(acct, "budget" if c * lot * (1 + slip) > min(equity * risk["max_position_pct"], (cash - fee) / 1.02) else "risk")
                     continue
                 acct["pending"].append({"side": "buy", "sym": m.syms[s], "shares": n, "atr": a,
                                         "strategy": entry_sid, "signal_date": d, "est_price": round(c, 2),
                                         "reason": sg["label"] + "の買いサイン"})
+                if risk.get("cash_only"):
+                    acct["pending"][-1].update(unit=lot, limit=equity * risk["max_position_pct"])
                 cash -= n * c * (1 + slip) + fee
                 slots -= 1
+    if live:
+        for order in acct["pending"]:
+            order.setdefault("created_at", decided_at.isoformat(timespec="seconds"))
     acct["last_date"] = d
     return equity
 

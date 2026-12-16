@@ -152,6 +152,24 @@ def signals(panel: Panel, strat: dict):
         entry = (rank >= 0.8) & (C > sma50) & (r > 0)
         exit_ = (rank < 0.5) | (C < sma50)
         score = r
+    elif fam in ("gap", "surge", "reversal", "trend_dip"):
+        move = panel.ret(1)
+        if fam == "gap":
+            gap = panel.O / C.shift(1) - 1
+            entry = (gap < -p["threshold"]) & (C > panel.O)
+            score = -gap
+        elif fam == "surge":
+            vol = panel._get("rel_volume", lambda d: d.Volume / d.Volume.shift(1).rolling(20).mean())
+            entry = (vol > p["threshold"]) & (move > .01) & (C > panel.sma(20))
+            score = vol
+        elif fam == "reversal":
+            entry = move < -p["threshold"]
+            score = -move
+        else:
+            r = panel.ret(3)
+            entry = (r < -p["threshold"]) & (C > panel.sma(50))
+            score = -r
+        exit_ = C < 0  # time exit, protective stops still apply
     else:
         raise ValueError(f"unknown strategy family {fam}")
     return entry.fillna(False).astype(bool), exit_.fillna(False).astype(bool), score

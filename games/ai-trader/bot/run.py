@@ -16,6 +16,7 @@ from pathlib import Path
 
 from . import data as D
 from . import engine as E
+from . import lab as L
 from . import report as R
 from . import strategies as S
 from .search import run_search
@@ -44,6 +45,7 @@ def main(argv=None) -> int:
     ap.add_argument("--prices", help="pickle of {symbol: DataFrame} instead of downloading (tests)")
     ap.add_argument("--now", help="pretend JST time, e.g. 2026-11-24T17:30 (tests)")
     ap.add_argument("--out", default=str(ROOT / "data"))
+    ap.add_argument("--lab", action="store_true", help="also run lab on offline test prices")
     ap.add_argument("--force-search", action="store_true")
     args = ap.parse_args(argv)
 
@@ -62,16 +64,17 @@ def main(argv=None) -> int:
         a = state["account"]
         held = list(a["positions"]) + [o["sym"] for o in a["pending"]]
     want = list(dict.fromkeys(universe + held))
+    extra = [D.yahoo_symbol(s) for s in L.EXTRA] if not args.prices or args.lab else []
     bsym = cfg["benchmark"]["symbol"]
 
     print(f"[{stamp}] fetching {len(want)} stocks + {bsym}")
     if args.prices:
         with open(args.prices, "rb") as f:
             raw = pickle.load(f)
-        raw = {k: v for k, v in raw.items() if k in want or k == bsym}
+        raw = {k: v for k, v in raw.items() if k in want + extra or k == bsym}
         failed = [s for s in want if s not in raw]
     else:
-        raw, failed = D.fetch_all(want + [bsym], cfg["search"]["history_start"])
+        raw, failed = D.fetch_all(want + [bsym] + extra, cfg["search"]["history_start"])
         failed = [s for s in failed if s != bsym]
     bench = raw.pop(bsym, None)
     prices = {}
@@ -91,7 +94,14 @@ def main(argv=None) -> int:
     if failed:
         print("  missing:", ", ".join(failed))
 
+    clock = (lambda: now) if args.now else D.now_jst
+    if extra:
+        L.run(out, prices, bench, failed, now, load_json, save_json, args.force_search, clock)
+        prices = {k: v for k, v in prices.items() if k in want}
+        failed = [k for k in failed if k in want]
     m = E.build_market(prices)
+    if held and any(s not in prices or str(prices[s].index[-1].date()) != m.dates[-1] for s in held):
+        raise ValueError("Missing current quote on a held or pending symbol")
     last = m.dates[-1]
     print(f"  prices through {last} ({len(m.dates)} trading days)")
 
@@ -125,6 +135,7 @@ def main(argv=None) -> int:
             print(f"  strategy changed -> {selected}")
 
     new_days = list(range(t_from, len(m.dates)))
+    L.cancel_split_orders(acct, prices)
     splits = D.apply_splits(acct, prices)
     if not new_days and not due and not splits:
         print("  no new trading day since the last run; nothing to do.")
@@ -134,8 +145,9 @@ def main(argv=None) -> int:
     for sym, day, r in splits:
         acct["events"].append({"date": day, "type": "split", "sym": sym,
                                "text": f"株式分割（1株→{r:g}株）に合わせて株数と値段を調整"})
+    decision = clock()
     for t in new_days:
-        E.step(acct, m, t, selected, cfg["risk"], cfg["costs"], record=True)
+        E.step(acct, m, t, selected, cfg["risk"], cfg["costs"], record=True, decided_at=decision)
     fresh = acct["events"][n_events:]
     acct["events"] = acct["events"][-400:]
     run = {

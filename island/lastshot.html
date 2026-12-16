@@ -294,7 +294,7 @@ function buildBridge(path,index){
     }
     for(let k=0;k<2;k++){
       const b=buffers[k];if(!b.idx.length)continue;
-      const geo=new Geo();geo.setAttribute("position",new Attr(new Float32Array(b.p),3));geo.setAttribute("color",new Attr(new Float32Array(b.c),3));
+      const geo=new Geo();geo.setAttribute("position",new Attr(new base.geometry.attributes.position.array.constructor(b.p),3));geo.setAttribute("color",new Attr(new base.geometry.attributes.position.array.constructor(b.c),3));
       geo.setIndex(b.idx);geo.computeVertexNormals();geo.computeBoundingSphere();
       const mat=k?new Flat({vertexColors:true,side:2}):new Surface({vertexColors:true,roughness:.78,side:2});
       const mesh=new Mesh(geo,mat);mesh.receiveShadow=true;mesh.castShadow=false;mesh.name="coastal crossing";
@@ -341,7 +341,7 @@ function obstruction(s,blocked){
     }
   }
   parts.forEach((b,i)=>{
-    const geo=new Geo();geo.setAttribute("position",new Attr(new Float32Array(b.p),3));geo.setAttribute("color",new Attr(new Float32Array(b.c),3));geo.computeVertexNormals();
+    const geo=new Geo();geo.setAttribute("position",new Attr(new base.geometry.attributes.position.array.constructor(b.p),3));geo.setAttribute("color",new Attr(new base.geometry.attributes.position.array.constructor(b.c),3));geo.computeVertexNormals();
     const Material=i?base.material.constructor:lamp.material.constructor;
     const o=new base.constructor(geo,new Material({vertexColors:true,side:2}));o.castShadow=!i;group.add(o);
   });
@@ -447,7 +447,7 @@ function reset(index){
 }
 function run(){
   if(phase!=="ready")return; soundOn();growl();
-  phase="run";gap=10.8;speed=round.pace*.78;face=false;
+  phase="run";gap=12.1;speed=round.pace*.78;face=false;
   flag("frame",false);flag("go",false);flag("dodge",true);flag("progress",true);flag("danger",true);
   words("target",round.where);words("loc","");words("seq","逃走撮影   /   0"+(stage+1)+" — 03");
   words("help","");say("青緑の側へ！",1.25);
@@ -503,7 +503,7 @@ function step(dt){
     if(face)focusTime+=dt;
     stun=max(0,stun-dt);burn=max(0,burn-dt);shock=max(0,shock-dt*2.5);
     const prev=side;side=mix(side,lane*laneWidth,1-exp(-dt*12));sideV=mix(sideV,(side-prev)/max(.001,dt),1-exp(-dt*15));
-    const boost=burn>0?1.19:1, pace=round.pace*(stun>0?.43:face?.71:boost);
+    const boost=burn>0?1.19:1, pace=round.pace*(stun>0?.51:face?.71:boost);
     speed=mix(speed,pace,1-exp(-dt*8));s=min(round.len,s+speed*dt);
     const chase=round.pace-(gap<6?1.45:.61)+sin(clock*2.2+stage)*.54+burst()*(.57+stage*.34);
     gap=min(14,gap+(speed-chase)*dt);
@@ -512,8 +512,8 @@ function step(dt){
       gateNo++;
       if(side*gate.blocked>-.44){
         gate.group.rotation.z=-gate.blocked*.26;gate.group.position.y-=.58;
-        bumps++;chain=0;stun=.48;burn=0;shock=1;
-        gap-=1.15;speed=round.pace*.38;lane=-gate.blocked;
+        bumps++;chain=0;stun=.32;burn=0;shock=1;
+        gap-=.61+min(3.6,(bumps-1)*1.48);speed=round.pace*.57;
         note(105,22,.29,.37,"sawtooth");pulse("#cc421c",.27);say("衝突！　追いつかれる",.84);
       }else{
         perfect++;chain++;const add=35+min(5,chain)*10;
@@ -544,8 +544,7 @@ function setCam(dt){
   const a=course.at(s,side);
   const target=face?side:side*.86;
   enemySide=mix(enemySide,target,1-exp(-dt*3.3));
-  rig.root.visible=back||distant();
-  function distant(){return gap>8;}
+  rig.root.visible=back||gap>8;
   const d=start?6.8+.86*sin(gameTime*1.2):lost?max(1.78,2.65-hitTime*3):gap;
   const critter=course.at(s-d,enemySide+(start?.48:.34)*sin(gameTime*2.9));
   const motion=lost?round.action:start?(sin(gameTime*1.6)>.62?"listen":"idle"):burst()>.57?round.action:"run";

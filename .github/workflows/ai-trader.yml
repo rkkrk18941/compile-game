@@ -5,6 +5,8 @@ name: AIトレーダー（デモ）
 on:
   schedule:
     - cron: "17 8 * * 1-5"   # 月〜金 17:17（日本時間）
+    - cron: "37 12 * * 1-5"  # 21:37 JST retry
+    - cron: "23 21 * * 0-4"  # 06:23 JST before the open
   workflow_dispatch:
     inputs:
       force_search:
@@ -34,15 +36,39 @@ jobs:
         working-directory: games/ai-trader
     steps:
       - uses: actions/checkout@v6
+      - name: Skip scheduled retries when the latest weekday is saved
+        id: due
+        if: github.event_name == 'schedule'
+        run: |
+          python3 - <<'PY'
+          import datetime as dt, json, os, pathlib
+          today = dt.datetime.now(dt.timezone(dt.timedelta(hours=9)))
+          day = today.date() - dt.timedelta(days=int(today.hour < 16))
+          while day.weekday() >= 5:
+              day -= dt.timedelta(days=1)
+          def through(name, key):
+              file = pathlib.Path("data") / name
+              return json.loads(file.read_text()).get(key, "") if file.exists() else ""
+          if min(through("lab.json", "through"), through("dashboard.json", "data_through")) >= day.isoformat():
+              with open(os.environ["GITHUB_OUTPUT"], "a") as f:
+                  print("done=yes", file=f)
+          PY
       - uses: actions/setup-python@v6
+        if: steps.due.outputs.done != 'yes'
         with:
           python-version: "3.13"
           cache: pip
           cache-dependency-path: games/ai-trader/requirements.txt
       - run: pip install -r requirements.txt
+        if: steps.due.outputs.done != 'yes'
+      - name: Test paper order timing and cash constraints
+        if: steps.due.outputs.done != 'yes'
+        run: python -m unittest tests.test_lab
       - name: Run the bot
+        if: steps.due.outputs.done != 'yes'
         run: python -m bot.run ${{ inputs.force_search && '--force-search' || '' }}
       - name: Save results
+        if: steps.due.outputs.done != 'yes'
         run: |
           git config user.name "ai-trader-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

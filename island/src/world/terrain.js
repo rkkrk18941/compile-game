@@ -491,6 +491,9 @@ TerrainSurface terrainSurface(vec3 wp){
     A *= exp(-d * vec3(0.32, 0.09, 0.06));
   }
 
+  // Dampen the exposed forest floor and break up dry slopes at distance.
+  float litter = smoothstep(2.,6.5,h) * (1.-vol) * (1.-rock);
+  A *= mix(vec3(1.),vec3(.48,.75,.63)*(.81+macro*.35),litter);
   s.albedo = A;
   s.normal = Nd;
   s.rough = clamp(R, 0.05, 1.0);

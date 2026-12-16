@@ -212,7 +212,7 @@ export class Foliage {
   place(S) {
     const sp = S.def, t = this.terrain;
     const half = t.half - 4;
-    const step = sp.spacing;
+    const step = sp.spacing * (sp.id === "canopy" ? .83 : 1);
     const n = Math.floor((half * 2) / step);
     const b = { forest: 0, mire: 0, vol: 0 };
     const seed = sp.id.length * 977 + sp.id.charCodeAt(0);

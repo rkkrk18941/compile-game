@@ -122,13 +122,20 @@ void main(){
     g = ripple(vWorld.xz, uTime);
   }
   float detail = mix(1.0, 0.25, mire) * (1.0 - smoothstep(80.0, 900.0, dist) * 0.75);
-  N = normalize(N + vec3(g.x, 0.0, g.y) * detail * 0.55);
+  // Roll off sub-pixel ripples, replacing them with a longer wind pattern.
+  float subPixel = max(length(dFdx(vWorld.xz)),length(dFdy(vWorld.xz)));
+  vec2 gust = vec2(vnoise(vWorld.xz*.31+uTime*.13),vnoise(vWorld.zx*.23-uTime*.1))-.5;
+  g = mix(g, gust*.27, smoothstep(.085,.48,subPixel));
+  N = normalize(N + vec3(g.x, 0.0, g.y) * detail * 0.42);
 
   // fresnel + reflection
   float NdV = max(dot(N, V), 0.0);
   float F = 0.02 + 0.98 * pow(1.0 - NdV, 5.0);
   vec3 R = reflect(-V, N);
   vec3 refl = skyReflect(R) * uExposure;
+  float sunny = smoothstep(.0,.2,uSunDir.y)*(1.-uNight);
+  float rim = pow(max(0.,dot(R,uSunDir)),27.);
+  refl += (mix(vec3(.12,.192,.34),vec3(.47,.61,.86),smoothstep(.05,.23,R.y)) + rim * vec3(1.7,.872,.32))*sunny;
   // sun glint (GGX-ish), widened by distance to avoid aliasing
   vec3 H = normalize(V + uSunDir);
   float rough = mix(0.035, 0.18, smoothstep(30.0, 800.0, dist)) + mire * 0.1;
@@ -177,7 +184,15 @@ void main(){
   vec3 col = scatter * (1.0 - T) * (1.0 - F) + refl * F + spec;
   col = col / max(alpha, 0.001);
   float shoal = (1.0-smoothstep(.4,5.,vDepth))*smoothstep(.02,.55,vDepth)*(1.0-mire);
-  col += vec3(.012,.115,.096) * shoal * (skyAmb + uSunC*sunUp*.38);
+  float shoalDay = smoothstep(.01,.35,sunUp) * (1.0-uNight) * (1.0-mire);
+  float reef = fbm3(vWorld.xz*.055 + vec2(.72,-.8)*fbm3(vWorld.xz*.015));
+  col += vec3(.024,.335,.244) * (shoal+.57*(1.-smoothstep(2.,13.,depth))) * (skyAmb + uSunC*sunUp*.92) * (.48+reef);
+  col += vec3(.003,.035,.078)*shoalDay;
+  vec3 lagoon = mix(vec3(.009,.05,.114),vec3(.036,.35,.34),smoothstep(.26,.84,reef));
+  col = mix(col,lagoon+refl*F+spec*.34,shoalDay*.57*smoothstep(1.2,5.,depth));
+  float breaker = 1.-smoothstep(.01,.31,abs(vDepth-1.3+sin(reef*6.+uTime*.72)*.39));
+  foam = min(1.,foam + .72 * breaker * smoothstep(.26,.7,fbm3(vWorld.xz*.74+uTime*.075)) * (1.-mire));
+  foamC += vec3(.92,1.,1.14)*shoalDay;
   col = mix(col, foamC, foam);
   alpha = max(alpha, foam);
   // fade the swash edge so the waterline is soft

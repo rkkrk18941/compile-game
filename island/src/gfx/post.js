@@ -241,7 +241,7 @@ export class Post {
       this._draw(this.blurMat, this.raysA);
       this.u.tRays.value = this.raysA.texture;
       this.u.uHasRays.value = 1;
-      this.u.uRays.value = 0.55 * sun.vis;
+      this.u.uRays.value = 0.087 * sun.vis;
     }
     this.u.uTime.value = time;
     this._draw(this.final, null);

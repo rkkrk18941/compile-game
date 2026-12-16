@@ -75,7 +75,21 @@ vec3 applyAtmosphere(vec3 col, vec3 ray){
   vec3 hd = normalize(vec3(dir.x, max(dir.y, 0.0) * 0.5 + 0.03, dir.z));
   vec3 fc = texture2D(uSkyLut, vec2(atan(hd.z, hd.x) / 6.2831853 + 0.5, asin(hd.y) / 3.14159265 + 0.5)).rgb;
   fc = mix(uFogColor, fc, 0.85) + uFogSun * pow(max(dot(dir, uSunDir), 0.0), 8.0) * 0.12 * (1.0 - uNight);
-  return mix(col, fc, fogAmt);
+  // Fine warm aerosols near the water, cooler silhouettes above the treeline.
+  float beam = max(dot(dir,uSunDir),0.);
+  float sunlit = smoothstep(-.1,.17,uSunDir.y)*(1.-uNight);
+  float warm = pow(beam,8.);
+  float coastal = exp(-max(y0+ray.y*.45,0.)*.043);
+  float groundView = 1.-smoothstep(9.,48.,y0);
+  vec3 mist = mix(vec3(.16,.243,.41),vec3(.32,.43,.52),coastal);
+  mist += vec3(.66,.332,.138)*warm*(.22+.78*groundView);
+  fc = mix(fc,fc*.085+mist,sunlit);
+  float layer = (1.-exp(-dist*(.00029 + .00155*coastal*groundView))) * sunlit;
+  fogAmt += (1.-fogAmt)*layer;
+  float farMask = smoothstep(250.,2150.,dist);
+  fc += sunlit * farMask * vec3(.149,.137,.13);
+  vec3 lit = mix(col, fc, fogAmt);
+  return lit + vec3(1.,.59,.27)*pow(beam,24.)*min(.075,dist*.0017)*sunlit*groundView;
 }
 
 // How much open sky a point sees: dark under the jungle canopy, open on beaches and ridges.

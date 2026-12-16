@@ -153,7 +153,7 @@ export class PlayerController {
     this.yaw = Math.PI;          // facing
     this.camYaw = Math.PI;
     this.camPitch = -0.12;
-    this.camDist = 3.0;
+    this.camDist = 3.85;
     this.firstPerson = false;
     this.stamina = 1;
     this.crouch = false;
@@ -174,7 +174,7 @@ export class PlayerController {
   spawn(x, z, yaw = Math.PI) {
     this.pos.set(x, this.t.heightAt(x, z), z);
     this.yaw = yaw;
-    this.camPitch = -0.095;
+    this.camPitch = -0.066;
     this.speed = this.vy = this.shake = 0;
     this.stamina = 1;
     this.exhausted = false;
@@ -192,7 +192,10 @@ export class PlayerController {
       this.camPitch = THREE.MathUtils.clamp(this.camPitch - look.dy, -1.2, 0.95);
       if (inp.zoom) this.camDist = THREE.MathUtils.clamp(this.camDist + inp.zoom * 0.5, 1.8, 7);
     }
-    if (inp.wasPressed("view")) this.firstPerson = !this.firstPerson;
+    if (inp.wasPressed("view")) {
+      this.firstPerson = !this.firstPerson;
+      localStorage.setItem("island.south.first",this.firstPerson ? "1" : "0");
+    }
     if (inp.wasPressed("crouch") && !inp.touch) this.crouch = !this.crouch;
     if (inp.touch) this.crouch = !!inp.held.crouch;
 
@@ -310,7 +313,7 @@ export class PlayerController {
       cam.position.copy(eye);
       cam.rotation.set(this.camPitch, this.camYaw, 0);
       if (this.ex.head) this.ex.head.visible = false;
-      this.ex.root.traverse((o) => { if (o.isMesh && /gear_head|head/.test(o.name)) o.visible = false; });
+      this.ex.root.traverse((o) => { if (o.isMesh) o.visible = false; });
       return;
     }
     if (this.ex.head) this.ex.head.visible = true;
@@ -320,7 +323,7 @@ export class PlayerController {
     const cp = Math.cos(this.camPitch), spp = Math.sin(this.camPitch);
     const back = _v2.set(Math.sin(this.camYaw) * cp, -spp, Math.cos(this.camYaw) * cp);
     const right = _v3.set(Math.cos(this.camYaw), 0, -Math.sin(this.camYaw));
-    const want = _v.set(p.x, pivotY, p.z).addScaledVector(back, dist).addScaledVector(right, 0.42);
+    const want = _v.set(p.x, pivotY, p.z).addScaledVector(back, dist).addScaledVector(right, 0.56);
     // keep the camera above the ground along the way
     const gh = this.t.heightAt(want.x, want.z);
     if (want.y < gh + 0.35) want.y = gh + 0.35;

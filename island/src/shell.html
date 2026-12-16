@@ -307,6 +307,18 @@ summary{cursor:pointer}
 #coast{z-index:6}
 #stage canvas{touch-action:none}
 @media(max-height:430px) and (orientation:landscape){#mbtns:has(#useDecoy:not([hidden])) [data-act=ping]{top:-45px;width:42px;height:42px}}
+#btnVista{background:none;border:0;padding:0;color:#ffe7be;letter-spacing:.13em;font-size:13px;min-height:32px;backdrop-filter:none}
+#btnVista:hover{color:white}
+#vista{position:fixed;inset:0;z-index:29;pointer-events:none;background:linear-gradient(transparent 71%,#00121591);color:#fff2d6}
+.vistaRibbon,.vistaNav{position:absolute;bottom:calc(5vh + var(--sb));display:flex;gap:9px}
+.vistaRibbon{left:max(5vw,var(--sl));flex-direction:column;letter-spacing:.15em;text-shadow:0 1px 4px #000}
+.vistaNav{right:max(5vw,var(--sr));pointer-events:auto}
+.vistaRibbon b{font:600 15px var(--ui)}
+.vistaRibbon i{width:min(42vw,240px);height:2px;background:#fff5}
+.vistaRibbon em{display:block;height:100%;background:#ffd091;transform-origin:left center}
+#vista button{font-size:12px;background:#071c1f9e;min-height:38px}
+@media(max-width:550px){.vistaRibbon{bottom:calc(5vh + var(--sb) + 63px)}.vistaNav{left:5vw}}
+@media(max-height:430px) and (orientation:landscape){#btnVista{margin-right:20px;font-size:12px}}
 </style>
 </head>
 <body>
@@ -453,9 +465,13 @@ summary{cursor:pointer}
     <button id="btnBook">調査記録</button>
     <button id="btnSettings">設定</button>
   </div>
-  <div class="fine" id="titleFine"><span>FIELD SURVEY　/　1–4 PLAYERS</span><a class="classic" href="classic.html">旧版で遊ぶ ↗</a></div>
+  <div class="fine" id="titleFine"><button id="btnVista" aria-label="島を見渡す">▷　島を見渡す</button><a class="classic" href="classic.html">旧版で遊ぶ ↗</a></div>
 </div>
 
+<div id="vista" hidden>
+  <div class="vistaRibbon"><b id="vistaPlace"></b><i><em id="vistaLine"></em></i></div>
+  <div class="vistaNav"><button id="vistaNext">次の景色　→</button><button id="vistaClose">タイトルへ</button></div>
+</div>
 <!-- briefing / loadout -->
 <div id="brief" class="sheet" hidden>
   <h2><span>調査拠点 — 出発準備</span><button class="ghost" id="briefBack">戻る</button></h2>
@@ -517,6 +533,7 @@ summary{cursor:pointer}
   <div class="range"><span>画質</span><select id="setQ"><option value="0">低（軽い）</option><option value="1">中</option><option value="2">高</option><option value="3">最高</option></select><span></span></div>
   <div class="range"><span>視点感度</span><input type="range" id="setSens" min="0.3" max="2.5" step="0.1"><span id="setSensV"></span></div>
   <div class="range"><span>音量</span><input type="range" id="setVol" min="0" max="1" step="0.05"><span id="setVolV"></span></div>
+  <label class="chk"><input type="checkbox" id="setFP"> 一人称視点で探索する</label>
   <label class="chk"><input type="checkbox" id="setInv"> 上下の視点操作を反転</label>
   <p class="fine" id="menuInfo"></p>
   <div class="row" style="justify-content:flex-end"><button id="btnAbort">調査を中断して帰還（データは失われる）</button><button class="primary" data-close>再開</button></div>

@@ -61,11 +61,11 @@ export class Game {
     this.lz = new THREE.Vector3(lz[0], lz[1], lz[2]);
     progress("植物を配置しています…");
     this.foliage = new Foliage(E, terrain, L, q);
-    this.foliage.clear(lz[0], lz[2], 40);
+    this.foliage.clear(lz[0], lz[2], 18);
     await this.foliage.load(E.csm);
     E.scene.add(this.foliage.group);
     this.ground = new GroundPlants(terrain, this.foliage, q);
-    this.ground.exclude.push({ x: lz[0], z: lz[2], r: 32 });
+    this.ground.exclude.push({ x: lz[0], z: lz[2], r: 14 });
     await this.ground.load(L, E.csm);
     E.scene.add(this.ground.group);
     const ugl = await L.glb("plants/understory.glb");
@@ -142,6 +142,11 @@ export class Game {
     $("setQ").onchange = (e) => { saveQuality(+e.target.value); $("menuInfo").textContent = "画質は再読み込み後に反映されます。"; };
     $("setSens").oninput = (e) => { this.input.sensitivity = +e.target.value; localStorage.setItem("island.sens", e.target.value); $("setSensV").textContent = (+e.target.value).toFixed(1); };
     $("setVol").oninput = (e) => { Audio.setVolume(+e.target.value); $("setVolV").textContent = Math.round(e.target.value * 100); };
+    this.player.firstPerson = localStorage.getItem("island.south.first") === "1";
+    $("setFP").onchange = e => {
+      this.player.firstPerson = e.target.checked;
+      localStorage.setItem("island.south.first",e.target.checked ? "1" : "0");
+    };
     $("setInv").onchange = (e) => { this.input.invertY = e.target.checked; localStorage.setItem("island.invertY", e.target.checked ? "1" : "0"); };
     $("coopHost").onclick = () => this.coop.host($("coopName").value || "調査員");
     $("coopJoin").onclick = () => this.coop.join($("coopCode").value, $("coopName").value || "調査員");
@@ -154,6 +159,7 @@ export class Game {
     $("setSensV").textContent = this.input.sensitivity.toFixed(1);
     $("setVol").value = String(Audio.volume);
     $("setVolV").textContent = Math.round(Audio.volume * 100);
+    $("setFP").checked = this.player.firstPerson;
     $("setInv").checked = this.input.invertY;
     $("btnAbort").hidden = this.state !== "play";
     $("menuInfo").textContent = `GPU: ${this.engine.quality.gpu.slice(0, 60)}`;
@@ -487,10 +493,10 @@ export class Game {
     inp.enabled = this.state === "play" && !UI.open;
     if (this.state === "title" || this.state === "brief" || this.state === "result") {
       this.titleT = (this.titleT || 0) + dt;
-      const a = this.titleT * 0.02 + 0.6;
+      const portrait = E.camera.aspect < 1;
       const cam = E.camera;
-      cam.position.set(Math.cos(a) * 980, 240 + 30 * Math.sin(this.titleT * 0.05), Math.sin(a) * 980 + 120);
-      cam.lookAt(this.terrain.landmarks.heart[0] * 0.4, 70, this.terrain.landmarks.heart[2] * 0.3);
+      cam.position.set(-67, 41, 316);
+      cam.lookAt(134, portrait ? -33 : 4, portrait ? 360 : 352);
       cam.updateMatrixWorld();
       E.canopyAtCamera = 0;
       this.ocean.mesh.visible = true;

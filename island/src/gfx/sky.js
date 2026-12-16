@@ -149,6 +149,17 @@ void main(){
   vec3 d = normalize(vDir);
   vec3 col = d.y < 0.0 ? lutSample(normalize(vec3(d.x, 0.004, d.z))) * 0.9 : lutSample(d);
   float mu = dot(d, uSun);
+  float dayBeam = smoothstep(-.09,.16,uSun.y);
+  float glow = pow(max(0.,mu),6.);
+  vec3 maritime = mix(vec3(.76,.87,1.),vec3(.085,.245,.49),smoothstep(.02,.77,d.y));
+  col += dayBeam * (maritime*.72 + vec3(2.6,1.23,.46)*glow + vec3(6.,3.3,1.5)*pow(max(mu,0.),55.));
+  // A second, higher layer of stratified clouds above the trade wind cumulus.
+  vec2 cirrus = d.xz*2.1/max(.11,d.y+.08)+uTime*.003;
+  float vapor = cloudField(cirrus*vec2(.4,1.) + cnoise(cirrus*.57));
+  float low = 1.-smoothstep(.025,.37,d.y);
+  float sheet = smoothstep(.012,.19,d.y)*vapor;
+  col = mix(col,col*vec3(.41,.52,.71),dayBeam*sheet*.87);
+  col += dayBeam * low * vec3(.47,.214,.066) * (1.-.85*sheet);
   // sun disc with limb darkening
   float disc = smoothstep(0.99996, 0.999985, mu);
   col += uSunC * disc * 60.0 * smoothstep(-0.02, 0.02, d.y);
@@ -184,7 +195,8 @@ void main(){
       // distant clouds fade into the haze
       vec3 haze = lutSample(normalize(vec3(d.x, 0.02, d.z)));
       cc = mix(haze, cc, smoothstep(0.02, 0.2, d.y));
-      col = mix(col, cc, a);
+      cc += dayBeam * (mix(vec3(.38,.52,.73),vec3(1.42,1.27,1.12),lightPath)+glow*vec3(2.3,1.4,.9));
+      col = mix(col, cc, a*.84);
     }
   }
   gl_FragColor = vec4(col * uExposure, 1.0);
@@ -325,11 +337,12 @@ export class Sky {
 
   /** dayFrac: 0..1 (0 = midnight, 0.5 = noon) */
   setTime(dayFrac) {
-    // sun rises in the east (+x), culminates high in the south (+z), sets in the west
+    // Align sunrise with the opening in the ridge, north-east of the field station.
     const a = (dayFrac - 0.25) * Math.PI * 2; // 0 at 6:00
     const decl = 0.32;
     const el = Math.sin(a);
-    this.sunDir.set(Math.cos(a), el * Math.cos(decl), Math.sin(decl) * 0.6 + el * 0.25).normalize();
+    const east = Math.cos(a), south = Math.sin(decl) * 0.6 + el * 0.25;
+    this.sunDir.set(.314 * east + .949 * south, el * Math.cos(decl), -.949 * east + .314 * south).normalize();
     this.moonDir.set(-Math.cos(a) * 0.9, -el * 0.85 + 0.15, -0.3).normalize();
   }
 

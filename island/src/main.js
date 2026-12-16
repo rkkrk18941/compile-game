@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { Engine } from "./core/engine.js";
 import { Loader, loadTerrainData } from "./core/loader.js";
 import { Input } from "./core/input.js";
+import { installCoast } from "./gfx/coast.js";
 import { Game } from "./game/game.js";
 import { Audio } from "./audio/audio.js";
 import { G } from "./gfx/shaderlib.js";
@@ -25,6 +26,7 @@ async function boot() {
   const input = new Input(engine.renderer.domElement);
   const game = new Game(engine, loader, input, tdata);
   await game.load(msg);
+  const coast = installCoast(game);
   window.__engine = engine;
   window.__game = game;
   $("lbar").style.width="100%";
@@ -43,6 +45,7 @@ async function boot() {
     game.startExpedition();
     if (params.get("x")) game.player.spawn(+params.get("x"), +params.get("z"), +(params.get("yaw") || 180) * Math.PI / 180);
   } else game.toTitle();
+  if(game.state==="title" && params.get("tour")==="1") coast.begin();
   if (params.get("t")) { engine.setTime(+params.get("t")); game.dayFrac = +params.get("t"); }
 
   input.onLockChange = () => {};
@@ -81,7 +84,9 @@ async function boot() {
     const dt=Math.min(elapsed,0.1);
     last = now;
     const cam = engine.camera;
-    if (fly) {
+    if (game.state==="vista") {
+      coast.fly(elapsed);
+    } else if (fly) {
       const look = input.consumeLook();
       yaw -= look.dx;
       pitch = Math.max(-1.45, Math.min(1.45, pitch - look.dy));
@@ -108,7 +113,7 @@ async function boot() {
         game.update(total/steps);
       }
     }
-    if (!fly && !still && (game.state!=="play" || (game.paused && !game.coop.active))) {
+    if (!fly && !still && (game.state==="play" ? (game.paused && !game.coop.active) : game.state!=="vista" && coast.menuReady())) {
       input.endFrame(); requestAnimationFrame(frame); return;
     }
     cam.updateMatrixWorld();
@@ -124,8 +129,9 @@ async function boot() {
       engine.renderer.shadowMap.autoUpdate=false;
       engine.renderer.shadowMap.needsUpdate=(frames%3===0);
     }
+    coast.update();
     engine.render();
-    if(!game.paused) engine.dynres.tick(dt);
+    if(!game.paused && game.state==="play") engine.dynres.tick(dt);
     input.endFrame();
     frames++;
     if (still && frames >= still) { window.__ready = true; return; }

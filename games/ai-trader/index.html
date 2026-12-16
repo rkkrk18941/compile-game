@@ -139,6 +139,48 @@ ul.log time{color:var(--ink2);font-variant-numeric:tabular-nums}
 footer{padding:26px 0 48px;border-top:1px solid var(--line);color:var(--ink2);font-size:13.5px}
 .waiting{margin:24px 0;padding:18px;border-radius:14px;background:var(--panel);border:1px solid var(--line)}
 @media (prefers-reduced-motion:no-preference){.fig svg .ln{transition:opacity .3s}}
+
+[hidden]{display:none!important}
+.labnav{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0 0}
+.labnav button,#lab select,#lab button{font:inherit;font-size:14px;color:var(--ink);background:var(--panel);border:1px solid var(--grid);border-radius:9px;padding:9px 13px;cursor:pointer}
+.labnav button[aria-pressed=true],#lab button[aria-pressed=true]{background:var(--ink);color:var(--panel);border-color:var(--ink)}
+#lab{margin:20px 0 30px;font-variant-numeric:tabular-nums}
+#lab h2{font-size:clamp(21px,3vw,28px);margin:0 0 4px}
+#lab p{margin:7px 0}
+#lab .grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:18px 0}
+#lab .grid4>div{padding:15px 16px;border:1px solid var(--grid);border-radius:12px;background:var(--panel)}
+#lab .grid4 strong{display:block;font-size:clamp(21px,3vw,30px);letter-spacing:-.035em;line-height:1.4}
+#lab .grid4 small{display:block;color:var(--ink2);font-size:13px}
+#lab .filters{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:16px 0 10px}
+#lab .hint,.legacyNotice{border-radius:10px;background:var(--wash);padding:12px 15px;font-size:14px;line-height:1.7}
+#lab .late{background:var(--warn-bg);color:var(--warn-ink)}
+#lab .lab-list{background:var(--panel);border:1px solid var(--grid);border-radius:12px;overflow:hidden}
+#lab .lr{display:grid;align-items:center;grid-template-columns:minmax(210px,2.5fr) repeat(5,1fr);gap:8px;text-align:right;padding:13px 16px;font-size:14px}
+#lab .lr>:first-child{text-align:left}
+#lab .lr small{display:none}
+#lab summary.lr{cursor:pointer;list-style:none}
+#lab summary.lr::-webkit-details-marker{display:none}
+#lab summary.lr b:before{content:"＋";margin-right:8px;color:var(--s1)}
+#lab details[open] summary.lr b:before{content:"−"}
+#lab .lh{font-size:13px;color:var(--ink2);background:var(--surface)}
+#lab details{margin:0;border-top:1px solid var(--line)}
+#lab details[open],#lab summary.lr:hover{background:var(--wash)}
+#lab .drill{padding:0 18px 16px;line-height:1.75;overflow-wrap:anywhere}
+#lab .navend{display:flex;gap:14px;align-items:center;justify-content:center;margin:14px 0}
+#lab button:disabled{opacity:.45;cursor:default}
+#lab .fine{font-size:13px;color:var(--ink2);margin-top:22px;line-height:1.8}
+#lab .fine summary{cursor:pointer;padding:12px 0}
+@media(max-width:740px){
+ #lab .grid4{grid-template-columns:1fr 1fr;gap:7px;margin:12px 0}
+ #lab .grid4>div{padding:10px}
+ #lab .lr{grid-template-columns:repeat(3,1fr);font-size:14px;padding:12px;text-align:left}
+ #lab summary.lr b{grid-column:1 / -1}
+ #lab .lr small{display:block;font-size:11px;color:var(--ink2)}
+ #lab .lh{display:none}
+ #lab .filters{gap:6px}
+ .labnav button,#lab select,#lab button{padding:8px 9px;font-size:13px;max-width:100%}
+}
+
 </style>
 </head>
 <body>
@@ -150,7 +192,14 @@ footer{padding:26px 0 48px;border-top:1px solid var(--line);color:var(--ink2);fo
       <div class="tags"><span class="tag demo">デモ（仮想のお金）</span><span class="tag">株価は本物</span></div>
     </div>
     <p class="sub" id="sub">読み込み中…</p>
+    <nav class="labnav" aria-label="デモの切り替え">
+      <button id="labTab" aria-pressed="true">20万円で検証</button>
+      <button id="legacyTab" aria-pressed="false">旧デモ・300万円</button>
+    </nav>
   </header>
+  <div id="lab" role="region" aria-label="20万円の比較検証">検証結果を読み込んでいます。</div>
+  <div id="legacy" hidden>
+  <p class="legacyNotice">従来の口座です。2026年12月14日までの記録には、注文判断より前の始値で買った事例が3件含まれます。20万円の検証とは別に集計しています。</p>
 
   <div id="waiting" class="waiting" hidden>
     <b>初回の自動実行を待っています。</b>
@@ -160,7 +209,7 @@ footer{padding:26px 0 48px;border-top:1px solid var(--line);color:var(--ink2);fo
   <main id="app" hidden>
     <section class="hero" aria-label="デモ口座">
       <div>
-        <div class="label">デモ口座の評価額</div>
+        <div class="label">旧デモ口座の評価額</div>
         <div class="big" id="equity">—</div>
         <div class="delta" id="delta"></div>
         <p class="note" id="vs"></p>
@@ -228,7 +277,7 @@ footer{padding:26px 0 48px;border-top:1px solid var(--line);color:var(--ink2);fo
 
     <section id="trade" aria-labelledby="tH">
       <h2 id="tH">④ 自動で売買（デモ）</h2>
-      <p class="note">平日の大引け後（17時すぎ）に、GitHubのサーバー上で自動で動きます。パソコンやスマホを開いておく必要はありません。</p>
+      <p class="note">GitHubで平日の引け後に自動処理します。実行が遅れた日は新しい注文を見送ります。パソコンやスマホを開いておく必要はありません。</p>
       <ol class="how">
         <li>その日の株価（日足）を取ってくる</li>
         <li>前の日に決めた注文を、その日の寄付き（始値）で約定させる</li>
@@ -241,6 +290,7 @@ footer{padding:26px 0 48px;border-top:1px solid var(--line);color:var(--ink2);fo
       <ul class="log" id="log"></ul>
     </section>
   </main>
+  </div>
 
   <footer>
     <p>株価：Yahoo!ファイナンスの日足（取れないときはStooq）。株式分割は調整済み、配当は含めていません。売買コストとして、買うときも売るときも価格が0.1%不利になる前提で計算しています。</p>
@@ -473,6 +523,87 @@ function render(D) {
   $('log').innerHTML = (ev.length ? ev.map((e) => `<li><time>${esc(md(e.date, false))}</time><span><b>${esc(label[e.type] || e.type)}</b> ${e.name ? esc(e.name) + ' ' : ''}${e.shares ? esc(num(e.shares)) + '株 ' : ''}${e.price ? '@' + esc(num(e.price, 1)) + '円 ' : ''}<span class="note">${esc(e.text)}${e.pnl != null ? '（' + esc(syen(e.pnl)) + '）' : ''}</span></span></li>`).join('') : '') +
     runs.map((r) => `<li><time>${esc(stamp(r.at))}</time><span class="note">自動実行：${r.days.length ? esc(r.days.map((d) => md(d, false)).join('・')) + 'を処理' : '新しい営業日なし'}・買い${r.buys}・売り${r.sells}・注文${r.orders}${r.search ? '・戦略探しを実行' : ''}</span></li>`).join('');
 }
+
+
+const lab=$('lab'), legacy=$('legacy');
+function toggle(old){
+  legacy.hidden=!old;lab.hidden=old;$('sub').hidden=!old;
+  $('legacyTab').setAttribute('aria-pressed',String(old));$('labTab').setAttribute('aria-pressed',String(!old));
+}
+$('legacyTab').onclick=()=>toggle(true);$('labTab').onclick=()=>toggle(false);
+toggle(['#trade','#backtest','#search','#risk'].includes(location.hash));
+function show(d){
+  const h=d.history,rows=d.rows,inc=r=>r.equity/d.initial-1;
+  const sum=f=>rows.reduce((s,r)=>s+(f(r)||0),0);
+  const tile=(title,value,sub)=>`<div><small>${title}</small><strong>${value}</strong><small>${sub}</small></div>`;
+  const rate=x=>`<span class="${upc(x)}">${pct(x,2)}</span>`;
+  const nominated=rows.find(r=>r.id===h.pick);
+  const totalSkips=s=>Object.values(s||{}).reduce((a,b)=>a+b,0);
+  const kpi=(r,mode)=>mode==='paper'?{total:inc(r),max_dd:r.drawdown,trades:r.trades,win_rate:r.trades?r.wins/r.trades:null,skips:r.skips}:r[mode]||{};
+  const age=(Date.now()-Date.parse(d.updated))/86400000;
+  lab.innerHTML=`<h2>20万円で試す日本株の売買</h2>
+  <p class="note">${esc(d.through)} 終値まで　更新 ${esc(stamp(d.updated))}（日本時間）</p>
+  ${age>3.8?'<p class="hint late">最終更新から時間が経っています。休場日と実行履歴をご確認ください。</p>':''}
+  ${d.failed.length?`<p class="hint late">データ不足で除外・遅延　${esc(d.failed.join('、'))}</p>`:''}
+  <div class="grid4">
+  ${tile('仮想口座',rows.length+'通り',Object.keys(d.families).length+'手法・各20万円')}
+  ${tile('検証対象',d.stocks+'銘柄','現物・100株単位')}
+  ${tile('デモ決済',num(sum(r=>r.trades))+'件',`保有 ${sum(r=>r.open)}件・注文 ${sum(r=>r.orders)}件`)}
+  ${tile('過去検証の決済',num(sum(r=>(r.train?.trades||0)+(r.test?.trades||0)))+'件','前半＋後半・通常コスト')}
+  </div>
+  <p class="hint ${d.missed?'late':''}">${esc(d.start)}から${d.days}営業日を記録。うち${d.missed}日は締切に間に合わず、新規注文と逆指値の変更を見送りました。${d.days===d.missed?'次の締切に間に合った日から注文を記録します。':''} 決済は同じ銘柄の重複を含む延べ件数です。</p>
+  <div class="filters" id="modes">${[['paper','デモ'],['test','後半検証'],['stress','後半・コスト2倍'],['train','前半検証']].map(([k,n])=>`<button data-mode="${k}">${n}</button>`).join('')}</div>
+  <p class="note" id="range"></p>
+  <div class="filters"><select id="family" aria-label="手法"><option value="">全手法</option>${Object.entries(d.families).map(([id,n])=>`<option value="${esc(id)}">${esc(n)}</option>`).join('')}</select>
+  <select id="sortLab" aria-label="並び順"><option value="total">損益率が高い順</option><option value="trades">決済が多い順</option><option value="max_dd">最大下落が小さい順</option><option value="skips">見送りが多い順</option></select><span class="note" id="countLab"></span></div>
+  <div class="lab-list" id="ranking"></div>
+  <div class="navend"><button id="prevLab">前へ</button><span id="pageLab"></span><button id="nextLab">次へ</button></div>
+  <details class="fine"><summary>条件と成績の読み方</summary>
+  <p>100口座は同じ資金条件を個別に試すためのものです。損益は合算しません。手法名を押すと詳細が開きます。</p>
+  <p>1銘柄は評価額の50%まで、同時に3銘柄まで。損切り幅から計算した想定損失は1回1%以内が目標です。急な値動きで超えることがあります。高値から10%下落で買いを10営業日停止します。</p>
+  <p>17時17分の定期処理と、21時37分・翌平日6時23分の再試行枠があります。確定した終値から次の寄付きの注文を作り、翌営業日の始値で約定を模擬します。締切は原則、翌平日8時45分。休日には保守的に見送る場合があります。逆指値は日足の安値で判定します。</p>
+  <p>通常は片道0.1%の価格差を見込み、手数料0円、税・配当なし。コスト2倍では片道0.2%です。実際の板や約定順は再現していません。</p>
+  <p>前半と後半はそれぞれ20万円から開始。後半の成績は週次で再計算します。日経平均は取得できた期間の参考値で、株価と最終日が異なる場合があります。現在の対象銘柄で過去に遡った試算のため、当時の銘柄構成とは異なります。後半も結果を見て選び直せば未検証の成績とは言えません。デモ開始後の記録は過去検証と分けています。</p>
+  <p>損益率は含み損益込みの累積値。最大下落は期間中の最高評価額からの下落率。見送りは資金・損失枠や価格変動などで除外された候補の延べ数です。</p>
+  <a href="data/lab.json">比較データ</a>　<a href="data/lab-state.json">全口座の記録</a>　<a href="https://github.com/rkkrk18941/compile-game/actions/workflows/ai-trader.yml">自動実行の履歴</a></details>`;
+  let mode=rows.some(r=>r.orders||r.open||r.trades)?'paper':'test',page=0;
+  const cols=['条件','損益率','最大下落','決済','勝率','見送り'];
+  function detail(r,x){
+    const s=x.skips||{};
+    const lines=[`資金・配分 ${s.budget||0}件 ／ 損失枠 ${s.risk||0}件 ／ 寄付き時の予算超過 ${s.gap||0}件 ／ その他 ${(s.split||0)+(s.late||0)}件`];
+    if(mode==='paper'){
+      lines.unshift(`評価額 ${yen(r.equity)}　現金 ${yen(r.cash)}　保有 ${r.open}件　注文 ${r.orders}件`);
+      for(const p of r.positions)lines.push(`保有　${p.sym} ${p.shares}株　取得 ${num(p.entry_price,2)}円　終値 ${num(p.last_price,2)}円`);
+      for(const p of r.pending)lines.push(`注文　${stamp(p.created_at)} ${p.side==='buy'?'買い':'売り'} ${p.sym} ${p.shares}株`);
+      for(const e of r.recent)lines.push(`${e.date} ${e.sym||''} ${e.text}${e.pnl!=null?' '+syen(e.pnl):''}`);
+    }else{
+      lines.unshift(`年率 ${pct(x.cagr)}　シャープ ${x.sharpe??'—'}　利益総額÷損失総額 ${x.pf??'—'}　平均保有 ${x.avg_hold??'—'}日`);
+      lines.push(`後半の累積損益率　通常 ${pct(r.test?.total,2)} ／ コスト2倍 ${pct(r.stress?.total,2)}`);
+    }
+    return lines.map(l=>`<div>${esc(l)}</div>`).join('');
+  }
+  function draw(){
+    const key=$('sortLab').value, f=$('family').value;
+    const val=x=>key==='skips'?totalSkips(x.skips):x[key]??-Infinity;
+    const a=rows.filter(r=>!f||r.family===f).map(r=>[r,kpi(r,mode)]).sort((a,b)=>val(b[1])-val(a[1])||b[0].orders-a[0].orders||b[0].open-a[0].open);
+    for(const b of $('modes').children)b.setAttribute('aria-pressed',String(b.dataset.mode===mode));
+    $('range').textContent=mode==='paper'?`${d.start} 〜 ${d.through}　日経平均 ${pct(d.benchmark,2)}。決済が少ない間は順位を参考値としてご覧ください。`:mode==='train'?`${h.start} 〜 2023年末　決済30件以上かつシャープが正の口座から、シャープ最大の1つを選んで後半を確認します。`:`${h.cut} 〜 ${h.end}　日経平均（取得分）${pct(h.benchmark,2)}。${nominated?'前半で選んだ「'+nominated.label+'」の後半は '+pct(nominated[mode]?.total,2)+'。':''}`;
+    const closed=a.filter(([,m])=>m.trades>0).length;
+    $('countLab').textContent=a.length+'口座 ／ 黒字 '+a.filter(([,m])=>m.total>0).length+' ／ 決済 '+num(a.reduce((s,[,m])=>s+(m.trades||0),0))+'件';
+    if(mode==='paper'&&!closed) $('countLab').textContent+='（まだ決済なし）';
+    $('ranking').innerHTML=`<div class="lr lh">${cols.map(c=>`<span>${c}</span>`).join('')}</div>`+a.slice(page*10,page*10+10).map(([r,x])=>{
+      const vals=[rate(x.total),pct(x.max_dd,2),num(x.trades||0)+'件',x.win_rate==null?'—':(x.win_rate*100).toFixed(1)+'%',num(totalSkips(x.skips))+'件'];
+      return `<details><summary class="lr"><b>${esc(r.label)}</b>${vals.map((v,i)=>`<span><small>${cols[i+1]}</small>${v}</span>`).join('')}</summary><div class="note drill">${detail(r,x)}</div></details>`;
+    }).join('');
+    $('pageLab').textContent=`${page+1} / ${Math.ceil(a.length/10)}`;
+    $('prevLab').disabled=page===0;$('nextLab').disabled=(page+1)*10>=a.length;
+  }
+  for(const b of $('modes').children)b.onclick=()=>{mode=b.dataset.mode;page=0;draw()};
+  $('sortLab').onchange=$('family').onchange=()=>{page=0;draw()};
+  for(const [id,delta] of [['prevLab',-1],['nextLab',1]])$(id).onclick=()=>{page+=delta;draw();$('modes').scrollIntoView({block:'start'})};
+  draw();
+}
+fetch('data/lab.json?v='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(show).catch(()=>{lab.textContent='検証結果を取得できません。更新後にもう一度お試しください。'});
 
 fetch('data/dashboard.json?v=' + Date.now(), {cache: 'no-store'})
   .then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })

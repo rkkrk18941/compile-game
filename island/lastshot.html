@@ -131,11 +131,46 @@ figcaption{padding:12px 6px 6px;display:flex;justify-content:space-between;gap:8
 @media(max-height:420px) and (orientation:landscape){
   #cue{top:13%}#cue:not([hidden])+#frame #aim{bottom:auto;top:4%}
 }
+#load{padding:10px;overflow:auto}
+#training{color:var(--mint);margin:5px auto;width:min(320px,85vw)}
+#training svg{display:block;width:100%;height:min(24vh,146px)}
+#training #hint{font-size:14px;font-weight:700;margin:11px auto}
+#training button{background:#102729;color:inherit;border:1px solid currentColor;width:100%;touch-action:none;-webkit-touch-callout:none}
+#load #loadingText{margin:20px auto 6px;color:#c8d7d4;font-size:12px}
+#load a{margin-top:12px;color:#b9cac8}
+@media(max-height:480px){
+  #load h1{font-size:22px;margin:3px auto}#training{margin:0 auto}
+  #training #hint,#load #loadingText,#load a{margin:5px auto}
+  #training button{padding:6px 14px}
+}
 </style>
 </head>
 <body>
 <iframe id="island" title="南岸の調査拠点" src="./?scene=lastshot" inert tabindex="-1" aria-hidden="true"></iframe>
-<div id="load"><span class="tag">THE ISLAND　 /　 FIELD CAMERA</span><h1>逃走撮影</h1><p id="loadingText">島の脱出ルートを読み込んでいます</p><div><i id="bar"></i></div><a href="./">本編へ戻る</a></div>
+<div id="load"><span class="tag">THE ISLAND　 /　 FIELD CAMERA</span><h1>逃走撮影</h1><section id="training">
+  <svg viewBox="0 0 320 146" aria-hidden="true" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round">
+    <defs>
+      <pattern id="ticks" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M0 20V0H20" stroke-opacity=".12"/></pattern>
+      <g id="half" stroke-width="2.4">
+        <path d="M7 0 23 11 36 -5 68 -41 87 -43 72 -33 27 20 8 12Z" fill="#244842"/>
+        <path d="M11 12 26 21 53 -4 73 11 90 55 67 17 55 8 26 30 9 22" fill="#112e2f"/>
+        <path d="M9 19 33 34 46 67M20 35 26 57 33 64M11 -10Q20 -29 44 -38L70 -57" />
+        <path d="M6 -2 19 -11 14 -23 0 -18V12Z" fill="#183531"/>
+        <path d="M8 -14 17 -18 17 -9 10 -7Z" stroke="#ffce75" fill="#ffce75"/>
+      </g>
+    </defs>
+    <rect x="1" y="1" width="318" height="144" fill="#06191b" stroke-opacity=".3" rx="4"/>
+    <rect x="1" y="1" width="318" height="144" fill="url(#ticks)" stroke="none"/>
+    <g id="insect" transform="translate(160 70) scale(.72)">
+      <path d="M-14 3 -12 26 0 45 12 26 14 3M-12 16H12M-10 24H10M-5 32H5" fill="#1c403b" stroke-width="2"/>
+      <use href="#half"/><use href="#half" transform="scale(-1 1)"/>
+    </g>
+    <path d="M18 32V14H36M284 14H302V32M302 114V132H284M36 132H18V114" stroke-width="3"/>
+    <circle cx="160" cy="72" r="5"/>
+  </svg>
+  <p id="hint">長押しして、枠が金色になったら離そう</p>
+  <button id="testFocus">長押しで撮影練習</button>
+</section><p id="loadingText">島の脱出ルートを読み込んでいます</p><div><i id="bar"></i></div><a href="./">本編へ戻る</a></div>
 <main id="screen" hidden>
   <div id="veil"></div><div id="glass"></div>
   <header><div><span class="tag" id="seq"></span><h1 id="target"></h1><small id="loc"></small><div id="danger" hidden><b id="gap"></b><div><i></i></div><span id="shots"></span></div></div>
@@ -638,20 +673,47 @@ function hud(){
   words("sum",String(total()-(album[stage]?.score||0)+currentScore()).padStart(4,"0"));
   flag("frame",face);$("frame").style.color=rare?"#ffcb65":"#f9fff7";
   words("aim",rare?(stage===1?"◆  捕食の瞬間":"◆  シャッターチャンス"):gap.toFixed(1)+" m");
-  const canTurn=!face&&!urgent&&!warn&&shotCooldown<=0&&burst(clock+.66)>.51;
+  const canTurn=round.len-s>round.pace*1.6&&!face&&!urgent&&!warn&&shotCooldown<=0&&burst(clock+.66)>.51;
   const label=warn&&!aligned?(dir<0?"◀　左へ！":"右へ！　▶"):urgent&&face?"すぐ離して！":face&&rare?"今だ！":ttl>0?notice:canTurn?"振り向け！":"";
   flag("cue",!!label);words("cue",label);
   $("cue").style.color=urgent?"#ffb090":"var(--mint)";
   $("left").classList.toggle("safe",dir<0&&!aligned);
   $("right").classList.toggle("safe",dir>0&&!aligned);
   $("shoot").dataset.on=String(face);words("shoot",face?"離して撮る":"振り向く");
-  words("callout",face?(urgent?"離せ！":rare?"今、離すと加速！":"近いほど高得点"):warn&&!aligned?"赤い柵をかわせ":rush>0?"撮影成功　加速中！":!best?"長押しで振り返る　→　離して撮影":gap<5?"走って距離を取れ！":canTurn?"金色の枠で撮ると加速！":"逃げ切るか、もっと近くで撮るか");
+  words("callout",face?(urgent?"離せ！":rare?"今、離すと加速！":"近いほど高得点"):warn&&!aligned?"赤い柵をかわせ":rush>0?"撮影成功　加速中！":!best?"長押しで振り返る　→　離して撮影":round.len-s<round.pace*1.6?"ゴールまで走り切れ！":gap<5?"走って距離を取れ！":canTurn?"金色の枠で撮ると加速！":"逃げ切るか、もっと近くで撮るか");
   words("help",coarse?"左右のボタンかスワイプで回避":"A・D ／ ← → で移動　　スペース長押しで撮影");
 }
 
 
 // Controls. Pausing or losing focus never releases the shutter accidentally.
 const coarse=matchMedia("(pointer: coarse)").matches||"ontouchstart" in window;
+// A first shutter attempt is available even before the island's textures arrive.
+let trainingAt=null;
+const trainer=$("testFocus");
+if(!coarse)words("testFocus","スペース長押しで撮影練習");
+function train(){
+  if(phase!=="loading"||trainingAt!==null)return;
+  trainingAt=performance.now();
+  const draw=()=>{
+    if(trainingAt===null||phase!=="loading")return;
+    const t=(performance.now()-trainingAt)*.001,hot=t>=1.25&&t<=2.06;
+    $("training").style.color=hot?"var(--gold)":t>2.06?"#ff9474":"var(--mint)";
+    $("insect").setAttribute("transform","translate(160 "+(70+sin(11*t)*3)+") scale("+(.55+min(2.5,t)*.33)+")");
+    words("hint",hot?"今、離すと加速！":t>2.06?"近すぎる！　離して撮影":"引きつけて……");
+    requestAnimationFrame(draw);
+  };
+  draw();
+}
+function practiceShot(){
+  if(phase!=="loading"||trainingAt===null)return;
+  const t=(performance.now()-trainingAt)*.001;
+  trainingAt=null;
+  words("hint",t<1.25?"少し早い！　金色の枠を待とう":t<=2.06?"成功！　逃走中ならここで加速":t<3?"接写成功！　次は金色を狙おう":"追いつかれた！　もう一度");
+  pulse("#fff6de",.14);
+}
+trainer.onpointerdown=e=>{e.preventDefault();trainer.setPointerCapture(e.pointerId);train();};
+trainer.onpointerup=trainer.onpointercancel=practiceShot;
+trainer.oncontextmenu=e=>e.preventDefault();
 let shotPointer=null, swipe=null, quick=0;
 function pause(flagged){
   if(phase!=="run"&&phase!=="ready")return;
@@ -691,6 +753,7 @@ $("screen").onpointerup=$("screen").onpointercancel=()=>{swipe=null;};
 addEventListener("keydown",e=>{
   if(["Space","ArrowRight","ArrowLeft"].includes(e.code))e.preventDefault();
   if(e.repeat)return;
+  if(phase==="loading"&&e.code==="Space"){train();return;}
   if(e.code==="Escape"||e.code==="KeyP"){pause(!paused);return;}
   if(paused)return;
   if(e.code==="ArrowLeft"||e.code==="KeyA")choose(-1);
@@ -699,7 +762,7 @@ addEventListener("keydown",e=>{
   if(e.code==="Enter"&&phase==="ready")run();
   if(e.code==="Enter"&&phase==="report")$( $("next").hidden?"retryShot":"next").click();
 });
-addEventListener("keyup",e=>{if(e.code==="Space")release();});
+addEventListener("keyup",e=>{if(e.code==="Space"){practiceShot();release();}});
 document.addEventListener("visibilitychange",()=>{if(document.hidden&&phase==="run")pause(true);});
 addEventListener("blur",()=>{if(phase==="run")pause(true);});
 $("retryShot").onclick=()=>{reset(stage);run();};
@@ -753,17 +816,19 @@ function setup(game){
 }
 function waitForIsland(){
   const frame=$("island"),child=frame.contentWindow,doc=frame.contentDocument;
-  if(!doc)return;
+  if(!doc){requestAnimationFrame(waitForIsland);return;}
   const t=doc.getElementById("lmsg"),bar=doc.getElementById("lbar");
   if(bar)$("bar").style.width=bar.style.width;
-  if(t)words("loadingText",t.textContent);
+  if(t)words("loadingText",t.textContent+(bar?.style.width?"　"+Math.floor(parseFloat(bar.style.width))+"%":""));
   if(child.__game&&child.__game.kit){
     try{setup(child.__game);}catch(e){console.error(e);words("loadingText","準備に失敗しました。ページを再読み込みしてください。");}
     return;
   }
-  if(t?.textContent.includes("失敗")||performance.now()>120000){
+  if(t?.textContent.includes("失敗")){
     words("loadingText","島の読み込みに失敗しました。再読み込みしてください。");return;
   }
+  // Slow connections can still finish. Keep listening even if the child is late.
+  if(!t&&performance.now()>30000)words("loadingText","島の応答を待っています。進まない場合は再読み込みしてください。");
   requestAnimationFrame(waitForIsland);
 }
 waitForIsland();

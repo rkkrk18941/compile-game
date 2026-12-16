@@ -189,7 +189,7 @@ export class Game {
     UI.show("brief"); $("brief").scrollTop=0;
   }
 
-  startExpedition(startDay,seed) {
+  startExpedition(startDay, seed, slot = 0) {
     this.state = "starting";
     UI.close();
     Audio.init();
@@ -220,7 +220,9 @@ export class Game {
     this.heli.placeAt(new THREE.Vector3(pad.x, 0, pad.z), Math.PI * 0.1);
     this.heli.boarded = false;
     this.heli.root.visible = true;
-    this.player.spawn(pad.x - 6, pad.z - 3, Math.PI);
+    const landing = Number.isInteger(slot) && slot >= 0 && slot < 16 ? slot : 0;
+    const offsetX = [0, -2, 2, -4][landing % 4];
+    this.player.spawn(pad.x - 6 + offsetX, pad.z - 3 + 2 * Math.floor(landing / 4), Math.PI);
     this.field.start();
     const itemKey=document.getElementById("useDecoy");
     if(itemKey)itemKey.hidden=!this.exp.decoy;

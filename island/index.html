@@ -7143,6 +7143,7 @@ class Coop {
     this.active = false;
     this.isHost = false;
     this.conns = new Map();
+    this.landingSlots = new Map();
     this.sendT = 0;
     this.worldT = 0;
     this.myId = null;
@@ -7223,6 +7224,7 @@ class Coop {
   leave() {
     for (const c of this.conns.values()) { try { c.close(); } catch (e) { /* */ } }
     this.conns.clear();
+    this.landingSlots.clear();
     if (this.peer) { try { this.peer.destroy(); } catch (e) { /* */ } }
     this.peer = null;
     this.names.clear();
@@ -7260,7 +7262,24 @@ class Coop {
 
   startGame() {
     if (!this.active || !this.isHost) return;
-    this.broadcast({ t: "start", day: this.g.dayFrac, seed:this.g.spawnSeed, ants: Save.data.antennas, memos: Save.data.memos.filter((m) => m.mine) });
+    for (const id of this.conns.keys()) this.sendStart(id);
+  }
+
+  sendStart(id) {
+    const conn = this.conns.get(id);
+    if (!this.isHost || !conn?.open) return;
+
+    if (!this.landingSlots.has(id)) {
+      const taken = new Set(this.landingSlots.values());
+      let slot = 1;
+      while (taken.has(slot)) ++slot;
+      this.landingSlots.set(id, slot);
+    }
+    conn.send({
+      t: "start", slot: this.landingSlots.get(id),
+      day: this.g.dayFrac, seed: this.g.spawnSeed,
+      ants: Save.data.antennas, memos: Save.data.memos.filter((m) => m.mine)
+    });
   }
 
   endGame(kind) {
@@ -7287,6 +7306,8 @@ class Coop {
     return r;
   }
   dropPartner(id) {
+    this.landingSlots.delete(id);
+    this.names.delete(id);
     const r = this.g.partners.get(id);
     if (!r) return;
     this.g.engine.scene.remove(r.ex.root);
@@ -7315,13 +7336,13 @@ class Coop {
       case "hello":
         this.names.set(from, d.name);
         this.updatePlayers();
-        if (g.state === "play") this.conns.get(from)?.send({ t: "start", day: g.dayFrac, seed:g.spawnSeed, ants: Save.data.antennas, memos: Save.data.memos.filter((m) => m.mine) });
+        if (g.state === "play") this.sendStart(from);
         break;
       case "start":
         if (!this.isHost) {
           Save.data.antennas = d.ants || [];
           for (const m of d.memos || []) if (!Save.data.memos.find((x) => x.id === m.id)) { Save.data.memos.push({ ...m, mine: false }); g.world.addMemo(m); }
-          g.startExpedition(d.day,d.seed);
+          g.startExpedition(d.day, d.seed, d.slot);
           g.dayFrac = d.day;
           g.rebuildNetwork();
           g.heli.leave();
@@ -7945,7 +7966,7 @@ class Game {
     UI.show("brief"); $("brief").scrollTop=0;
   }
 
-  startExpedition(startDay,seed) {
+  startExpedition(startDay, seed, slot = 0) {
     this.state = "starting";
     UI.close();
     Audio.init();
@@ -7976,7 +7997,9 @@ class Game {
     this.heli.placeAt(new THREE.Vector3(pad.x, 0, pad.z), Math.PI * 0.1);
     this.heli.boarded = false;
     this.heli.root.visible = true;
-    this.player.spawn(pad.x - 6, pad.z - 3, Math.PI);
+    const landing = Number.isInteger(slot) && slot >= 0 && slot < 16 ? slot : 0;
+    const offsetX = [0, -2, 2, -4][landing % 4];
+    this.player.spawn(pad.x - 6 + offsetX, pad.z - 3 + 2 * Math.floor(landing / 4), Math.PI);
     this.field.start();
     const itemKey=document.getElementById("useDecoy");
     if(itemKey)itemKey.hidden=!this.exp.decoy;

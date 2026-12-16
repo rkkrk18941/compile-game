@@ -23,6 +23,7 @@ export class Coop {
     this.active = false;
     this.isHost = false;
     this.conns = new Map();
+    this.landingSlots = new Map();
     this.sendT = 0;
     this.worldT = 0;
     this.myId = null;
@@ -103,6 +104,7 @@ export class Coop {
   leave() {
     for (const c of this.conns.values()) { try { c.close(); } catch (e) { /* */ } }
     this.conns.clear();
+    this.landingSlots.clear();
     if (this.peer) { try { this.peer.destroy(); } catch (e) { /* */ } }
     this.peer = null;
     this.names.clear();
@@ -140,7 +142,24 @@ export class Coop {
 
   startGame() {
     if (!this.active || !this.isHost) return;
-    this.broadcast({ t: "start", day: this.g.dayFrac, seed:this.g.spawnSeed, ants: Save.data.antennas, memos: Save.data.memos.filter((m) => m.mine) });
+    for (const id of this.conns.keys()) this.sendStart(id);
+  }
+
+  sendStart(id) {
+    const conn = this.conns.get(id);
+    if (!this.isHost || !conn?.open) return;
+    // Keep each landing position stable across departures and late arrivals.
+    if (!this.landingSlots.has(id)) {
+      const taken = new Set(this.landingSlots.values());
+      let slot = 1;
+      while (taken.has(slot)) ++slot;
+      this.landingSlots.set(id, slot);
+    }
+    conn.send({
+      t: "start", slot: this.landingSlots.get(id),
+      day: this.g.dayFrac, seed: this.g.spawnSeed,
+      ants: Save.data.antennas, memos: Save.data.memos.filter((m) => m.mine)
+    });
   }
 
   endGame(kind) {
@@ -167,6 +186,8 @@ export class Coop {
     return r;
   }
   dropPartner(id) {
+    this.landingSlots.delete(id);
+    this.names.delete(id);
     const r = this.g.partners.get(id);
     if (!r) return;
     this.g.engine.scene.remove(r.ex.root);
@@ -195,13 +216,13 @@ export class Coop {
       case "hello":
         this.names.set(from, d.name);
         this.updatePlayers();
-        if (g.state === "play") this.conns.get(from)?.send({ t: "start", day: g.dayFrac, seed:g.spawnSeed, ants: Save.data.antennas, memos: Save.data.memos.filter((m) => m.mine) });
+        if (g.state === "play") this.sendStart(from);
         break;
       case "start":
         if (!this.isHost) {
           Save.data.antennas = d.ants || [];
           for (const m of d.memos || []) if (!Save.data.memos.find((x) => x.id === m.id)) { Save.data.memos.push({ ...m, mine: false }); g.world.addMemo(m); }
-          g.startExpedition(d.day,d.seed);
+          g.startExpedition(d.day, d.seed, d.slot);
           g.dayFrac = d.day;
           g.rebuildNetwork();
           g.heli.leave();

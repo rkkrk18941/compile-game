@@ -60,7 +60,7 @@ function modal(heading,body){
 }
 function home(){
  live=visible=false;
- $('back').textContent='‹　PLAYROOM';
+ $('back').textContent='‹　カード版へ';
  const ongoing=s&&s.phase!=='end';
  app.innerHTML=`<section class="home">
  <div class="art"><img src="aurora.webp" alt="オーロラの下、赤いマフラーで手紙を運ぶペンギンの郵便屋さん"></div>

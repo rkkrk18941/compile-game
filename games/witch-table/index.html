@@ -6,13 +6,14 @@
 <meta name="theme-color" content="#301334">
 <title>ワーリング・ウィッチクラフト｜PLAYROOM</title>
 <link rel="preload" as="image" href="jacket.webp">
-<link rel="stylesheet" href="witch.css?v=20261227b">
+<link rel="stylesheet" href="witch.css?v=20261227c">
 </head>
 <body>
 <header><a href="../">‹　一覧</a><span id="brand">✦　PLAYROOM　✦</span><button data-a="all" id="everyone">全員</button><button data-a="audio" id="audio">音 OFF</button><button data-a="guide">遊び方</button></header>
 <div id="stage" hidden></div>
 <main id="main"></main>
 <div id="shroud" hidden><section id="dialog" role="dialog" aria-modal="true" aria-label="選択画面"></section></div>
+<div id="show" hidden></div>
 <div id="toast" role="status"></div><canvas id="sparks" aria-hidden="true"></canvas>
 <template id="guide"><article id="rules">
 <small>WHIRLING WITCHCRAFT</small>
@@ -39,20 +40,23 @@
 <a href="https://www.alderac.com/whirling-witchcraft/" target="_blank" rel="noopener">出版社の作品ページ ↗</a>
 </article>
 <h3>卓の見方</h3>
-<p>手前があなたです。左隣があなたに送る人、右隣があなたが送る人で、4〜5人のときは残りの人がその奥に並びます。どの台も、タップすると近づいて見られます。</p>
+<p>手前があなたです。左隣が<b>くれる人</b>（あなたに鍋を渡す人）、右隣が<b>あげる人</b>（あなたが鍋を渡す人）です。4〜5人のときは、残りの人がその奥に並びます。どの台も、タップすると近づいて見られます。</p>
+<p><b>キャラの顔</b>　台がパンクしそうだと焦り、素材がスカスカだと眠くなります。得点すると喜びます。</p>
 <p><b>透けた素材</b>　これから届きそうな数です。赤い枠は入りきらない分。<br><b>金の丸の数字</b>　右隣が場のレシピで使える数です。<b>×</b>は使わない素材で、台に残りやすい種類です。<br><b>光るカード</b>　今すぐ調合できます。</p>
-<p>「予想」は、見えている作業台とレシピから計算したものです。相手がこの回に出すカードは含みません。相手の手札は、あなたが前に渡したカードだけ見られます。</p>
+<p>「予想」は、見えている作業台とレシピから計算したものです。「＋？」は相手がこの回に出すカードの分で、公開されるまで分かりません。相手の手札は、あなたが前に渡したカードだけ見られます。</p>
 <h3>CPUの強さ</h3>
 <p><b>弱い</b>　思いつきで選びます。<br><b>普通</b>　その場で良さそうな手を選びます。<br><b>強い</b>　レシピのつなげ方を全部調べます。<br><b>超強い</b>　両隣の動きまで読みます。<br><b>最強</b>　この先を何百通りも試してから選びます。</p>
 <p>どの強さでも、CPUに分かるほかの人の手札は、自分が前に渡したカードだけです。あなたと同じ条件です。</p>
 <h3>このブラウザ版について</h3>
 <p>説明書に沿った非公式の再現版です。表紙、人物、素材、鍋、アルカナは提供された説明書の挿絵を使用。カード枠・作業台は画面用に再構成しています。</p>
 <p>60枚のレシピは、実物のカードの写真と照らし合わせて、番号・素材・向き・アルカナを原作に合わせました。42番のアルカナだけは写真が小さいため、前後のカードの並びからも確かめています。魔女の初期値と能力もカードの写真に合わせました。</p>
-<p>同じ端末で交代します。研究は伏せて選択し、公開後の選択は今回の番号の小さい順に処理。鍋と得点は全員の確定後にまとめて処理します。山札が尽きた場合のみ捨て札、さらに足りなければ同じ構成の山札を補います。</p>
+<p>友人とは、1台の端末を回して遊びます。名前とキャラはタイトル画面で決められます。研究は伏せて選択し、公開後の選択は今回の番号の小さい順に処理。鍋と得点は全員の確定後にまとめて処理します。山札が尽きた場合のみ捨て札、さらに足りなければ同じ構成の山札を補います。</p>
 <a href="https://whatsericplaying.com/2021/11/29/whirling-witchcraft/" target="_blank" rel="noopener">参照したレシピの写真（英語）↗</a><br>
 <a href="https://tsuru-boardgame.com/whirling-witchcraft-kosatsu/" target="_blank" rel="noopener">参照した魔女カードの紹介 ↗</a></template>
-<script src="engine.js?v=20261227b"></script>
-<script src="models.js?v=20261227b"></script>
-<script src="ai.js?v=20261227b"></script>
-<script src="witch.js?v=20261227b"></script>
+<script src="chara/chara.js"></script>
+<script src="cast.js?v=20261227c"></script>
+<script src="engine.js?v=20261227c"></script>
+<script src="models.js?v=20261227c"></script>
+<script src="ai.js?v=20261227c"></script>
+<script src="witch.js?v=20261227c"></script>
 </body></html>

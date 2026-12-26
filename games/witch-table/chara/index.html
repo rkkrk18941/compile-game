@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#301334">
+<title>キャラの枠｜ワーリング・ウィッチクラフト</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#2b1030 radial-gradient(#5d1f52,#231030 70%) fixed;color:#3a1230;font:15px/1.7 "Hiragino Kaku Gothic ProN","Noto Sans JP","Yu Gothic",system-ui,sans-serif}
+header{display:flex;align-items:center;padding:12px 14px;color:#fff3dc}header a{color:inherit;text-decoration:none;font-weight:700}
+main{max-width:760px;margin:0 auto;padding:0 12px 60px}
+h1{font-size:22px;margin:6px 2px 4px;color:#fff3dc}main>p{color:#f1d9e6;margin:0 2px 14px}
+section{background:#fff4e0;border-radius:18px;padding:15px 16px;margin:0 0 13px;border-left:8px solid var(--h,#ffd98f)}
+h2{font-size:17px;margin:0 0 9px;display:flex;align-items:center}h2 small{font-size:12px;font-weight:700;margin-left:9px;color:#8a5068}
+.four{display:grid;grid-template-columns:repeat(4,1fr);grid-gap:7px;text-align:center}
+.four div{min-width:0}.four .pic{background:#6b3a55;border-radius:12px;aspect-ratio:1;display:flex;align-items:flex-end;justify-content:center;overflow:hidden}.four img{width:100%;height:100%;object-fit:contain;display:block}
+.four b{display:block;font-size:12.5px;line-height:1.35;margin-top:4px}.four span{display:block;font-size:11px;line-height:1.35;color:#8a5068}
+.kari,.ok,.ng{font-style:normal;font-size:11px;font-weight:800;border-radius:7px;padding:1px 7px;display:inline-block;margin-top:3px}.kari{background:#ead2b0;color:#6d4a1d}.ok{background:#bfe8c4;color:#14532d}.ng{background:#f7b9b9;color:#7f1d1d}
+.film{margin-top:11px;border:2px dashed #c79a78;border-radius:13px;padding:9px 12px;font-size:13.5px;display:flex;align-items:center;justify-content:space-between}.film video{width:100%;max-height:60vh;border-radius:9px;background:#000}
+pre{white-space:pre-wrap;word-break:break-word;background:#fffaf0;border:1px solid #e2c39f;border-radius:12px;padding:11px 13px;font:13.5px/1.75 inherit;font-family:inherit;margin:8px 0}
+button{font:inherit;font-weight:800;border:0;border-radius:11px;background:#8f1d54;color:#fff;padding:9px 17px;cursor:pointer}
+ol{padding-left:1.35em;margin:4px 0}li{margin:3px 0}
+.c0{--h:#7fe3dc}.c1{--h:#ffa3d0}.c2{--h:#b6ef8e}.c3{--h:#ffc48f}.c4{--h:#b9b1ff}
+</style></head>
+<body>
+<header><a href="../">‹　ゲームへ</a></header>
+<main>
+<h1>キャラの枠</h1>
+<p>いま入っているキャラと、勝利ムービーです。「仮」は差し替えを待っている枠です。</p>
+<div id="slots"></div>
+<section><h2>ChatGPTへの頼み方<small>絵</small></h2>
+<pre id="ask1">スマホ用ボードゲームのキャラクターを作ってください。
+・オリジナルの魔女か魔法使いを5人。既存の作品のキャラに似せない
+・色のテーマ：1人目は青緑、2人目は赤紫、3人目は緑、4人目はオレンジ、5人目は紫
+・1人につき表情を4枚
+　1 ふつう
+　2 焦り（大ピンチ。目を見開いて、口をあけて慌てている）
+　3 眠そう（ひまで、まぶたが半分おりている）
+　4 勝利（満面の笑み）
+・同じ人の4枚は、顔の大きさ、位置、髪型、服をそろえる
+・胸から上、正面向き。小さく表示しても表情が分かるように顔を大きく
+・正方形 1024×1024、背景は透明のPNG。文字、枠、影、汗、zzzの記号は入れない（ゲーム側で付けます）
+・ファイル名は 1-normal.png、1-panic.png、1-sleepy.png、1-happy.png のようにする</pre>
+<button data-copy="ask1">この文をコピー</button></section>
+<section><h2>ChatGPTへの頼み方<small>勝利ムービー</small></h2>
+<pre id="ask2">このキャラクターがボードゲームで勝ったときに流す動画を作ってください。
+・5〜8秒、縦長（9:16）、mp4、10MB以内
+・喜んで動き、最後は決めポーズ
+・文字は入れない（「◯◯の勝利！」はゲームが重ねて表示します）
+・ファイル名は 1-win.mp4 のようにする</pre>
+<button data-copy="ask2">この文をコピー</button></section>
+<section><h2>入れ方</h2>
+<ol><li>できた画像と動画を、このサイトを直せるAI（ClaudeのチャットかChatGPTのCodex）に渡します。</li><li>次の文をいっしょに送ります。</li></ol>
+<pre id="ask3">compile-game の games/witch-table/chara/README.md のとおりに、この画像と動画をキャラの枠に入れて公開して。</pre>
+<button data-copy="ask3">この文をコピー</button>
+<p style="margin:11px 0 0">1人だけ、表情が1枚だけでも入れられます。足りない分は、ふつうの絵か仮の絵で動きます。</p></section>
+</main>
+<script src="chara.js"></script>
+<script src="../cast.js"></script>
+<script>
+'use strict';
+const COLOR=['青緑','赤紫','緑','オレンジ','紫'],LABEL={normal:['ふつう',''],panic:['焦り','パンクしそう'],sleepy:['眠い','スカスカ'],happy:['勝ち','得点・勝利']};
+const list=window.WWCHARA||[],exists=u=>new Promise(r=>{const i=new Image();i.onload=()=>r(true);i.onerror=()=>r(false);i.src=u});
+document.getElementById('slots').innerHTML=Array.from({length:WWCAST.count},(_,k)=>{const e=list[k]||{};
+ return `<section class="c${k%5}"><h2>${k+1}　${WWCAST.name(k)||COLOR[k%5]}<small>${WWCAST.name(k)?COLOR[k%5]:'名前は未定'}</small></h2><div class="four">${WWCAST.MOODS.map(m=>`<div><div class="pic">${WWCAST.tag(k,m)}</div><b>${LABEL[m][0]}</b><span>${LABEL[m][1]||'　'}</span><em class="${e[m]?'ok':'kari'}" data-file="${e[m]||''}">${e[m]?'入っています':e.normal?'ふつうで代用':'仮'}</em></div>`).join('')}</div>
+ <div class="film">${WWCAST.movie(k)?`<video controls playsinline preload="metadata" src="${WWCAST.movie(k)}"></video>`:'<span>勝利ムービー</span><em class="kari">空き（仮の演出）</em>'}</div></section>`}).join('');
+document.querySelectorAll('[data-file]').forEach(async e=>{if(e.dataset.file&&!await exists(e.dataset.file)){e.className='ng';e.textContent='見つかりません'}});
+document.querySelectorAll('video').forEach(v=>v.addEventListener('error',()=>{v.parentNode.innerHTML='<span>勝利ムービー</span><em class="ng">再生できません</em>'}));
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-copy]');if(!b)return;const t=document.getElementById(b.dataset.copy).textContent,old=b.textContent;
+ try{await navigator.clipboard.writeText(t)}catch{const r=document.createRange();r.selectNodeContents(document.getElementById(b.dataset.copy));const s=getSelection();s.removeAllRanges();s.addRange(r);document.execCommand('copy')}
+ b.textContent='コピーしました';setTimeout(()=>{b.textContent=old},1600)});
+</script>
+</body></html>

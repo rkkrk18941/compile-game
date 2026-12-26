@@ -1,0 +1,45 @@
+'use strict';
+/* ワーリング・ウィッチクラフト — the characters. chara/chara.js says which pictures and movies there are; whatever is missing is
+   filled with the stand-ins in chara/kari. Used by the game and by the page that shows the slots. */
+const WWCAST=(()=>{
+ const MOODS=['normal','panic','sleepy','happy'],SIZE=320,here=new URL('chara/',document.currentScript.src),list=Array.isArray(window.WWCHARA)?window.WWCHARA:[];
+ const BLANK='data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
+ const ready=new Map(),wait=new Map(),frames=new Map(),ears=new Set();
+ const entry=k=>list[k]||{},own=(k,m)=>entry(k)[m]||entry(k).normal||'',stand=(k,m)=>`kari/${k%5+1}-${m}.svg`;
+ const name=k=>String(entry(k).name||'').replace(/[<>&"'`]/g,'').slice(0,8);
+ const movie=k=>entry(k).movie?new URL(entry(k).movie,here).href:'';
+ const img=u=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>no(new Error('missing '+u));i.src=new URL(u,here)});
+ /* where the character is inside a picture of its own: an empty margin is cut off, the same way for every mood */
+ function frame(k){
+  if(!frames.has(k))frames.set(k,(async()=>{
+   const f=own(k,'normal'),all={x:0,y:0,w:1,h:1,solid:false};if(!f)return all;
+   try{
+    const i=await img(f),n=96,c=document.createElement('canvas');c.width=c.height=n;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(i,0,0,n,n);const d=x.getImageData(0,0,n,n).data,a=(u,v)=>d[(v*n+u)*4+3];
+    if([[1,1],[n-2,1],[1,n-2],[n-2,n-2]].every(([u,v])=>a(u,v)>240))return {...all,solid:true};      // no transparent background: shown as a round picture
+    let l=n,r=0,t=n,b=0;for(let v=0;v<n;v++)for(let u=0;u<n;u++)if(a(u,v)>24){l=Math.min(l,u);r=Math.max(r,u);t=Math.min(t,v);b=Math.max(b,v)}
+    if(r<=l||b<=t)return all;const p=1.5;l=Math.max(0,l-p);t=Math.max(0,t-p);r=Math.min(n,r+1+p);b=Math.min(n,b+1+p);return {x:l/n,y:t/n,w:(r-l)/n,h:(b-t)/n,solid:false}
+   }catch{return all}
+  })());return frames.get(k)
+ }
+ function draw(i,f){
+  const c=document.createElement('canvas'),x=c.getContext('2d'),W=i.naturalWidth||512,H=i.naturalHeight||512;c.width=c.height=SIZE;x.imageSmoothingQuality='high';
+  const sx=f.x*W,sy=f.y*H,sw=f.w*W,sh=f.h*H;
+  if(f.solid){const s=Math.min(sw,sh);x.save();x.beginPath();x.arc(SIZE/2,SIZE/2,SIZE/2-5,0,7);x.clip();x.drawImage(i,sx+(sw-s)/2,sy+(sh-s)*.25,s,s,0,0,SIZE,SIZE);x.restore();x.beginPath();x.arc(SIZE/2,SIZE/2,SIZE/2-7,0,7);x.lineWidth=10;x.strokeStyle='#ffe3a3';x.stroke();return c}
+  const s=Math.min(SIZE/sw,SIZE/sh);x.drawImage(i,sx,sy,sw,sh,(SIZE-sw*s)/2,SIZE-sh*s,sw*s,sh*s);return c
+ }
+ /* -> {canvas, url}. A missing file falls back to the stand-in, so a typing error in the table never leaves an empty seat. */
+ function load(k,m){
+  const id=k+':'+m;
+  if(!wait.has(id))wait.set(id,(async()=>{
+   let i=null,f={x:0,y:0,w:1,h:1};const u=own(k,m);if(u)try{[i,f]=await Promise.all([img(u),frame(k)])}catch(e){console.warn(String(e.message||e))}
+   if(!i){i=await img(stand(k,m));f={x:0,y:0,w:1,h:1}}
+   const canvas=draw(i,f),blob=await new Promise(r=>canvas.toBlob(r)),r={canvas,url:blob?URL.createObjectURL(blob):canvas.toDataURL()};ready.set(id,r);
+   document.querySelectorAll(`img[data-face="${id}"]`).forEach(e=>{e.src=r.url});ears.forEach(g=>g(k,m,canvas));return r
+  })().catch(()=>null));
+  return wait.get(id)
+ }
+ const tag=(k,m='normal',cls='')=>{const id=k+':'+m,r=ready.get(id);if(!r)load(k,m);return `<img class="face ${cls}" data-face="${id}" src="${r?r.url:BLANK}" alt="" draggable="false">`};
+ const canvas=(k,m)=>{const r=ready.get(k+':'+m);if(!r)load(k,m);return r?r.canvas:null};
+ const all=ks=>Promise.all(ks.flatMap(k=>MOODS.map(m=>load(k,m))));
+ return {MOODS,count:Math.max(5,list.length),name,movie,own,load,tag,canvas,all,listen:f=>ears.add(f)}
+})();

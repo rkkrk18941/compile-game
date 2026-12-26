@@ -3,6 +3,7 @@
    workbench is the origin. The neighbour who sends to them is on the left, the one they send to is on the right,
    and both workbenches face the viewer, so everything that matters this round is in one picture:
      left bench + recipes  ->  left cauldron  ->  own bench + recipes  ->  own cauldron  ->  right bench + recipes
+   Next to its recipes sits the character of each seat, whose face shows how full the bench is.
    The page never moves single pieces. It hands over a snapshot of the table and a hint about what just happened,
    and sync() works out which cubes and cards have to travel where. Undo therefore animates by itself. */
 
@@ -135,9 +136,16 @@ function paintSwirl(){
  x.strokeStyle='#fff';x.lineCap='round';for(let a=0;a<5;a++)for(let i=0;i<46;i++){const w=a*1.2566+i*.105,r=10+i*2.6;x.globalAlpha=.2+.5*(1-i/46);x.lineWidth=5+i*.26;x.beginPath();x.arc(Math.cos(w)*r,Math.sin(w)*r,3+i*.09,0,7);x.stroke()}
  x.globalAlpha=1;x.globalCompositeOperation='lighter';x.fillStyle=g;x.globalAlpha=.25;x.beginPath();x.arc(0,0,60,0,7);x.fill();return k
 }
+function paintFx(kind){ // what floats around a worried, sleepy or happy head
+ const k=cv(96,96),x=k.getContext('2d');x.translate(48,48);x.lineJoin=x.lineCap='round';x.strokeStyle='#2a1230';x.lineWidth=7;x.beginPath();
+ if(kind==='drop'){x.moveTo(0,-36);x.bezierCurveTo(12,-12,23,0,23,13);x.arc(0,13,23,0,Math.PI);x.bezierCurveTo(-23,0,-12,-12,0,-36);x.closePath();x.stroke();x.fillStyle='#8fdcff';x.fill();x.beginPath();x.ellipse(-8,12,5,9,0,0,7);x.fillStyle='#fff';x.fill()}
+ else if(kind==='zed'){x.moveTo(-24,-26);x.lineTo(24,-26);x.lineTo(-24,26);x.lineTo(24,26);x.lineWidth=26;x.strokeStyle='#fff';x.stroke();x.lineWidth=13;x.strokeStyle='#6b7de0';x.stroke()}
+ else{x.moveTo(0,-40);x.quadraticCurveTo(7,-7,40,0);x.quadraticCurveTo(7,7,0,40);x.quadraticCurveTo(-7,7,-40,0);x.quadraticCurveTo(-7,-7,0,-40);x.stroke();x.fillStyle='#ffe36b';x.fill()}
+ return k
+}
 function glowTex(){const k=cv(128,128),x=k.getContext('2d'),g=x.createRadialGradient(64,64,0,64,64,64);g.addColorStop(0,'#fff');g.addColorStop(.25,'#ffffffa0');g.addColorStop(1,'#ffffff00');x.fillStyle=g;x.fillRect(0,0,128,128);return tex(k,{flat:1})}
 function word(text,o={}){ // a line of text on a transparent strip, 4 : 1
- const k=cv(512,128),x=k.getContext('2d');x.textAlign='center';x.textBaseline='middle';x.font=`900 ${o.size||66}px ${FONT}`;const w=Math.min(500,x.measureText(text).width+56);
+ const k=cv(512,128),x=k.getContext('2d');x.textAlign='center';x.textBaseline='middle';let z=o.size||66;x.font=`900 ${z}px ${FONT}`;const m=x.measureText(text).width,top=o.max||444;if(m>top){z*=top/m;x.font=`900 ${z}px ${FONT}`}const w=Math.min(500,x.measureText(text).width+56);
  if(o.pill){rr(x,256-w/2,14,w,100,50);x.fillStyle=o.pill;x.fill();if(o.edge){x.lineWidth=6;x.strokeStyle=o.edge;x.stroke()}}
  x.lineWidth=12;x.lineJoin='round';x.strokeStyle=o.line||'#1a0820cc';if(!o.pill)x.strokeText(text,256,68);x.fillStyle=o.color||'#fff1cf';x.fillText(text,256,68);return k
 }
@@ -209,20 +217,21 @@ let seats=[],n=0,me=0,wide=false,short=0;         // short: 0 on a tall phone sc
 let gap=2.4,spread=-1;                            // see across(); spread: the far seat that is being looked at
 const benchArt=[];                               // painted once per seat colour and kept
 /* give back what belongs to one game only */
-function leave(q){scene.remove(q.g,q.pot);q.cards.forEach(o=>drop(o.g));for(const o of [q.g,q.pot])o.traverse(m=>{if(m.geometry&&m.geometry!==potBody&&m.geometry!==cGeo)m.geometry.dispose()});q.t.dispose();q.info.material.dispose();if(q.name.material.map)q.name.material.map.dispose();q.name.material.dispose()}
-function newSeat(i){
- const g=new T.Group(),top=new T.Mesh(new T.PlaneGeometry(BW,BD),new T.MeshStandardMaterial({map:benchArt[i]||(benchArt[i]=tex(paintBench(i))),roughness:.7,transparent:true,alphaTest:.4})),body=new T.Mesh(softBox(1,.05,1),new T.MeshStandardMaterial({color:SEAT[i%5][1],roughness:.7}));
+function leave(q){scene.remove(q.g,q.pot);q.cards.forEach(o=>drop(o.g));for(const o of [q.g,q.pot])o.traverse(m=>{if(m.geometry&&m.geometry!==potBody&&m.geometry!==cGeo)m.geometry.dispose()});q.t.dispose();q.info.material.dispose();scene.remove(q.doll.g);const n=q.doll.plate.material;if(n.map)n.map.dispose();n.dispose();[q.doll.body,...q.doll.fx].forEach(m=>m.material.dispose())}
+function newSeat(i,tone){
+ const g=new T.Group(),top=new T.Mesh(new T.PlaneGeometry(BW,BD),new T.MeshStandardMaterial({map:benchArt[tone]||(benchArt[tone]=tex(paintBench(tone))),roughness:.7,transparent:true,alphaTest:.4})),body=new T.Mesh(softBox(1,.05,1),new T.MeshStandardMaterial({color:SEAT[tone%5][1],roughness:.7}));
  top.rotation.x=-Math.PI/2;top.position.y=BH;top.receiveShadow=true;body.scale.set(BW-.04,BH*2-.02,BD-.04);body.castShadow=body.receiveShadow=true;g.add(body,top);
  const k=cv(BW*V,BD*V),t=tex(k),info=new T.Mesh(new T.PlaneGeometry(BW,BD),new T.MeshBasicMaterial({map:t,transparent:true,depthWrite:false,toneMapped:false}));info.rotation.x=-Math.PI/2;info.position.set(0,BH+C+.03,.2);info.renderOrder=5;g.add(info);
- const name=new T.Mesh(new T.PlaneGeometry(3.6,.9),new T.MeshBasicMaterial({transparent:true,depthWrite:false,toneMapped:false}));name.rotation.x=-Math.PI/2;name.visible=false;name.userData.tap={type:'name',seat:i};g.add(name);
  const hit=new T.Mesh(new T.BoxGeometry(BW,.3,BD),new T.MeshBasicMaterial({visible:false}));hit.userData.seat=i;g.add(hit);
- scene.add(g);return {i,g,info,k,x:k.getContext('2d'),t,name,hit,pot:newPot(i),cards:[],place:null,sig:''}
+ scene.add(g);return {i,tone,g,info,k,x:k.getContext('2d'),t,hit,pot:newPot(tone),doll:newDoll(i),cards:[],place:null,sig:''}
 }
 const rel=i=>(i-me+n)%n;
+const DOLL=1.62;                                 // the room of the character beside the recipes, in units of the seat
+const edge=r=>r===n-1?-1:1;                      // on which side of the recipes: outside for the neighbours, right for the person at this screen
 function cardRow(r,m){ // width of a card, cards per row, rows, for m recipes in play
- const lines=m>5?2:1,per=lines>1?Math.ceil(m/2):Math.max(m,r===0?4:3),w=Math.min(r===0?1.56-.16*short:1.72-.2*short,6.3/Math.max(1,per)-.07);return {w,h:w*CR,lines,per}
+ const lines=m>4?2:1,per=lines>1?Math.ceil(m/2):Math.max(m,3),w=Math.min(m>3?1.2:r===0?1.5-.1*short:1.72-.2*short,(BW-DOLL-.05)/per-.07);return {w,h:w*CR,lines,per}
 }
-function depth(r,m){const c=cardRow(r,m);return 1.62+c.lines*(c.h+.1)} // from the middle of the bench to behind the recipes
+function depth(r,m){const c=cardRow(r,m);return Math.max(1.66+DOLL*1.02/.9,1.62+c.lines*(c.h+.1))} // from the middle of the bench to behind the recipes and the character
 /* Where a seat's bench stands. Everybody is always in the picture: the person at this screen in front, the two neighbours next to
    each other, and whoever is left in a row of their own across the table. */
 function place(i,counts){
@@ -238,14 +247,15 @@ function place(i,counts){
    strip in front of the row, gap units deep. With five players the recipes go behind the benches there, there is no room beside them. */
 function across(counts){
  const mid=depth(0,counts[me])+1.32-.32*short,s=wide?.92:.668,back=(wide?-2.1:-(mid+1.3-.22*short+1.5*s))-depth(1,Math.max(1,counts[(me+1)%n],counts[(me+n-1)%n]))*s;
- const a=wide?(n===4?{s:.8,x:-6.5,cell:11.5,col:2.4}:{s:.68,x:-9.85,cell:9.2,col:2}):n===4?{s:.58,x:-4.75,cell:8.45,col:2.05}:{s:.5,x:-4.75,cell:4.24,col:1.03,above:.96,zone:4.4};
- a.back=back;a.front=wide?Math.min(back,-(mid+.78))-.15:back-gap;a.top=a.front-BD*a.s-(a.above||0)-.04;a.end=a.x+(n-3)*a.cell+1.05;return a
+ const a=wide?(n===4?{s:.8,x:-6.5,cell:11.5,col:2.4,pot:.6,pz:.62,doll:1.8,dz:.95,tag:3.1,tz:.18}:{s:.68,x:-9.85,cell:9.2,col:2,pot:.5,pz:.52,doll:1.5,dz:.8,tag:2.6,tz:.14})
+  :n===4?{s:.58,x:-4.75,cell:8.45,col:2.05,pot:.42,pz:.46,doll:1.3,dz:.68,tag:2.75,tz:.12}:{s:.5,x:-4.75,cell:4.24,col:1.03,above:.96,zone:4.15,pot:.36,pz:.34,doll:1.04,dz:.5,tag:2.75,tz:2};
+ a.back=back;a.front=wide?Math.min(back,-(mid+.78))-.15:back-gap;a.top=a.front-Math.max(BD*a.s+(a.above||0),a.dz+a.doll/.92)-.04;a.end=a.x+(n-3)*a.cell+1.05;return a
 }
 function potPlace(i,counts){ // between its owner and the bench it will be poured on
  const r=rel(i),mid=-(depth(0,counts[me])+1.27-.32*short);
  if(r===0)return {x:2.42,z:mid,s:.9};if(r===n-1)return {x:-2.42,z:mid,s:.9};
  if(n===3){const p=place(i,counts);return wide?{x:p.x+.6,z:p.z-(depth(r,counts[i])+.9)*p.s,s:.8}:{x:p.x+1.75,z:p.z-(depth(r,counts[i])+.75)*p.s,s:.66}}
- const a=across(counts),ps=wide?a.s*.8:a.above?.47:.43,z=a.front-BD/2*a.s+(a.above?.12:.52*a.s);return r===1?{x:a.x+(n-3)*a.cell+.53,z,s:ps}:{x:a.x+(n-2-r)*a.cell+(a.above?.515:a.col*.46),z,s:ps}
+ const a=across(counts);return r===1?{x:a.x+(n-3)*a.cell+.53,z:a.front-BD/2*a.s+.2*a.s,s:a.pot}:{x:a.x+(n-2-r)*a.cell+a.col/2,z:a.front-a.pz,s:a.pot}
 }
 const at=(p,x,y,z)=>({x:p.x+x*p.s,y:y*p.s,z:p.z+z*p.s});
 function benchSlot(p,t,i){const e=i-CAP[t];return e<0?{...at(p,-2.2+i*PX,BH+C/2,(t-2)*PZ),s:p.s}:{...at(p,-2.2+(CAP[t]-1-e%CAP[t])*PX,BH+C*1.55+Math.floor(e/CAP[t])*C,(t-2)*PZ),s:p.s}}
@@ -256,7 +266,7 @@ function cardAt(p,r,j,m){
   return {...at(p,BW/2+.17+(j-b*per+.5)*(w+.08),.03,l?(b-.5)*(w*CR+.08):0),w:w*p.s,yaw:0,turn:1}
  }
  if(p.zone){const w=Math.min(1.3,p.zone/m-.08);return {...at(p,BW/2-p.zone/2+(j-(m-1)/2)*(w+.08),.03,-(1.6+w*CR/2)),w:w*p.s,yaw:0,turn:1}}
- const c=cardRow(r,m),line=c.lines>1?Math.floor(j/c.per):0,k=j-line*c.per,here=c.lines>1?(line?m-c.per:c.per):m;return {...at(p,(k-(here-1)/2)*(c.w+.07),.03,-(1.6+c.h/2+line*(c.h+.1))),w:c.w*p.s,yaw:0,turn:1}}
+ const c=cardRow(r,m),line=c.lines>1?Math.floor(j/c.per):0,k=j-line*c.per,here=c.lines>1?(line?m-c.per:c.per):m;return {...at(p,(k-(here-1)/2)*(c.w+.07)-edge(r)*DOLL/2,.03,-(1.6+c.h/2+line*(c.h+.1))),w:c.w*p.s,yaw:0,turn:1}}
 
 /* own arcana icons: three coins, lit when one more icon sets them off */
 const coins=[0,1,2].map(i=>{const k=cv(160,160),t=tex(k),m=new T.Mesh(new T.CylinderGeometry(.44,.47,.1,40),[brass,new T.MeshStandardMaterial({map:t,roughness:.5,emissiveMap:t,emissive:'#ffffff',emissiveIntensity:.25}),brass]);m.rotation.y=Math.PI/2;m.castShadow=m.receiveShadow=true;m.visible=false;m.userData.tap={type:'coin',i};scene.add(m);return {m,k,x:k.getContext('2d'),t,v:-1}});
@@ -371,14 +381,49 @@ function sync(s,hint={}){
    else{Object.assign(c,to,{y:to.y+2.6,s:.05});c.to=to;const a=c.y;jobs.push(tween(420,e=>{c.y=lerp(a,to.y,e);c.s=to.s*Math.min(1,e*1.6);cubesDirty=true},{delay:k*34,ease:t=>t<.72?(t/.72)**2:1-Math.sin((t-.72)/.28*Math.PI)*.05}))}
   }else if(!was||Math.abs(was.x-to.x)+Math.abs(was.y-to.y)+Math.abs(was.z-to.z)+Math.abs(was.s-to.s)>.012){if(!moved.has(c)){jobs.push(fly(c,to,{ms:480,arc:0,spin:0,ease:io}));continue}const near=Math.hypot(c.x-to.x,c.z-to.z)<.8;jobs.push(fly(c,to,{delay:near?0:(order++)*42,arc:near?.1:undefined,spin:near?0:undefined}))}
  }
- cubesDirty=true;setGhosts(s);setFlows(s);setCoins(s);setTags(s);if(hint.kind==='pour')pause(900).then(()=>setNames(snap));else setNames(s);wake();return Promise.all(jobs)
+ cubesDirty=true;setGhosts(s);setFlows(s);setCoins(s);setTags(s);if(hint.kind==='pour'&&!first)pause(900).then(()=>snap&&setDolls(snap));else setDolls(s,first);wake();return Promise.all(jobs)
 }
-function setNames(s){
- const c=s.seats.map(p=>p.cards.length),a=n>3?across(c):null;
+/* ---- the characters: a picture that always faces the viewer, a name plate, and what floats around the head */
+const FX={panic:tex(paintFx('drop'),{flat:1}),sleepy:tex(paintFx('zed'),{flat:1}),happy:tex(paintFx('star'),{flat:1})},dolls=new Map(),plateGeo=new T.PlaneGeometry(4,1);
+function newDoll(i){
+ const g=new T.Group(),sp=o=>{const m=new T.Sprite(new T.SpriteMaterial({transparent:true,depthWrite:false,toneMapped:false,fog:false}));m.renderOrder=o;m.visible=false;g.add(m);return m},body=sp(6),fx=[0,1,2].map(()=>sp(8));
+ const plate=new T.Mesh(plateGeo,new T.MeshBasicMaterial({transparent:true,depthWrite:false,depthTest:false,toneMapped:false}));plate.rotation.x=-Math.PI/2;plate.renderOrder=7;g.add(plate);
+ body.userData.tap=plate.userData.tap={type:'name',seat:i};scene.add(g);return {g,body,fx,plate,h:1,mood:'',who:-1,pop:0,at:null,text:'',ph:i*1.7}
+}
+/* where the character of seat q belongs, how tall it is, and where its name lies */
+function dollAt(q,counts){
+ const r=rel(q.i),p=q.place;
+ if(p.side||p.zone){const a=across(counts),x=a.x+(n-2-r)*a.cell+a.col/2;return {x,z:a.front-a.dz,h:a.doll,tag:a.tag,tx:a.above?.56:0,tz:a.dz-a.tz}}
+ const e=edge(r);return {x:p.x+e*(BW/2-DOLL/2+.03)*p.s,z:p.z-1.66*p.s,h:DOLL*1.02*p.s,tag:2.5*p.s,tx:0,tz:.06*p.s}
+}
+function dress(d){ // the picture for its mood, once the page has it
+ const c=opt.face&&opt.face(d.who,d.mood);if(!c)return;const k=d.who+d.mood;let t=dolls.get(k);if(!t){t=tex(c);dolls.set(k,t)}if(d.body.material.map!==t){d.body.material.map=t;d.body.material.needsUpdate=true}d.body.visible=true
+}
+function faces(){seats.forEach(q=>dress(q.doll));wake()}
+function setDolls(s,still){
+ const c=s.seats.map(p=>p.cards.length);
  for(const q of seats){
-  const r=rel(q.i),far=r>1&&r<n-1,p=q.place;q.name.visible=far&&spread!==q.i;if(!far)continue;const d=s.seats[q.i],t=(d.short||d.name)+' ✧'+d.circle.reduce((a,b)=>a+b,0),w=wide?3.6*a.s*1.05:2.75;
-  q.name.scale.setScalar(w/3.6/p.s);q.name.position.set((a.x+(n-2-r)*a.cell+(a.above?.98:a.col*.47)-p.x)/p.s,.03,(a.above?-(BD/2+.5/p.s):-BD/2+w*.125/p.s)+(wide?.1:0));
-  if(q.named!==t){q.named=t;if(q.name.material.map)q.name.material.map.dispose();q.name.material.map=tex(word(t,{pill:SEAT[q.i%5][1]+'e6',edge:SEAT[q.i%5][2]}));q.name.material.needsUpdate=true}
+  const d=q.doll,x=s.seats[q.i],r=rel(q.i),far=r>1&&r<n-1,to=dollAt(q,c),text=(x.short||x.name)+(far&&spread!==q.i?' ✧'+x.circle.reduce((a,b)=>a+b,0):'');
+  if(d.who!==x.who||d.mood!==x.mood){if(d.mood&&!still)d.pop=1;d.who=x.who;d.mood=x.mood||'normal';dress(d);d.fx.forEach(f=>{const t=FX[d.mood];f.visible=!!t;if(t&&f.material.map!==t){f.material.map=t;f.material.needsUpdate=true}})}
+  if(d.text!==text){d.text=text;const m=d.plate.material;if(m.map)m.map.dispose();m.map=tex(word(text,{pill:SEAT[q.tone%5][1]+'f0',edge:SEAT[q.tone%5][2],size:74,max:far?380:292}));m.needsUpdate=true}
+  d.to=to;if(still||!d.at||calm||opt.still===true)d.at={...to}
+ }
+}
+function moveDolls(t,dt){
+ const k=1-Math.exp(-dt*8);
+ for(const q of seats){
+  const d=q.doll,a=d.at;if(!a)continue;for(const v in a)a[v]=lerp(a[v],d.to[v],calm||opt.still===true?1:k);
+  d.g.position.set(a.x,0,a.z);d.plate.position.set(a.tx,.05,a.tz);d.plate.scale.set(a.tag/4,a.tag/4,1);
+  const w=calm?0:t+d.ph,m=d.mood;let y=0,x=0,turn=0,sy=1;
+  if(m==='panic'){x=.018*Math.sin(w*37);turn=.05*Math.sin(w*19);sy=1+.03*Math.sin(w*15)}else if(m==='sleepy'){turn=.075*Math.sin(w*.95);sy=.975+.025*Math.sin(w*1.4)}
+  else if(m==='happy'){y=.13*Math.abs(Math.sin(w*4.6));turn=.05*Math.sin(w*4.6)}else{turn=.018*Math.sin(w*1.3);sy=1+.014*Math.sin(w*2.1)}
+  if(d.pop>0){d.pop=Math.max(0,d.pop-dt*2.4);sy*=1+.22*Math.sin(d.pop*9)*d.pop}
+  d.body.position.y=.07;d.body.scale.set(a.h*(2-sy),a.h*sy,1);d.body.center.set(.5+x,-y);d.body.material.rotation=turn;
+  d.fx.forEach((f,j)=>{
+   if(!f.visible)return;let u=calm?.5:(w*(m==='sleepy'?.34:m==='panic'?.95:.7)+j/3)%1,ox,oy,z,o=Math.sin(Math.PI*u);
+   if(m==='panic'){const l=j===1?-1:1;ox=l*(.4+.15*u);oy=.7+.03*j+.2*u-.32*u*u;z=.24;o=Math.min(1,o*1.6)}else if(m==='sleepy'){ox=.27+.24*u+.03*Math.sin(u*9);oy=.72+.4*u;z=.16+.15*u}else{ox=[-.44,.44,.3][j];oy=[.62,.82,.36][j];z=.2+.12*o}
+   z*=a.h;f.position.y=.09;f.scale.set(z,z,1);f.center.set(.5-ox*a.h/z,.5-oy*a.h/z);f.material.opacity=o
+  })
  }
 }
 /* see-through cubes: what is expected to arrive on a bench. Red ones would not fit. */
@@ -473,7 +518,7 @@ function band(g,counts){const a=across(counts);probe.position.copy(g.p);probe.lo
 let gapFor='';const boxes=()=>!wide&&n>3;
 function strip(counts){
  if(!boxes()||!seats.length)return;const key=[size.w,size.h,n,short,inset.t,need,depth(0,counts[me]),across(counts).back].join();if(key===gapFor)return;gapFor=key;gap=2.4;
- const P=i=>place(i,counts),r={t:inset.t,b:66,l:6,r:inset.r};for(let k=0;k<8;k++){const y=band(solve({name:'home',hand:true},P,r),counts);gap=clamp(gap*(need+8)/Math.max(6,y.b-y.t),.6,6)}
+ const P=i=>place(i,counts),r={t:inset.t,b:66,l:6,r:inset.r};for(let k=0;k<8;k++){const y=band(solve({name:'home',hand:true},P,r),counts);gap=clamp(gap*(need+13)/Math.max(6,y.b-y.t),.6,6)}
 }
 let need=74,goalCam=null,camRun=0;
 function aim(o={}){
@@ -502,7 +547,7 @@ function resize(){
 const ray=new T.Raycaster(),mouse=new T.Vector2();let down=null;
 function hitAt(cx,cy){
  scene.updateMatrixWorld();const b=renderer.domElement.getBoundingClientRect();mouse.set((cx-b.left)/b.width*2-1,1-(cy-b.top)/b.height*2);ray.setFromCamera(mouse,camera);
- const list=[];hand.forEach(h=>list.push(h.g.userData.face));if(chosen<0)coins.forEach(c=>c.m.visible&&list.push(c.m));if(chosen<0)seats.forEach(q=>{q.cards.forEach(o=>list.push(o.g.userData.face));list.push(q.hit,q.pot.children[0]);if(q.name.visible)list.push(q.name)});
+ const list=[];hand.forEach(h=>list.push(h.g.userData.face));if(chosen<0)coins.forEach(c=>c.m.visible&&list.push(c.m));if(chosen<0)seats.forEach(q=>{q.cards.forEach(o=>list.push(o.g.userData.face));list.push(q.hit,q.pot.children[0]);list.push(q.doll.plate);if(q.doll.body.visible)list.push(q.doll.body)});
  for(const h of ray.intersectObjects(list,false)){
   if(h.object.userData.tap)return {...h.object.userData.tap,chosen};const g=h.object.parent;if(g.userData.tap)return {...g.userData.tap,chosen};
   const s=seats.find(q=>q.hit===h.object||q.pot===g);if(s){if(s.pot===g)return {type:'pot',seat:s.i};const p=s.place;return {type:'row',seat:s.i,t:clamp(Math.round((h.point.z-p.z)/p.s/PZ)+2,0,4)}}
@@ -516,12 +561,14 @@ function where(o){const p=o.type==='hand'?hand[o.j].g.position.clone():o.type===
 
 /* ------------------------------------------------------------------ building and drawing */
 function build(s){
- seats.forEach(leave);hand.forEach(h=>drop(h.g));held.forEach(drop);held.clear();hand=[];cubes.length=0;tweens.length=0;snap=null;n=s.n;me=s.me;seats=Array.from({length:n},(_,i)=>newSeat(i))
+ seats.forEach(leave);hand.forEach(h=>drop(h.g));held.forEach(drop);held.clear();hand=[];cubes.length=0;tweens.length=0;snap=null;n=s.n;me=s.me;seats=Array.from({length:n},(_,i)=>newSeat(i,(s.seats[i].who??i)%5))
 }
 function reset(){seats.forEach(leave);hand.forEach(h=>drop(h.g));held.forEach(drop);held.clear();hand=[];seats=[];cubes.length=0;ghosts=[];tweens.length=0;snap=null;n=0;gapFor='';spread=-1;goalCam=null;chosen=-1;veilTo=0;veil.visible=false;veil.material.opacity=0;rush=false;coins.forEach(c=>{c.m.visible=false;c.v=-1});tags.forEach(t=>{t.m.visible=false});cubesDirty=true}
 let on=false,raf=0,last=0,slow=0,odd=0,busy=0;
 function wake(){busy=2;if(on&&!raf&&!opt.still)raf=requestAnimationFrame(frame)}
+let seen=0;
 function ambient(t){
+ moveDolls(t,clamp(t-seen,0,.1));seen=t;
  swirl.center.set(.5,.5);swirl.rotation=-t*.7;arrows.forEach((r,i)=>{r.t.offset.x=-t*(i?.62:.62)});haloMat.opacity=.72+.28*Math.sin(t*4);fire.intensity=24+4*Math.sin(t*9)+3*Math.sin(t*23);rune.rotation.z=t*.03;
  for(let i=0;i<FN;i++){const f=fs[i];ff[i*3]=f[0]+Math.sin(t*f[4]+f[3])*1.1;ff[i*3+1]=f[1]+Math.sin(t*f[4]*1.7+f[3])*.4;ff[i*3+2]=f[2]+Math.cos(t*f[4]*.8+f[3])*1.1}fg.attributes.position.needsUpdate=true;flies.material.opacity=.55+.25*Math.sin(t*2)
 }
@@ -544,9 +591,10 @@ function audit(){const c=snap.seats.map(p=>p.cards.length);let bad='';for(const 
 function frameOf(){
  camera.position.copy(cam.p);camera.lookAt(cam.t);camera.updateMatrixWorld();const px=(x,z)=>{pv.set(x,0,z).project(camera);return [(pv.x+1)/2*size.w,(1-pv.y)/2*size.h]};
  return seats.map(q=>{const p=q.place,P=[px(p.x-3.2*p.s,p.z-1.5*p.s),px(p.x+3.2*p.s,p.z-1.5*p.s),px(p.x-3.2*p.s,p.z+1.5*p.s),px(p.x+3.2*p.s,p.z+1.5*p.s)];const bench=P[3][0]-P[2][0];for(const o of q.cards){const w=o.goal.w/2,h=w*CR;P.push(px(o.goal.x-w,o.goal.z-h),px(o.goal.x+w,o.goal.z+h))}
-  const X=P.map(a=>a[0]),Y=P.map(a=>a[1]);return {rel:rel(q.i),bench,box:{l:Math.min(...X),r:Math.max(...X),t:Math.min(...Y),b:Math.max(...Y)}}})
+  const X=P.map(a=>a[0]),Y=P.map(a=>a[1]);const up=new T.Vector3(0,1,0).applyQuaternion(camera.quaternion).multiplyScalar(q.doll.to.h),b=[q.doll.to.x,q.doll.to.z],P2=(x,y,z)=>{pv.set(x,y,z).project(camera);return [(pv.x+1)/2*size.w,(1-pv.y)/2*size.h]},lo=P2(b[0],.07,b[1]),hi=P2(b[0]+up.x,.07+up.y,b[1]+up.z),hh=lo[1]-hi[1];
+  return {rel:rel(q.i),bench,mood:q.doll.mood,face:{l:lo[0]-hh/2,r:lo[0]+hh/2,t:hi[1],b:lo[1]},box:{l:Math.min(...X),r:Math.max(...X),t:Math.min(...Y),b:Math.max(...Y)}}})
 }
-function spotsOf(i){const q=seats[i],o={bench:where({type:'row',seat:i,t:2}),pot:null,name:null},v=(x,y,z)=>{pv.set(x,y,z);pv.project(camera);const b=renderer.domElement.getBoundingClientRect();return {x:b.left+(pv.x+1)/2*b.width,y:b.top+(1-pv.y)/2*b.height}};o.pot=v(q.home.x,.35*q.home.s,q.home.z+.2);q.name.getWorldPosition(P3);o.name=v(P3.x,P3.y,P3.z);q.cards.forEach((c,j)=>{o['recipe'+j]=where({type:'card',seat:i,j})});return o}
-return {audit,frameOf,spotsOf,boxAt,get boxed(){return boxes()},start,stop,skip,sync,setHand,choose,pour,cheer,show,insets,hurry,reset,burst,where,hitAt,resize,busy:()=>tweens.length>0,still:(t=0)=>{hurry();cubesDirty=true;draw(t)},step:(ms,show)=>{clock+=ms;runTweens();runSparks(ms/1000);if(show){cubesDirty=true;draw(clock)}}, // the last two are for the tests
+function spotsOf(i){const q=seats[i],o={bench:where({type:'row',seat:i,t:2}),pot:null,name:null},v=(x,y,z)=>{pv.set(x,y,z);pv.project(camera);const b=renderer.domElement.getBoundingClientRect();return {x:b.left+(pv.x+1)/2*b.width,y:b.top+(1-pv.y)/2*b.height}};o.pot=v(q.home.x,.35*q.home.s,q.home.z+.2);q.doll.plate.getWorldPosition(P3);o.name=v(P3.x,P3.y,P3.z);const up=new T.Vector3(0,1,0).applyQuaternion(camera.quaternion).multiplyScalar(q.doll.at.h*.6),dp=q.doll.g.position;o.face=v(dp.x+up.x,.07+up.y,dp.z+up.z);q.cards.forEach((c,j)=>{o['recipe'+j]=where({type:'card',seat:i,j})});return o}
+return {audit,frameOf,spotsOf,boxAt,get boxed(){return boxes()},start,stop,skip,sync,setHand,choose,pour,cheer,show,insets,hurry,reset,burst,where,hitAt,faces,resize,busy:()=>tweens.length>0,still:(t=0)=>{hurry();cubesDirty=true;draw(t)},step:(ms,show)=>{clock+=ms;runTweens();runSparks(ms/1000);if(show){cubesDirty=true;draw(clock)}}, // the last two are for the tests
  get view(){return view},info:()=>({...renderer.info.render,...renderer.info.memory})}
 }

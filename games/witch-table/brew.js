@@ -129,7 +129,7 @@ function commit(g){
 function advance(g){if(g.mode==='result'){g.night++;startNight(g)}}
 // UI
 const home=$('home'),board=$('table');
-let game=null,n=4,h=1,level=1,potFirst=false,thinking=false;
+let game=null,n=4,h=1,level=1,potFirst=false;
 const difficulty=['やさしい','ふつう','手ごわい'];
 try{game=JSON.parse(localStorage.getItem(key));if(game){n=game.people.length;h=game.humans;level=game.level}}catch{game=null}
 function save(){
@@ -215,7 +215,7 @@ function render(top=false){
 }
 board.onclick=e=>{
   const a=e.target.closest('[data-act]')?.dataset.act;
-  if(!a||thinking)return;
+  if(!a)return;
   const g=game,m=g.edit;
   if(a==='exit'){setup();$('options').scrollIntoView({block:'center'});return}
   if(a==='again'){begin();return}
@@ -223,8 +223,7 @@ board.onclick=e=>{
   if(a==='show'){g.mode='act';render(true);return}
   if(g.mode!=='act')return;
   if(a==='commit'){
-    thinking=true;commit(g);potFirst=false;render(true);
-    setTimeout(()=>{thinking=false},350);return
+    commit(g);potFirst=false;render(true);return
   }
   if(a==='tip')g.edit=plan(g,g.active,m.pick,2);
   if(a==='repick'){g.edit=blank();potFirst=false}

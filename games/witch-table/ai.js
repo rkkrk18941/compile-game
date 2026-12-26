@@ -325,11 +325,18 @@ function expect(m,j,st){
  return {s:Array.from(fS),v:Array.from(fV),sure:false}
 }
 const seeAll=(m,i,st)=>m.ps.map((_,j)=>j===i?null:expect(m,j,st));
+/* The same for the person at the screen, who has seen this opponent play: it asks how that seat would decide, still only from what
+   lies on the table. People and the weakest CPU are taken to brew whatever looks good. */
+function foresee(g,m,j){
+ const p=m.ps[j];if(p.done)return {v:W.add(p.pot,p.out),sure:true};
+ const x={...W.copy(p),cards:p.cards.map(c=>({...c}))},t={...m,ps:m.ps.map((y,k)=>k===j?x:y)},lv=g.ps[j].cpu?Math.max(2,g.level||2):2;
+ if(W.sum(x.pending)||x.brewer)doArcana(x,decide('arc',t,j,lv));doBrew(x,decide('brew',t,j,lv));return {v:W.add(x.pot,x.out),sure:false}
+}
 /* for the person at the screen: what comes from the left, and what the right neighbour can use */
 function outlook(g,i){
- const m=mask(g,i),st=STYLE[4],n=m.n,a=(i+1)%n,b=(i+n-1)%n,L=expect(m,b,st),R=expect(m,a,st),p=m.ps[i],q=m.ps[a],use=[0,0,0,0,0],fix=[0,0,0,0,0];
+ const m=mask(g,i),n=m.n,a=(i+1)%n,b=(i+n-1)%n,L=foresee(g,m,b),p=m.ps[i],q=m.ps[a],use=[0,0,0,0,0],fix=[0,0,0,0,0];
  for(const c of q.cards){const f=FACES[faceOf(c)];for(let t=0;t<5;t++){let hi=0,lo=99;for(const x of f.ins){hi=Math.max(hi,at(x,t));lo=Math.min(lo,at(x,t))}use[t]+=hi;fix[t]+=lo}}
- return {left:b,right:a,send:L.v,sendSure:L.sure,over:L.v.map((x,t)=>Math.max(0,x+p.s[t]-CAP[t])),room:q.s.map((x,t)=>CAP[t]-x),use,fix,after:R.s,afterSure:R.sure}
+ return {left:b,right:a,send:L.v,sendSure:L.sure,over:L.v.map((x,t)=>Math.max(0,x+p.s[t]-CAP[t])),room:q.s.map((x,t)=>CAP[t]-x),use,fix}
 }
 
 /* ---------------------------------------------------------------- the two simple players: one step at a time, on the bench as it is now */

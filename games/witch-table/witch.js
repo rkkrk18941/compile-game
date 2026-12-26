@@ -1,7 +1,7 @@
 'use strict';
 /* ワーリング・ウィッチクラフト — the page: title screen, the phases of a round, and what is written around the table.
    engine.js has the rules, ai.js the CPU players, scene.js the 3D table. Where 3D cannot run, the same page draws a flat table. */
-const VER='20261227a';
+const VER='20261227b';
 const {types,cap,arc,powers,zero,sum,diff,add,copy,shuffle,rotate,blank,canTurn,options,plans,use,create,setup,fresh,force,redraw,selectCard,reveal,power,collect,score,settle,pass,target,spell,all}=WW,AI=WWAI;
 AI.useModels(Object.fromEntries(Object.entries(WWMODELS).map(([n,m])=>[n,m.map(w=>Float64Array.from(w,x=>x/100))])));
 const $=id=>document.getElementById(id),saveKey='playroom.ww.table.3',cfgKey='playroom.ww.cfg',pdf='https://www.alderac.com/wp-content/uploads/2025/04/WhirlingWitchcraft_BaseGame_Rulebook_Optimized.pdf';
@@ -149,22 +149,26 @@ const keyOf=(c,i)=>c.id<0?'w'+i:'c'+c.u;
 function snapshot(){
  const v=viewer(),s=g.phase,res=s==='result',open=['pick','dare','arc','brew','gift'].includes(s),o=open?AI.outlook(g,v):null,me=g.ps[v],R=(v+1)%g.n,L=(v+g.n-1)%g.n,send=add(me.pot,me.out);
  return {n:g.n,me:v,counts:me.count,hot:s==='arc'&&g.i===v?me.pending:null,labels:res?null:[g.ps[L].name+' から',g.ps[R].name+' へ'],seats:g.ps.map((p,i)=>({
-  name:p.name,bench:p.s,pot:res?zero():p.pot,out:p.out,circle:p.circle,use:o&&i===R?o.use:null,
+  name:p.name,short:nick(p),bench:p.s,pot:res?zero():p.pot,out:p.out,circle:p.circle,use:o&&i===R?o.use:null,
   inc:o&&i===v?o.send:o&&i===R&&s!=='pick'&&sum(send)?send:null,
   cards:p.cards.map(c=>({key:keyOf(c,i),c,used:!!c.used,ready:s==='brew'&&i===v&&g.i===v&&!p.done&&plans(p,c).length>0}))}))}
 }
 
 /* ------------------------------------------------------------------ the frame around the 3D table */
 function hud(chips,panel,cls=''){
- main(`<div class="hud ${cls}">${chips}<section class="panel paper">${panel}</section></div>`);if(cls!=='quiet')fit()
+ main(`<div class="hud ${cls}${table.boxed?' over':''}">${chips}<section class="panel paper">${panel}</section></div>`);if(cls!=='quiet')fit()
 }
-/* tell the table which part of the screen is free */
+/* tell the table which part of the screen is free. With four or five players on an upright phone the two boxes about the
+   neighbours lie on the table, right above them, and the row across is seen over them. */
 function fit(){
- const half=innerWidth*.5,box=q=>{const e=document.querySelector(q);return e&&e.getBoundingClientRect()},c=box('.chips'),h=box('.panel'),above=c&&c.left<half,side=h.left>=half-30,top=above?c.bottom:box('header').bottom;
- $('stage').style.setProperty('--dim',Math.round(above?c.bottom+34:innerHeight<521?66:92)+'px');
- table.insets({t:Math.round(top)+4,b:side?10:Math.round(innerHeight-h.top)+6,l:6,r:side?Math.round(innerWidth-h.left)+6:6})
+ const half=innerWidth*.5,box=q=>{const e=document.querySelector(q);return e&&e.getBoundingClientRect()},c=box('.chips'),h=box('.panel'),over=table.boxed,above=c&&!over&&c.left<half,side=h.left>=half-30,top=above?c.bottom:box('header').bottom;
+ $('stage').style.setProperty('--dim',Math.round(above?c.bottom+34:over||innerHeight<521?62:92)+'px');
+ table.insets({t:Math.round(top)+4,b:side?10:Math.round(innerHeight-h.top)+6,l:6,r:side?Math.round(innerWidth-h.left)+6:6,box:c&&over?Math.round(c.height):0})
 }
-addEventListener('resize',()=>{if(!table||!document.body.classList.contains('t3')||!document.querySelector('.panel'))return;fit();table.resize()});
+function stick(){ // on a very low screen the results leave no room for the boxes; the list below says the same
+ const c=document.querySelector('.over .chips'),a=c&&table.boxAt();if(!a)return;const h=c.offsetHeight;c.style.top=Math.round(a.y-h/2-c.parentNode.getBoundingClientRect().top)+'px';c.style.visibility=g.phase==='result'&&a.h<h-9?'hidden':''
+}
+addEventListener('resize',()=>{if(!table||!document.body.classList.contains('t3')||!document.querySelector('.panel'))return;const over=table.boxed;fit();table.resize();if(over!==table.boxed&&g&&!busy)render();else stick()});
 const head=(t,s='')=>`<div class="sectionhead"><h2>${t}</h2><small>${s}</small></div>`;
 const say=(t,html='',s='')=>hud('',head(t,s)+html,'quiet');
 const thinking=()=>say('CPUが考えています…','<p>ほかの魔女がレシピを選んでいます。</p>');
@@ -178,6 +182,12 @@ function chips(o){
  <button type="button" class="chip c${o.right%5}" data-a="look:${o.right}"><span class="who"><b>${nick(R)}</b><em>へ送る</em><u>空き</u><i>✧${sum(R.circle)}</i></span>
  <span class="line2">${o.room.map((n,t)=>`<span class="piece ${tight(n,t)?'tight':''}">${sym(t)}${n}</span>`).join('')}</span><span class="line3"><small>使わない</small>${no.length?no.map(t=>sym(t)).join(''):'なし'}</span></button></div>`
 }
+/* the same two boxes after the cauldrons have moved on: what came, what went, and what it was worth */
+function outcome(){
+ const v=viewer(),l=(v+g.n-1)%g.n,r=(v+1)%g.n,one=(i,seat,verb,to)=>{const x=g.ship[i],n=sum(x.overflow);return `<button type="button" class="chip c${seat%5}" data-a="look:${seat}"><span class="who"><b>${nick(g.ps[seat])}</b><em>${verb}</em><i>✧${sum(g.ps[seat].circle)}</i></span>
+ <span class="line2">${pieces(x.sent,'空の鍋')}</span><span class="line3 ${n?(to?'gain':'warn'):''}">${n?'あふれた'+pieces(x.overflow)+(to?'あなたに':'相手に')+n+'点':'あふれませんでした'}</span></button>`};
+ return `<div class="chips">${one(l,l,'から届いた')}${one(v,r,'へ送った',true)}</div>`
+}
 const fires=(p,c)=>c.marks.map((m,i)=>Math.floor((p.count[i]+m)/2)>Math.floor(p.count[i]/2)?i:-1).filter(i=>i>=0);
 function render3(){
  storeGame();const s=g.phase,p=now();
@@ -186,7 +196,7 @@ function render3(){
  if(g.mask){table.setHand(null,{instant:true});main(maskScreen(p,s));return}
  g.seen=g.h>1?g.i:undefined;const v=viewer();table.sync(snapshot(),hint||{});hint=null;
  if(s==='result'){
-  table.setHand(null);if(look===null){hud('',resultBody(),'end');table.show('home')}else{hud('',look==='all'?allBody():seatBody(look,null),'looking');table.show(look==='all'?'all':'seat',{seat:look})}return
+  table.setHand(null);if(look===null){hud(table.boxed?outcome():'',resultBody(),'end');table.show('home');stick()}else{hud('',look==='all'?allBody():seatBody(look,null),'looking');table.show(look==='all'?'all':'seat',{seat:look})}return
  }
  const o=AI.outlook(g,v);let html='',view=['home',{hand:s==='pick'}];
  if(s==='pick'&&p.random&&!sel)sel={j:0,flip:false};
@@ -198,7 +208,7 @@ function render3(){
   const c=p.hand[sel.j],d=sel.flip?rotate(c):c,f=fires(p,d);
   html=head(blank(d)?'アルカナだけのカード':plans(p,d).length?'すぐ使えます':'今は素材が足りません',f.length?'発動 '+f.map(i=>sym(i+5)).join(''):'')+`<p>${blank(d)?'調合はできません。3種のアルカナを2個ずつ得ます。':plans(p,d).length?'場に残り、毎ラウンド1回使えます。':'出しておくと場に残り、次の回から使えます。'}</p><div class="actions">${p.random?'':btn('unpick','もどす')}${canTurn(p,c)?btn('turn','⟲ 上下を入れ替える'):''}${btn('pick:'+sel.j+':'+(sel.flip?1:0),'これを出す　›','primary')}</div>`
  }
- else if(s==='pick')html=head('レシピを1枚選ぶ',!p.k&&!p.spent?btn('askredraw','手札を全交換','small'):p.k===12?btn('risk','ランダムに出す','small'):'')+`<p>手札をタップ。残り${p.hand.length-1}枚は、このあと${left().name}に渡ります。${g.round===1?'<br>隣の台をタップすると、近づいて見られます。':''}</p>`;
+ else if(s==='pick')html=`<div class="ask"><div><h2>レシピを1枚選ぶ</h2><p>残り${p.hand.length-1}枚は${left().name}に渡ります。</p></div>${!p.k&&!p.spent?btn('askredraw','手札を全交換','small'):p.k===12?btn('risk','ランダムに出す','small'):''}</div>${g.round===1?'<p class="tip">どの台も、タップすると近づいて見られます。</p>':''}`;
  else if(s==='arc'||s==='dare')html=head(labels[s],s==='dare'?'命知らず':'この回だけ')+arcanaBody(p)+`<div class="actions">${btn('undo','戻す','',!undo.length)}${btn('endArc',s==='dare'?'公開へ　›':'調合へ　›','primary')}</div>`;
  else if(s==='brew'){
   const ready=p.cards.some(c=>plans(p,c).length),out=add(p.pot,p.out),pts=sum(out.map((n,i)=>Math.max(0,n+right().s[i]-cap[i])));
@@ -208,7 +218,7 @@ function render3(){
   <div class="actions">${btn('undo','戻す','',!undo.length)}${btn('auto','おまかせ','',!ready)}${btn('finish','鍋を渡す　›','primary')}</div>`
  }
  else if(s==='gift')html=head('魔法陣へ移す','よろず魔女')+'<p>鍋に全種類がそろいました。1個を得点にできます。</p>'+choices('gift')+'<div class="actions">'+btn('gift:-1','使わずに渡す')+'</div>';
- hud(look===null?chips(o):'',html,look===null?'':'looking');table.show(...view);
+ hud(look===null?chips(o):'',html,look===null?'':'looking');table.show(...view);stick();
  if(sel&&s==='pick'&&look===null)table.choose(sel.j,sel.flip?rotate(p.hand[sel.j]):p.hand[sel.j])
 }
 function arcanaBody(p){
@@ -231,7 +241,7 @@ function seatBody(i,o){
 const allBody=()=>head('全員の場',btn('menu','中断','small')+btn('look:-1','もどる','small'))+g.ps.map((p,i)=>`<button type="button" class="seatrow c${i%5}" data-a="look:${i===viewer()?-1:i}"><b>${p.name}</b><span>${talent(p)}</span>${arcLine(p)}<i>✧${sum(p.circle)}</i></button>`).join('');
 function resultBody(){
  const w=g.win,win=w.length>0;
- return head(win?w.join('・')+(w.length>1?' の同時勝利！':' の勝利！'):'第 '+g.round+' ラウンドの結果',win?'魔法陣が完成':'✧5で勝ち')+`<div class="lines">${g.ship.map((x,i)=>{const p=g.ps[i];return `<div class="res c${i%5}"><b>${p.name}<small>→ ${target(g,i).name}</small></b><span>${pieces(x.sent,'空の鍋')}</span><strong>${sum(p.bonus)?'＋'+sum(p.bonus):''}</strong><i>✧${sum(p.circle)}</i></div>`}).join('')}</div>${win?'<p class="tip">得点 → 種類の多さ → 作業台の少なさの順で比べます。</p>':''}
+ return head(win?w.join('・')+(w.length>1?' の同時勝利！':' の勝利！'):'第 '+g.round+' ラウンドの結果',win?'魔法陣が完成':'✧5で勝ち')+`<div class="lines">${g.ship.map((x,i)=>{const p=g.ps[i];return `<div class="res c${i%5}"><b>${nick(p)}<small>→ ${nick(target(g,i))}</small></b><span>${pieces(x.sent,'空の鍋')}</span><strong>${sum(p.bonus)?'＋'+sum(p.bonus):''}</strong><i>✧${sum(p.circle)}</i></div>`}).join('')}</div>${win?'<p class="tip">得点 → 種類の多さ → 作業台の少なさの順で比べます。</p>':''}
  <div class="actions">${btn('menu','タイトル')}${btn(win?'again':'next',win?'もう一戦　›':'手札を左へ　›','primary')}</div>`
 }
 function scored(i,n){const q=table.where({type:'circle',seat:i}),e=document.createElement('div');e.className='plus';e.textContent='＋'+n;e.style.left=q.x+'px';e.style.top=q.y+'px';$('stage').append(e);setTimeout(()=>e.remove(),1500);chime([784,1175])}

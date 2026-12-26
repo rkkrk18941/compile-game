@@ -110,7 +110,7 @@ function resolve(g){
     const to=neighbor(g,i),guard=g.moves[to].guard;
     const {after,lost,saved}=receive(states[to].shelf,s.pot,guard);
     const combo=rainbow(s.pot),points=total(lost)*2+combo;
-    return {to,after,guard,lost,saved,points,combo,pot:s.pot,spell:s.cards.at(-1).name,
+    return {to,after,guard,lost,saved,points,combo,pot:s.pot,spell:s.cards[s.cards.length-1].name,
       chain:g.moves[i].steps.map(([j])=>s.cards[j].name)};
   });
   round.forEach((r,i)=>{
@@ -139,17 +139,19 @@ function help(practice){
   $('rules').hidden=practice;$('practice').hidden=!practice;
   $('help').showModal();$('help').scrollTop=0;
 }
-$('guide').onclick=()=>help(!board.hidden);
+$('guide').onclick=()=>help(true);
 $('read').onclick=()=>help(false);
 $('learn').onclick=()=>help(true);
 const button=(action,label,cls='',disabled=false,selected=null)=>'<button data-act="'+action+'" class="'+cls+'"'+(disabled?' disabled':'')+(selected===null?'':' aria-pressed="'+selected+'"')+'>'+label+'</button>';
 function setup(){
   board.hidden=true;home.hidden=false;board.innerHTML='';
+  party(n,h);
   const row=(text,id,choices,val)=>'<div class="setting"><b>'+text+'</b><div class="buttons">'+choices.map(([v,label])=>button(id+v,label,'',false,v===val)).join('')+'</div></div>';
   $('options').innerHTML=row('全席','n',[2,3,4,5].map(x=>[x,x]),n)+row('人間','h',Array.from({length:n},(_,i)=>[i+1,i+1]),h)+(h<n?row('CPU','l',difficulty.map((t,i)=>[i,t]),level):'');
   $('roster').textContent='人間 '+h+'人 ＋ CPU '+(n-h)+'人';
   const resumable=game&&game.mode!=='end';
   $('resume').innerHTML=resumable?button('resume','第'+(game.night+1)+'夜から再開　・　'+game.people.length+'人卓','gold'):'';
+  $('start').className=resumable?'secondary':'gold';
   $('start').textContent=resumable?'新しい対戦を始める':'対戦を始める';
 }
 home.addEventListener('click',e=>{
@@ -166,65 +168,92 @@ $('start').onclick=()=>{
   if(game&&game.mode!=='end'&&!confirm('保存中の対戦を終了し、新しい対戦を始めますか？'))return;
   begin()
 };
-const glyphs=['<path d="M13 1Q16 8 19 10C25 20 14 25 7 21Q0 16 8 7L9 12Q14 8 13 1Z"/>','<path d="M3 19Q-1 5 22 2Q23 22 6 21L16 10Z"/>','<path d="M12 1Q3 12 4 16A8 8 0 0 0 20 16Q21 12 12 1Z"/>'];
+$('config').onclick=()=>$('settings').showModal();
+$('ready').onclick=()=>$('settings').close();
+const face=(i,human)=>'<span aria-hidden="true" class="face f'+(i===0?0:i>=human?1+i-human:5-i)+'"></span>';
+function party(n,h){
+  const group=Array.from({length:n},(_,i)=>'<div>'+face(i,h)+'<span>'+(i<h?(h===1?'あなた':'P'+(i+1)):names[i-h])+'</span></div>').join('');
+  $('party').innerHTML=group;$('members').innerHTML=group;
+}
+const glyphs=[
+ '<path d="M13 1Q15 7 18 9C24 16 19 23 12 23Q1 22 4 12L7 7 8 12Q13 9 13 1Z"/><path fill="#ffe5a0" d="M13 11C14 15 20 19 12 22Q5 19 10 15L11 18Z"/>',
+ '<path d="M3 19Q-1 5 22 2Q23 22 6 21L16 10Z"/><path fill="#ecffba" d="M4 16Q3 7 19 4L9 10Z"/>',
+ '<path d="M12 1Q3 12 4 16A8 8 0 0 0 20 16Q21 12 12 1Z"/><path d="M7 17Q6 14 11 8" stroke="#dbffff" stroke-width="2" stroke-linecap="round" fill="none"/>'
+];
 const icon=c=>'<svg class="c'+c+'" role="img" aria-label="'+colors[c]+'" viewBox="0 0 24 24">'+glyphs[c]+'</svg>';
 const icons=arr=>arr.map(icon).join('');
-const stock=(arr,cap=false)=>'<span class="stock">'+arr.map((v,c)=>'<span>'+icon(c)+v+(cap?'<em>/4</em>':'')+'</span>').join('')+'</span>';
+const stock=(arr,cap=false,where='')=>'<span class="stock">'+arr.map((v,c)=>'<span class="v'+c+(cap&&v===4?' full':'')+'" '+(where?'id="'+where+c+'"':'')+'>'+icon(c)+v+(cap?'<em>/4</em>':'')+'</span>').join('')+'</span>';
+const short=(g,i)=>i<g.humans?g.people[i].name.replace('プレイヤー','P'):g.people[i].name.slice(4);
+const pos=(g,i)=>face(i,g.humans);
 function recipe(card,note){
-  return '<span class="tag">'+note+'</span><strong>'+card.name+'</strong><span class="formula">'+icons(card.cost)+'<i>→</i>'+icons(card.out)+'</span>';
+  const kind=types.indexOf(card.name.split('の').slice(1).join('の'));
+  return '<span class="art kind'+kind+'"><span class="painting"></span><span class="tag">'+note+'</span></span><strong>'+card.name+'</strong><span class="formula">'+icons(card.cost)+'<i>→</i>'+icons(card.out)+'</span>';
+}
+function seat(g,i,shelf,own){
+  return '<div class="seat '+(own?'self':'rival')+'"><div class="who">'+pos(g,i)+'<div><small>'+(own?'自分の棚':'送り先')+'</small><b>'+short(g,i)+'</b></div></div><div class="points">✦ '+g.people[i].score+' 点</div>'+stock(shelf,true,own?'rack':'enemy')+'</div>';
 }
 function play(g){
   const i=g.active,p=g.people[i],m=g.edit,s=preview(g,i,m),to=neighbor(g,i),from=neighbor(g,i,-1),target=g.people[to],chosen=m.pick>=0;
-  let out='<div class="row"><h2>'+p.name+' <small>'+p.score+'点</small></h2>'+button('tip','✦ おすすめ','link')+'</div>';
-  out+='<section class="mat"><div class="line"><b>送り先　'+target.name+'</b>'+stock(target.shelf,true)+'</div>';
-  out+='<div class="line"><b>自分の棚</b>'+stock(s.shelf,true)+'</div><div class="line kettle"><b>今夜の鍋　'+(rainbow(s.pot)?'3色 +2点':'')+'</b>'+stock(s.pot)+'</div></section>';
-  out+='<details><summary>全員の棚と得点　／　受取元は'+g.people[from].name+'</summary>'+g.people.map((q,j)=>'<div class="line"><b>'+q.name+'　'+q.score+'点</b>'+stock(q.shelf)+'</div><div class="muted">'+(q.book.map(b=>b.name).join('・')||'前夜の術なし')+'</div>').join('')+'</details>';
+  let out='<section class="scene '+(nights[g.night]<0?'reverse':'')+'"><div class="workshop"></div><span id="rim"></span>'+
+    seat(g,i,s.shelf,true)+seat(g,to,target.shelf,false)+'<div class="kettle">'+
+    (rainbow(s.pot)?'<b>✧ 3色 +2点 ✧</b>':'<b>鍋の中</b>')+stock(s.pot,false,'mix')+'</div></section>';
+  out+='<details class="others"><summary>受け取る相手　'+short(g,from)+'　<span>全員の棚と得点</span></summary>'+g.people.map((q,j)=>'<div class="line"><b>'+pos(g,j)+short(g,j)+'　'+q.score+'点</b>'+stock(q.shelf,true)+'</div><div class="muted">'+(q.book.map(b=>b.name).join('・')||'前夜の術なし')+'</div>').join('')+'</details>';
+  out+='<section class="hand"><div class="row"><h3>'+(chosen?'術をタップして調合':'今夜覚える術を1つ選ぶ')+'</h3>'+button('tip','✦ おすすめ','link')+'</div>';
   if(!chosen){
-    out+='<h3>1　今夜覚える術を1つ選ぶ</h3><p>左の星を使って、右の星を鍋に作ります。相手の棚で4個に近い色を狙うと得点のチャンス。</p><div class="cards">'+p.offer.map((card,k)=>button('pick'+k,recipe(card,apply(s,card,false)?'すぐ使える':'素材不足'),'card')).join('')+'</div>';
-    if(p.book.length)out+='<h3>今夜も使える術</h3><div class="cards">'+p.book.map((card,j)=>'<div class="card">'+recipe(card,j===0&&p.book.length===2?'今夜まで':'継続')+'</div>').join('')+'</div>';
-    return out;
+    out+='<div class="cards deal">'+p.offer.map((card,k)=>button('pick'+k,recipe(card,apply(s,card,false)?'すぐ使える':'素材不足'),'card')).join('')+'</div><p class="advice">左の星を使って右の星を作ります。相手の棚で4個に近い色が狙い目です。</p>';
+    if(!p.book.length)out+='<div class="hint"><h3 class="old">初夜の手引き</h3><p>'+icons([0,1,2])+' 鍋に3色そろうと <b>＋2点</b></p><p>相手の棚からあふれた星は 1個 <b>＋2点</b></p></div>';
+    if(p.book.length)out+='<h3 class="old">前夜から使える術</h3><div class="cards mini">'+p.book.map((card,j)=>'<div class="card">'+recipe(card,j===0&&p.book.length===2?'今夜まで':'継続')+'</div>').join('')+'</div>';
+    return out+'</section>';
   }
-  out+='<div class="row"><h3>2　術をタップして調合</h3>'+button('repick','選び直す','link')+'</div><div class="cards">';
+  out+='<div class="cards">';
   out+=s.cards.map((card,j)=>{
     const used=s.used.has(j),possible=apply(s,card,potFirst);
-    const note=used?(m.steps.findIndex(step=>step[0]===j)+1)+'手目　済':possible?(j===p.book.length?'新しい術':'使える'):'素材不足';
+    const note=used?(m.steps.findIndex(step=>step[0]===j)+1)+'手目・済':possible?(j===p.book.length?'新しい術':'使える'):'素材不足';
     return button('use'+j,recipe(card,note),'card'+(used?' used':''),used||!possible);
   }).join('')+'</div>';
-  out+='<div class="row"><div class="buttons">'+button('shelf','棚から優先','',false,!potFirst)+button('pot','鍋から優先','',false,potFirst)+'</div>'+button('undo','↶ 戻す','link',!m.steps.length)+'</div>';
-  out+='<h3>3　届いたら1個消す色を選ぶ</h3><div class="buttons">'+colors.map((v,c)=>button('guard'+c,icon(c)+v,'',false,m.guard===c)).join('')+'</div>';
+  out+='<div class="row tools">'+button('repick','選び直す','link')+'<div class="buttons">'+button('shelf','棚から優先','',false,!potFirst)+button('pot','鍋から優先','',false,potFirst)+'</div>'+button('undo','↶ 戻す','link',!m.steps.length)+'</div>';
+  out+='<div class="guard"><h3>守る色を選ぶ<small>届いた星を1個消す</small></h3><div class="buttons">'+colors.map((v,c)=>button('guard'+c,icon(c)+v,'',false,m.guard===c)).join('')+'</div></div>';
   const label=m.guard<0?'守る色を選んでください':target.name+'へ '+total(s.pot)+'個 渡す　'+(nights[g.night]>0?'→':'←');
-  return out+'<div class="dock">'+button('commit',label,'gold',m.guard<0)+'</div>';
+  return out+'<div class="dock">'+button('commit',label,'gold',m.guard<0)+'</div></section>';
 }
 function report(g,round){
-  return round.map((r,i)=>'<div class="transfer"><div class="row"><b>'+g.people[i].name+' → '+g.people[r.to].name+'</b><strong>+'+r.points+'点</strong></div><div class="line">'+stock(r.pot)+'<span>守り '+icon(r.guard)+(r.saved?'成功':'空振り')+'</span></div><div class="muted">'+(r.combo?'3色 +2点　':'')+'あふれ '+(total(r.lost)?r.lost.map((v,c)=>v?colors[c]+v:'').join(' '):'なし')+'　／　'+(r.chain.join(' → ')||'術なし')+'</div></div>').join('');
+  return round.map((r,i)=>'<div class="transfer"><div class="row"><b>'+pos(g,i)+short(g,i)+' → '+short(g,r.to)+'</b><strong>+'+r.points+'点</strong></div><div class="line">'+stock(r.pot)+'<span>守り '+icon(r.guard)+(r.saved?'成功':'空振り')+'</span></div><div class="muted">'+(r.combo?'3色 +2点　':'')+'あふれ '+(total(r.lost)?r.lost.map((v,c)=>v?colors[c]+v+' ':'').join(''):'なし')+'　／　'+(r.chain.join(' → ')||'術なし')+'</div></div>').join('');
 }
 function result(g){
-  const ranked=[...g.people].sort((a,b)=>b.score-a.score),end=g.mode==='end';
-  const title=end?ranked.filter(p=>p.score===ranked[0].score).map(p=>p.name).join('・')+'の優勝！':'鍋が届きました';
-  const ranking=ranked.map(p=>'<div class="line"><b>'+p.name+'</b>'+stock(p.shelf)+'<strong>'+p.score+'点</strong></div>').join('');
-  return '<h2>'+title+'</h2><div class="mat">'+ranking+'</div><h3>第'+(g.night+1)+'夜の受け渡し</h3>'+report(g,g.log.at(-1))+g.log.slice(0,-1).map((r,j)=>'<details><summary>第'+(j+1)+'夜の記録</summary>'+report(g,r)+'</details>').join('')+'<div class="dock">'+button(end?'again':'next',end?'同じ設定でもう一度':'次の夜へ','gold')+'</div>';
+  const ranked=[...g.people].sort((a,b)=>b.score-a.score),end=g.mode==='end',round=g.log[g.night];
+  const wins=ranked.filter(p=>p.score===ranked[0].score);
+  const title=end?wins.map(p=>p.name).join('・')+'の優勝！':'鍋が届きました';
+  const ranking=ranked.map((p,j)=>{
+    const i=g.people.indexOf(p);
+    return '<div class="line ranking"><b><i>'+(1+ranked.findIndex(q=>q.score===p.score))+'</i>'+pos(g,i)+short(g,i)+'</b>'+stock(p.shelf)+'<strong><small>+'+round[i].points+'</small> '+p.score+'点</strong></div>';
+  }).join('');
+  return '<section class="results '+(end?'final':'')+'"><div class="victory"><small>'+(end?'✦　FINAL RESULT　✦':'✧　第'+(g.night+1)+'夜　✧')+'</small>'+(end?'<div class="champ">'+wins.map(p=>pos(g,g.people.indexOf(p))).join('')+'</div>':'')+'<h2>'+title+'</h2></div><div class="mat">'+ranking+'</div><div class="row"><h3>第'+(g.night+1)+'夜の受け渡し</h3>'+button('replay','▷ 演出を再生','link')+'</div><div class="reports">'+report(g,round)+'</div>'+g.log.slice(0,-1).map((r,j)=>'<details><summary>第'+(j+1)+'夜の記録</summary><div class="reports">'+report(g,r)+'</div></details>').join('')+'<div class="dock">'+button(end?'again':'next',end?'同じ設定でもう一度':'次の夜へ','gold')+'</div></section>';
 }
 function render(top=false){
   home.hidden=true;board.hidden=false;
   const g=game;
-  let html='<div class="row"><small>星屑のまわし鍋　/　第'+(g.night+1)+'夜</small>'+button('exit','中断・設定','link')+'</div>';
-  html+='<div class="wind" aria-label="風向き">'+nights.map((v,j)=>'<span class="'+(g.night===j?'now':'')+'">'+(v===1?'→':'←')+'</span>').join('')+'</div>';
-  if(g.mode==='pass')html+='<section class="pass"><img src="cover.svg" alt=""><h2>'+g.people[g.active].name+'の番です</h2><p>端末を渡してから手札を開いてください。</p>'+button('show','手札を開く','gold')+'</section>';
+  let html='<div class="night"><b>第'+(g.night+1)+'夜</b><div class="wind" aria-label="風向き">'+nights.map((v,j)=>'<span class="'+(g.night===j?'now':'')+'">'+(v===1?'→':'←')+'</span>').join('')+'</div>'+button('exit',g.mode==='end'?'タイトルへ':'中断・設定','link')+'</div>';
+  if(g.mode==='pass')html+='<section class="pass">'+pos(g,g.active)+'<h2>'+g.people[g.active].name+'の番です</h2><p>端末を渡してから手札を開いてください。</p>'+button('show','手札を開く','gold')+'</section>';
   else html+=g.mode==='act'?play(g):result(g);
-  board.innerHTML=html;save();if(top)window.scrollTo(0,0)
+  board.innerHTML=html;save();if(top)window.scrollTo(0,0);
+  FX.refresh();
 }
 board.onclick=e=>{
   const a=e.target.closest('[data-act]')?.dataset.act;
   if(!a)return;
   const g=game,m=g.edit;
-  if(a==='exit'){setup();$('options').scrollIntoView({block:'center'});return}
-  if(a==='again'){begin();return}
+  if(a==='exit'){setup();window.scrollTo(0,0);FX.refresh();return}
+  if(a==='again'){n=g.people.length;h=g.humans;level=g.level;begin();return}
   if(a==='next'){advance(g);potFirst=false;render(true);return}
   if(a==='show'){g.mode='act';render(true);return}
+  if(a==='replay'){FX.flight(g);return}
   if(g.mode!=='act')return;
   if(a==='commit'){
-    commit(g);potFirst=false;render(true);return
+    commit(g);potFirst=false;render(true);
+    if(g.mode!=='pass')FX.flight(g);
+    return
   }
+  const old=preview(g,g.active,m);
   if(a==='tip')g.edit=plan(g,g.active,m.pick,2);
   if(a==='repick'){g.edit=blank();potFirst=false}
   if(a.startsWith('pick'))m.pick=+a[4];
@@ -233,5 +262,9 @@ board.onclick=e=>{
   if(a==='pot'||a==='shelf')potFirst=a==='pot';
   if(a.startsWith('guard'))m.guard=+a[5];
   render();
+  if(a.startsWith('use')||a==='tip')FX.brew(g,old,a==='tip');
+  if(a.startsWith('pick'))FX.choose(m.pick);
+  if(a.startsWith('guard'))FX.protect(m.guard);
 };
 setup();
+FX.init();

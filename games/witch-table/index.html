@@ -2,33 +2,49 @@
 <html lang="ja"><head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>ワーリング・ウィッチクラフト | PLAYROOM</title>
-<meta name="theme-color" content="#101c2b">
-<link rel="stylesheet" href="night.css?v=2">
+<title>星屑のまわし鍋｜ワーリング・ウィッチクラフト案内｜PLAYROOM</title>
+<meta name="theme-color" content="#0b1020">
+<link rel="preload" as="image" href="moon.webp">
+<link rel="prefetch" as="image" href="arcana.webp"><link rel="prefetch" as="image" href="atelier.webp"><link rel="prefetch" as="image" href="kettle.svg">
+<link rel="stylesheet" href="night.css?v=3">
 </head>
 <body>
-<header><a href="../">‹　ゲーム一覧</a><span>PLAYROOM</span><button id="guide">遊び方</button></header>
+<canvas id="magic" aria-hidden="true"></canvas>
+<header>
+<a href="../" class="back">‹ <span>ゲーム一覧</span></a>
+<span class="brand">✦　PLAYROOM　✦</span>
+<nav><button id="sound" aria-label="効果音" aria-pressed="false">音 OFF</button><button id="guide">遊び方</button></nav>
+</header>
 <main id="home">
 <section class="hero">
-<img src="cover.svg" alt="三日月の光を受けて泡立つ大鍋">
-<div><small>WHIRLING WITCHCRAFT</small>
-<h1><span>ワーリング・</span><wbr><span>ウィッチクラフト</span></h1>
-<p>鍋は右へ、手札は左へ。相手の作業台に入り切らない素材が、あなたの得点に。</p>
-<a class="gold" href="https://tabletopia.com/games/whirling-witchcraft" target="_blank" rel="noopener">原作を Tabletopia で遊ぶ　↗</a>
-<button class="link" id="read">原作の日本語ルールを読む　›</button>
-</div></section>
-<p class="caption">原作は2〜5人用。リンク先は英語の手動操作卓です。PC推奨。空席への自動参加は下の別ゲームで利用できます。</p>
-<section class="panel">
-<small>ORIGINAL GAME　/　端末交代・CPU対戦</small>
-<h2>星屑のまわし鍋</h2>
-<p>今夜は誰の鍋が届く？　風で変わる送り先を読み、3色の星を調合しよう。7夜で得点を競うオリジナルゲームです。</p>
+<div class="sky"></div>
+<div class="titlebox">
+<div class="eyebrow">ORIGINAL GAME</div>
+<h1>星屑<span>の</span><wbr>まわし鍋</h1>
+<div class="subtitle">S T A R D U S T　 K E T T L E</div>
+<p>星を調合し、風に乗せて隣へ。<br>相手の棚からあふれた星が、あなたの得点に。</p>
+<div class="party" id="party"></div>
+<button id="config" aria-haspopup="dialog"><span id="roster"></span><span>対戦設定　›</span></button>
 <div id="resume"></div>
-<div id="options"></div>
-<div class="row"><span id="roster"></span><button class="link" id="learn">遊び方　›</button></div>
 <button class="gold" id="start">対戦を始める</button>
+<button class="link" id="learn">✧　遊び方を読む　✧</button>
+</div>
 </section>
+<section class="original">
+<div><small>原作のご案内　｜　2〜5人</small><h2>ワーリング・ウィッチクラフト</h2><p>上のCPU対戦は独自ルールです。原作は英語の手動操作卓で遊べます。</p></div>
+<div class="refs"><a href="https://tabletopia.com/games/whirling-witchcraft" target="_blank" rel="noopener">原作を遊ぶ ↗</a><button id="read">日本語ルール</button><a href="https://www.alderac.com/wp-content/uploads/2025/04/WhirlingWitchcraft_BaseGame_Rulebook_Optimized.pdf" target="_blank" rel="noopener">公式PDF ↗</a></div>
+</section>
+<dialog id="settings">
+<form method="dialog"><button aria-label="閉じる">×</button></form>
+<small>STARDUST KETTLE</small><h2>対戦設定</h2>
+<p>空席にはCPUが入ります。複数人で遊ぶときは、1台の端末を順番に渡してください。</p>
+<div id="options"></div>
+<div id="members"></div>
+<button class="gold" id="ready">この設定で決定</button>
+</dialog>
 </main>
 <main id="table" hidden></main>
+<div id="flight" hidden><div id="film"></div><button id="skip">スキップ　≫</button></div>
 <dialog id="help"><form method="dialog"><button aria-label="閉じる">×</button></form>
 <article id="rules">
 <small>WHIRLING WITCHCRAFT</small>
@@ -68,4 +84,4 @@
 <p>CPUは他の人が確定した手を見ずに判断します。人が複数なら、手番の合間に端末を次の人に渡してください。対戦はこのブラウザに自動保存します。</p>
 </article>
 </dialog>
-<script src="brew.js?v=2"></script></body></html>
+<script src="fx.js?v=3"></script><script src="brew.js?v=3"></script></body></html>

@@ -1,0 +1,112 @@
+:root{color-scheme:dark;--ink:#fff2d4;--gold:#f6ce87;--muted:#b5c6d3;--green:#8ee4cb;--line:#365064;--bg:#101c2b}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:radial-gradient(ellipse at 50% 0,#223955 0,transparent 65%) fixed,var(--bg);color:var(--ink);font:15px/1.65 system-ui,"Noto Sans CJK JP",sans-serif;min-height:100vh}
+main,header{width:min(940px,94%);margin:auto}
+header,.row,.line,.setting,.buttons,.stock,.wind,.formula{display:flex;align-items:center;justify-content:space-between;gap:8px}
+header{height:60px;border-bottom:1px solid var(--line);margin-bottom:24px}
+header span,small{font-size:12px;letter-spacing:.14em;font-weight:750;color:var(--gold)}
+a,button{color:var(--green);font:inherit;font-weight:700;cursor:pointer;touch-action:manipulation;text-decoration:none}
+button{background:none;border:0;min-height:44px;padding:0 5px}
+:focus-visible{outline:3px solid #fff;outline-offset:3px}
+h1,h2,h3,p{margin:0}
+h1,h2{font-family:"Yu Mincho","Noto Serif CJK JP",serif;letter-spacing:.035em;line-height:1.35}
+h1{font-size:clamp(28px,3vw,36px);margin:9px 0 16px}
+h2{font-size:26px;margin:8px 0}
+h3{font-size:16px;margin:14px 0 9px}
+p{color:#d6dfe4;line-height:1.85;margin:6px 0 12px}
+.hero{display:grid;grid-template-columns:1.12fr 1fr;align-items:center;gap:30px}
+.hero img,.pass img{width:100%;border-radius:18px;border:1px solid #948366}
+.hero img{object-fit:cover;height:100%;max-height:360px}
+.gold{display:flex;align-items:center;justify-content:center;min-height:51px;width:100%;border-radius:12px;background:linear-gradient(#ffe7ab,#f2c376);color:#292130;box-shadow:inset 0 1px #fff3c7,0 3px #ab784b;font-weight:800;font-size:16px}
+button:disabled{opacity:.5;cursor:default}
+button.gold:disabled{background:#30485b;box-shadow:none;color:#fff;opacity:.78}
+@media(hover:hover){a:hover,button:enabled:hover{filter:brightness(1.15);text-decoration:underline}.card:enabled:hover{border-color:var(--green)}}
+.link,header a,header button{font-size:14px}
+.hero .link{display:block;margin:5px auto 0}
+.caption,.muted,.tag{color:var(--muted);font-size:13px}
+.caption{text-align:center;margin:18px auto 28px}
+.panel,#table{max-width:640px;margin:auto}
+.panel,.mat,.transfer,dialog{border:1px solid var(--line);border-radius:18px;background:#182a3d;box-shadow:0 10px 36px #09111b40}
+.panel{padding:clamp(16px,4vw,30px);margin-bottom:50px}
+.panel h2{color:var(--gold)}
+#resume:not(:empty){padding:6px 0 14px}
+.setting{margin-top:10px}
+.setting b{flex:0 0 55px}
+.buttons{flex:1;gap:6px}
+.buttons button{flex:1;display:flex;gap:5px;justify-content:center;align-items:center;padding:5px;background:#101f31;border-radius:10px;border:1px solid var(--line);color:#d3dfeb}
+.buttons button[aria-pressed=true]{background:#234b50;color:#b2ffe4;border-color:var(--green);box-shadow:inset 0 0 0 1px var(--green)}
+.panel .row{margin:9px 0}
+#roster{color:var(--gold);font-weight:bold}
+dialog{width:min(580px,95vw);max-height:87dvh;padding:20px;color:inherit;overscroll-behavior:contain}
+dialog::backdrop{background:#050b16ce}
+form{float:right;position:sticky;top:0;z-index:2}
+form button{background:#102133;border-radius:50%;width:44px;font-size:24px}
+article h3,article b,.transfer strong,.line strong{color:var(--gold)}
+article h3{border-top:1px solid var(--line);padding-top:14px}
+.example{border-left:3px solid var(--gold);padding:8px 12px;background:#112336}
+#table{padding-bottom:40px}
+#table h2{font-size:23px}
+.wind{gap:4px;margin:4px 0 10px}
+.wind span{flex:1;background:#213449;color:#a1b3c7;font-size:18px;text-align:center;border-radius:5px}
+.wind .now{background:var(--gold);color:#0e2033;font-weight:bold}
+.mat,.transfer{padding:6px 14px}
+.line{min-height:42px;gap:4px}
+.line+.line{border-top:1px solid var(--line)}
+.kettle{color:var(--green)}
+.stock{gap:12px;font-weight:750;line-height:1.5;font-variant-numeric:tabular-nums}
+.stock span{display:inline-flex;align-items:center;gap:3px;min-width:32px}
+em{font-size:12px;font-style:normal;font-weight:400;color:var(--muted)}
+svg{width:20px;height:20px;vertical-align:middle}
+.c0{fill:#ff9478}.c1{fill:#a7ea8e}.c2{fill:#7bcfff}
+details{padding:4px 6px;border-bottom:1px solid var(--line);font-size:14px}
+summary{cursor:pointer;color:var(--muted);padding:7px 0}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:5px 0 12px}
+.card{min-width:0;background:linear-gradient(145deg,#2a425b,#15263a);border:1px solid #b6a077;border-radius:12px;text-align:center;display:grid;gap:7px;align-content:center;padding:10px 2px;color:var(--ink)}
+.card strong{font:700 17px "Yu Mincho","Noto Serif CJK JP",serif}
+.card.used{opacity:.78;box-shadow:inset 0 0 24px #368677;border-color:var(--green)}
+.card.used .tag,.card:enabled .tag{color:var(--green)}
+.formula{justify-content:center;gap:0}
+.formula i{font-style:normal;padding:0 3px}
+#table .row .buttons{max-width:300px;font-size:14px}
+.dock{position:sticky;bottom:0;padding:16px 0 max(16px,env(safe-area-inset-bottom));background:linear-gradient(transparent,var(--bg) 25%)}
+.transfer{margin:9px 0;padding:12px 14px;animation:enter .32s ease-out}
+.transfer .line{font-size:14px}
+.pass{text-align:center;padding:22px 0}
+.pass img{width:min(350px,100%)}
+@keyframes enter{from{transform:translateY(8px);opacity:0}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+@media(max-width:730px){
+  header{height:48px;margin-bottom:12px}
+  .hero{display:block;text-align:center}
+  .hero img{display:block;max-height:235px;aspect-ratio:2;object-position:center 51%;margin-bottom:12px}
+  h1{font-size:clamp(19px,5.65vw,28px);margin:6px 0}
+  .hero p,.caption{text-align:left}
+  .caption{margin:6px 4px 20px}
+  .hero p,.panel p{font-size:14px}
+  .hero .gold{margin-top:13px}
+  .buttons{font-size:14px}
+  .setting b{flex-basis:38px;font-size:14px}
+  .mat,.transfer{padding:7px 10px}
+  .stock{gap:8px}.stock span{gap:2px}
+  .line,.transfer,.row{font-size:14px}
+  .cards{gap:5px}
+  .card{gap:6px;padding:10px 0}
+  .card strong{font-size:15px}
+  .formula svg{width:min(3.7vw,19px);height:19px}
+  .formula i{font-size:12px;padding:0 1px}
+  #table .row .buttons{max-width:77%;font-size:13px}
+  .wind{margin:0}
+  .row h3{margin:6px 0}
+  .tag{font-size:12px}
+  #table{padding-bottom:10px}
+}
+@media(max-width:385px){
+  .line,.transfer,.row,.setting,.buttons,.link,#roster{font-size:12px}
+  .stock{gap:5px}.stock svg{width:15px}
+  .gold{font-size:14px}
+  .mat,.transfer{padding:6px}
+  .buttons button{padding:3px}
+  h3{font-size:14px}
+  .card strong{font-size:14px}
+}

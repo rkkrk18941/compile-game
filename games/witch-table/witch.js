@@ -1,209 +1,31 @@
 'use strict';
-// B heart, W mandrake, R mushroom, U spider, G toad. One lower-case letter = one hybrid space.
-const types=['影の心臓','マンドレイク','キノコ','クモ','ヒキガエル'],letters='BWRUG',cap=[3,4,9,9,9],arc=['秘薬','カラス','魔術書'];
-const zero=()=>cap.map(()=>0),sum=x=>x.reduce((a,b)=>a+b,0),diff=(a,b)=>a.map((n,i)=>n-b[i]),add=(a,b)=>a.map((n,i)=>n+b[i]);
-const choose=a=>a[Math.floor(Math.random()*a.length)],copy=o=>JSON.parse(JSON.stringify(o));
-function shuffle(a){for(let i=a.length-1;i;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
-const powers=[
- ['見習い','01444','一度だけ、レシピを出す前に手札を全部捨て、4枚引き直せます。'],
- ['フェイに祝福されし者','10550','毎回、材料なしでマンドレイクとヒキガエルを作れます。','-:WG'],
- ['秘めしちから','00444','全種類を1個ずつ使い、好きな3個を作れます。使用後はこの能力を失います。','BWRUG:***'],
- ['カエル語使い','01219','ヒキガエル3個を好きな1個に変換。魔術書1個を持って開始します。','GGG:*'],
- ['ペテン師','11535','キノコ2個をヒキガエル2個に変換。手札を渡すたび、この調合の向きが反転します。','RR:GG'],
- ['クモの繰り手','00252','マンドレイク3個をクモ5個に変換できます。','WWW:UUUUU'],
- ['制御不能のちから','00222','毎回、研究前に同じ種類を3個取ります。あふれると左隣の得点に。心臓1個をマンドレイクとキノコに変換できます。','B:WR'],
- ['よろず魔女','11555','調合後に鍋に全種類があれば、好きな1個を自分の魔法陣に移せます。'],
- ['風おこし','00555','レシピを出すとき、どのカードも反転できます。'],
- ['魔術書学者','12333','各回1度、作業台や生成物のマンドレイク2個を使って追加の魔術書を発動できます。'],
- ['秘薬醸造家','02444','公開したカードの秘薬の記号1つにつき、作業台の好きな1個を鍋に移せます。'],
- ['千里眼','12444','最初の手札と毎回の補充上限が5枚になります。'],
- ['命知らず','01444','手札からランダムに1枚出すことを選べば、追加で好きなアルカナを1回使えます。']
-];
-// The 60 printed recipes, three per line in card-number order (the number also decides who acts first).
-// Read from photos of the real cards. input:output:arcana. P, C, S = potion, raven, spellbook.
-// '-' = blank side. A final ! allows rotating before reveal.
-const list=[
- 'BB:WUUGG:','-:-:PPCCSS','BWURG:BB:',        // 01 Secret Summoning, Lost Arcana (arcana only), Shadow Curse
- 'RR:RUGG:!','GG:GRUU:!','UU:UGRR:!',         // 04 Rite of Nature / Creatures / Growth
- '-:URG:CC','RRgg:B:SS','W:URG:PP!',          // 07 Void Storm (no input), Book of Midnight, Vortex Potion
- 'G:W:CPS','R:W:CPS','U:W:CPS',               // 10 Lore
- 'G:WR:CP','R:WU:PS','U:WG:CS',               // 13 Brew
- 't:UU:C!','r:GG:P!','g:RR:S!',               // 16 Fear / Love / Sleep Charm
- 'WG:Wr:CS','WU:Wt:CP','WR:Wg:PS',            // 19 Elixir of the Moon / Sun / Stars
- 'WW:RRR:','WW:UUU:','WW:GGG:',               // 22 Flood / Swarm / Tornado
- 'WUU:BGR:C','WRR:BGU:P','WGG:BRU:S',         // 25 Rune of Chaos / Shadow / Horror
- 'UGR:RGR:C!','UGR:GUG:P!','UGR:URU:S!',      // 28 Potion of Speed / ... / Stamina
- 'r:tR:C','t:gG:P','g:rU:S',                  // 31 Flask of Disguise / Dreams / Insight
- 'UU:RG:CP!','RR:UG:PS!','GG:RU:CS!',         // 34 Elixir of Wrath / Sorrow / Despair
- 'RU:W:CP!','GR:W:PS!','GU:W:CS!',            // 37 Phasing / Invisibility / Levitation Spell
- 'WU:B:C!','WR:B:P!','WG:B:S!',               // 40 Potion of Toothache / Backache / Headache
- 'WURG:BGG:C!','WURG:BUU:P!','WURG:BRR:S!',   // 43 Ritual of the Wind / Flame / Earth
- 'RRR:WUG:C','GGG:WRU:P','UUU:WGR:S',         // 46 Offering of Mushrooms / Frogs / Spiders
- 'U:UGR:CP','G:UGR:PS','R:UGR:CS',            // 49 Spell of Binding / Finding / Grinding
- 'W:WUU:C','W:WGG:P','W:WRR:S',               // 52 Crawling / Leaping / Poisonous Sorcery
- 'B:BRU:C','B:BGU:P','B:BGR:S',               // 55 Storm / Lava / River Incantation
- 'UU:WGG:C','GG:WRR:P','RR:WUU:S'             // 58 Summoning of Slime / Spores / Spiders
-];
-function parse(s,id){let [a,b,c='']=s.split(':');return {id,a:a.replace('-',''),b:b.replace('-',''),marks:Array.from('PCS',x=>c.split(x).length-1),rev:c.includes('!'),flip:false}}
-const deck=list.map((s,i)=>parse(s,i+1));
-function rotate(c){return {...c,a:c.b,b:c.a,flip:!c.flip}}
-const blank=c=>!c.a&&!c.b,canTurn=(p,c)=>!blank(c)&&(c.rev||p.k===8);
-const options=x=>({r:'RU',g:'UG',t:'RG','*':letters}[x]||x).split('').map(v=>letters.indexOf(v));
-function expand(str){
- let variants=[zero()];
- for(const ch of str){
-  let map=new Map();
-  for(const v of variants)for(const i of options(ch)){let next=v.slice();next[i]++;map.set(next.join(),next)}
-  variants=Array.from(map.values());
- }
- return variants
-}
-function plans(p,c){
- if(c.used||blank(c))return [];
- let states=[{s:p.s.slice(),out:p.out.slice(),stock:zero()}];
- for(const ch of c.a){
-  const map=new Map();
-  for(const v of states)for(const i of options(ch))for(const src of ['s','out','stock']){
-   if(src==='stock'?c.id===-9||!p.book[i]:v[src][i]===0)continue;
-   const z={...v,[src]:v[src].slice()};z[src][i]+=src==='stock'?1:-1;
-   map.set(z.s.join()+':'+z.out.join(),z)
-  }
-  states=Array.from(map.values());
-  if(!states.length)return []
- }
- const outs=expand(c.b);
- return states.flatMap(v=>outs.map(gain=>({...v,gain})))
-}
-function use(p,c,v){
- p.s=v.s;p.out=add(v.out,v.gain);
- c.used=true;
- if(c.id===-2){p.spent=true;p.cards=p.cards.filter(t=>t!==c)}
-}
-function create(n,h,advanced){
- const pool=shuffle(Array.from({length:12},(_,i)=>i+1));
- const ps=Array.from({length:n},(_,i)=>({name:i<h?(h===1?'あなた':'プレイヤー'+(i+1)):'CPU '+(i-h+1),cpu:i>=h,choice:advanced?pool.splice(0,2):[0],k:0,s:zero(),circle:zero(),hand:[],cards:[],count:[0,0,0],spent:false}));
- const game={n,h,advanced,ps,round:1,draw:shuffle(copy(deck)),discard:[],refill:0};
- if(!advanced)ps.forEach(p=>setup(p,0));
- return game
-}
-function setup(p,k){p.k=k;p.s=Array.from(powers[k][1],Number);if(k===3)p.count[2]++;if(powers[k][3])p.cards.push(parse(powers[k][3],-k))}
-function deal(g,p){
- while(p.hand.length<(p.k===11?5:4)){
-  if(!g.draw.length){g.draw=shuffle(g.discard.length?g.discard.splice(0):copy(deck));if(g.draw.length===60)g.refill++}
-  p.hand.push(g.draw.pop())
- }
-}
-function fresh(g){
- for(const p of g.ps){
-  deal(g,p);p.out=zero();p.pot=zero();p.book=zero();p.pending=[0,0,0];p.cards.forEach(c=>c.used=false);
-  p.picked=null;p.random=false;p.extra=false;p.bonus=zero();p.scholar=false;p.brewer=0;p.forced=-1;p.raven=0;
- }
-}
-function insert(p,sender,v){
- const over=v.map((n,i)=>Math.max(0,n+p.s[i]-cap[i]));
- p.s=diff(add(p.s,v),over);sender.circle=add(sender.circle,over);sender.bonus=add(sender.bonus,over);return over
-}
-function force(g,i,t){let v=zero();v[t]=3;g.ps[i].forced=t;insert(g.ps[i],g.ps[(i+g.n-1)%g.n],v)}
-function redraw(g,p){g.discard.push(...p.hand.splice(0));deal(g,p);p.spent=true}
-function selectCard(p,j,flip=false){const c=p.hand.splice(j,1)[0];p.picked=flip&&canTurn(p,c)?rotate(c):c}
-function reveal(p){
- const c=p.picked;p.cards.push(c);
- p.pending=c.marks.map((m,i)=>Math.floor((p.count[i]+m)/2)-Math.floor(p.count[i]/2));
- p.count=add(p.count,c.marks);p.brewer=p.k===10?c.marks[0]:0;p.extra=false;
-}
-function power(p,i,t){
- if(i===0)p.pot[t]++;
- if(i===1)p.s[t]--;
- if(i===2)p.book[t]=1;
- if(i===3){p.s[t]--;p.pot[t]++;p.brewer--}
- if(i===4){p.pot[t]--;p.circle[t]++;p.bonus[t]++}
-}
-function collect(p){p.pot=add(p.pot,p.out);p.out=zero()}
-const score=p=>[sum(p.circle),p.circle.filter(Boolean).length,-sum(p.s)];
-function compare(p,q){const a=score(p),b=score(q);return b[0]-a[0]||b[1]-a[1]||b[2]-a[2]}
-function settle(g){
- const ps=g.ps;
- g.ship=ps.map((p,i)=>{const r=ps[(i+1)%g.n];const overflow=insert(r,p,p.pot);return {sent:p.pot,overflow,other:diff(p.bonus,overflow)}});
- const top=ps.slice().sort(compare)[0];
- g.win=sum(top.circle)>=5?ps.filter(p=>!compare(p,top)).map(p=>p.name):[];
- g.phase='result'
-}
-function pass(g){
- const hands=g.ps.map(p=>p.hand);
- g.ps.forEach((p,i)=>{p.hand=hands[(i+1)%g.n];if(p.k===4)p.cards[0]=rotate(p.cards[0])});
- g.round++;fresh(g)
-}
-// CPU uses only its own cards and visible workbenches. Score the next recipe against the receiving shelf.
-function value(v,q){
- return v.reduce((z,n,i)=>z+n*(.68+2.1/cap[i]+q.s[i]/cap[i])+4.1*Math.max(0,n+q.s[i]-cap[i]),0)
-}
-function best(xs,fn){let max=-Infinity,out;for(const x of xs){const a=fn(x);if(a>max){out=x;max=a}}return out}
-const all=[0,1,2,3,4],one=i=>all.map(t=>+(t===i)),target=(g,i)=>g.ps[(i+1)%g.n];
-function available(p,c,limit=120){
- let z=plans(p,c);if(z.length>limit)z=shuffle(z).slice(0,limit);return z
-}
-function rate(p,q,v){
- const room=diff(p.s,v.s).reduce((a,n,i)=>a+n*(p.s[i]/cap[i]-.51),0);
- return value(add(add(v.out,v.gain),p.pot),q)-value(add(p.out,p.pot),q)+room
-}
-function strategy(p,q,hand=p.hand){
- const xs=hand.flatMap((c,j)=>(canTurn(p,c)?[c,rotate(c)]:[c]).map(card=>({card,j})));
- return best(xs,({card:c})=>{
-  let marks=c.marks.reduce((a,n,i)=>a+(n>0?(n+p.count[i]%2>=2?[4,1.4,1.7][i]:.65):0),0);
-  return marks+Math.max(-.6,...available(p,c).map(v=>rate(p,q,v)))+.11*c.b.length+Math.random()*.3
- })
-}
-function cpuPick(g,p,q){
- if(p.k===0&&!p.spent&&p.hand.every(c=>!blank(c)&&!plans(p,c).length&&!(c.rev&&plans(p,rotate(c)).length)))redraw(g,p);
- p.random=p.k===12&&Math.random()<.76;
- const a=strategy(p,q,p.random?[choose(p.hand)]:p.hand);
- selectCard(p,p.random?p.hand.findIndex(c=>c.id===a.card.id):a.j,a.card.flip)
-}
-function cpuArc(p,q){
- const attack=()=>best(all,i=>value(add(p.pot,one(i)),q));
- if(p.extra)p.pending[0]++;
- for(let j=0;j<p.pending[0];j++)power(p,0,attack());
- while(p.brewer&&sum(p.s))power(p,3,best(all.filter(i=>p.s[i]),i=>value(add(p.pot,one(i)),q)));
- for(let j=0;j<p.pending[1]*2;j++){
-  const i=best(all,t=>p.s[t]/cap[t]);if(p.s[i]/cap[i]>.56)power(p,1,i)
- }
- for(let j=0;j<p.pending[2];j++)power(p,2,best(all,i=>p.book[i]?-1:p.cards.reduce((a,c)=>a+Array.from(c.a).filter(ch=>options(ch).includes(i)).length,0)/(1+p.s[i])));
- p.pending=[0,0,0];p.extra=false;p.brewer=0
-}
-function suggestion(p,q){
- const a=p.cards.flatMap(c=>available(p,c).map(v=>({c,v,rank:rate(p,q,v)+Math.random()*.05})));
- return best(a,x=>x.rank)
-}
-function automate(p,q){
- if(p.k===9&&!p.scholar){
-  const v=plans(p,spell)[0],missing=all.find(t=>t!==1&&!p.book[t]&&!p.s[t]&&p.cards.some(c=>c.a.includes(letters[t])));
-  if(v&&missing!=null){p.scholar=true;p.s=v.s;p.out=v.out;p.book[missing]=1}
- }
- for(let j=0;j<64;j++){
-  const a=suggestion(p,q);if(!a||a.rank<0)break;use(p,a.c,a.v)
- }
-}
-const spell=parse('WW:',-9);
-// UI
-const $=id=>document.getElementById(id), saveKey='playroom.ww.table.2', pdf='https://www.alderac.com/wp-content/uploads/2025/04/WhirlingWitchcraft_BaseGame_Rulebook_Optimized.pdf';
-let g=null,cfg={n:4,h:1,advanced:false},undo=[],focusBefore,variations=[],delta=0,audio=null,sound=false;
+/* ワーリング・ウィッチクラフト — the page: title screen, the phases of a round, and what is written around the table.
+   engine.js has the rules, ai.js the CPU players, scene.js the 3D table. Where 3D cannot run, the same page draws a flat table. */
+const VER='20261227a';
+const {types,cap,arc,powers,zero,sum,diff,add,copy,shuffle,rotate,blank,canTurn,options,plans,use,create,setup,fresh,force,redraw,selectCard,reveal,power,collect,score,settle,pass,target,spell,all}=WW,AI=WWAI;
+AI.useModels(Object.fromEntries(Object.entries(WWMODELS).map(([n,m])=>[n,m.map(w=>Float64Array.from(w,x=>x/100))])));
+const $=id=>document.getElementById(id),saveKey='playroom.ww.table.3',cfgKey='playroom.ww.cfg',pdf='https://www.alderac.com/wp-content/uploads/2025/04/WhirlingWitchcraft_BaseGame_Rulebook_Optimized.pdf';
+const LEVEL_NOTE=['','思いつきで選びます。初めての人向けです。','その場でいちばん良さそうな手を選びます。','レシピのつなげ方を全部調べて選びます。','両隣の動きまで読んで選びます。','この先を何百通りも試してから選びます。'];
+let g=null,cfg={n:4,h:1,advanced:false,level:2},undo=[],focusBefore,variations=[],warned=false,audio=null,sound=false;
+try{const c=JSON.parse(localStorage.getItem(cfgKey));if(c&&c.n>1&&c.n<6&&c.h>0&&c.h<=c.n)cfg={...cfg,...c,level:Math.min(5,Math.max(1,c.level||2))}}catch{}
+
+/* ------------------------------------------------------------------ small pieces of HTML */
 const btn=(a,t,cls='',disabled=false)=>`<button type="button" class="${cls}" data-a="${a}" ${disabled?'disabled':''}>${t}</button>`;
 const sym=(i,s='')=>`<i class="ico ${s} ${i>=5?'sig':''}" style="background-position:${i>=5?(i-5)*50:i*25}% center" title="${i>=5?arc[i-5]:types[i]}" role="img" aria-label="${i>=5?arc[i-5]:types[i]}"></i>`;
 const pieces=(v,empty='なし')=>v.map((n,i)=>n?`<span class="piece">${sym(i)}${n}</span>`:'').join('')||`<span class="muted">${empty}</span>`;
 const translated=(s,none)=>Array.from(s,c=>c==='*'?'<b class="wild">？</b>':`<span class="unit">${options(c).map(i=>sym(i)).join('<em>／</em>')}</span>`).join('')||'<small>'+none+'</small>';
 const mark=c=>c.marks.map((m,i)=>m&&sum(c.marks)>3?'<em>'+m+'</em>'+sym(i+5):sym(i+5).repeat(m)).join('');
 function recipe(c,action,sub='',disabled=false){
- let src=c.id<0?'固有':String(c.id).padStart(2,'0');
- let body=blank(c)?'<small>レシピなし</small>':`<span>${translated(c.a,'無料')}</span><span class="arrow" aria-label="から作る"></span><span>${translated(c.b,'なし')}</span>`;
- let inside=`<span class="cardtop"><b>${src}</b><span>${mark(c)}</span></span><span class="scroll">${body}</span><span class="cardfoot">${sub}</span>`;
+ const src=c.id<0?'固有':String(c.id).padStart(2,'0');
+ const body=blank(c)?'<small>レシピなし</small>':`<span>${translated(c.a,'無料')}</span><span class="arrow" aria-label="から作る"></span><span>${translated(c.b,'なし')}</span>`;
+ const inside=`<span class="cardtop"><b>${src}</b><span>${mark(c)}</span></span><span class="scroll">${body}</span><span class="cardfoot">${sub}</span>`;
  return action?btn(action,inside,'card'+(c.used?' done':''),disabled):'<div class="card">'+inside+'</div>'
 }
-const readSave=()=>{try{let o=JSON.parse(localStorage.getItem(saveKey));return o&&o.ps&&o.n===o.ps.length?o:null}catch{return null}};
-function storeGame(){try{localStorage.setItem(saveKey,JSON.stringify(g))}catch{if(!delta++){notice('この端末では自動保存できません')}}}
-function main(html,reset=false){
- $('main').innerHTML=html;$('brand').textContent=g?'第 '+g.round+' ラウンド':'✦　PLAYROOM　✦';
- if(reset)window.scrollTo(0,0);
-}
+/* a recipe on one line */
+const short=c=>`<span class="lc"><b>${String(c.id).padStart(2,'0')}</b>${blank(c)?'アルカナだけ':translated(c.a,'無料')+'<u>→</u>'+translated(c.b,'なし')}<span>${mark(c)}</span></span>`;
+const readSave=()=>{try{const o=JSON.parse(localStorage.getItem(saveKey));return o&&o.ps&&o.n===o.ps.length?o:null}catch{return null}};
+function storeGame(){try{localStorage.setItem(saveKey,JSON.stringify(g))}catch{if(!warned){warned=true;notice('この端末では自動保存できません')}}}
+function main(html,reset=false){$('main').innerHTML=html;$('brand').textContent=g?'第 '+g.round+' ラウンド':'✦　PLAYROOM　✦';if(reset)window.scrollTo(0,0)}
 function modal(html,wide=false){
  if($('shroud').hidden)focusBefore=document.activeElement;
  $('shroud').hidden=false;document.body.classList.add('locked');
@@ -212,57 +34,7 @@ function modal(html,wide=false){
 function closeDialog(){$('shroud').hidden=true;document.body.classList.remove('locked');if(focusBefore&&focusBefore.isConnected)focusBefore.focus({preventScroll:true})}
 let toastTimer;
 function notice(t){$('toast').textContent=t;$('toast').className='on';clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').className='',1800)}
-function home(){
- g=null;
- const x=readSave(),seg=(a,n,min,v)=>Array.from({length:n-min+1},(_,i)=>btn(a+':'+(i+min),i+min,v===i+min?'sel':'')).join('');
- main(`<div class="landing"><div class="jacket"><img width="666" height="636" src="jacket.webp" alt="WHIRLING WITCHCRAFT"><div class="embers"></div></div>
- <section class="setup paper"><small>WHIRLING WITCHCRAFT　／　非公式版</small>
- <h1>ワーリング・<wbr>ウィッチクラフト</h1>
- <p>右隣の作業台から素材をあふれさせて、<br>魔法陣に5個集めよう。</p>
- ${x?btn('resume','続きから　·　第'+x.round+'ラウンド','primary full'):''}
- <div class="field"><b>全員の席数</b><div class="seg">${seg('n',5,2,cfg.n)}</div></div>
- <div class="field"><b>人間の人数</b><div class="seg">${seg('h',cfg.n,1,cfg.h)}</div></div>
- <div class="field"><b>魔女カード</b><div class="seg">${btn('basic','見習い',cfg.advanced?'':'sel')}${btn('adv','上級',cfg.advanced?'sel':'')}</div></div>
- <div class="prompt">${cfg.advanced?'12種の魔女から各自2枚引き、1枚を選択。':'全員が見習い。1度だけ手札を交換できます。'}</div>
- ${btn('start',(x?'新しく始める':'対戦開始')+'　›　'+cfg.h+'人 ＋ CPU '+(cfg.n-cfg.h)+'人',x?'full':'primary full')}
- <div class="fine">${cfg.h>1?'同じ端末で交代します。':''}レシピは原作の60枚です。 ${btn('guide','詳細','text')}</div>
- </section></div><footer><nav><a href="${pdf}" target="_blank" rel="noopener">公式説明書 PDF ↗</a><a href="https://tabletopia.com/games/whirling-witchcraft" target="_blank" rel="noopener">Tabletopia ↗</a><a href="stardust.html">星屑のまわし鍋 ›</a></nav>Game by Erik Andersson Sundén　·　Illustration by Weberson Santiago<br>© 2021 Alderac Entertainment Group</footer>`)
-}
-const now=()=>g.ps[g.i],right=()=>target(g,g.i),left=()=>g.ps[(g.i+g.n-1)%g.n];
-const labels={dare:'公開前の追加効果',witch:'魔女を選ぶ',force:'作業台に3個追加',pick:'レシピを1枚選ぶ',arc:'アルカナを使う',brew:'素材を調合する',gift:'魔法陣へ移す',result:'鍋の受け渡し'};
-function phase(name){
- g.phase=name;g.queue=g.ps.map((_,i)=>i);
- if(['arc','brew'].includes(name))g.queue.sort((i,j)=>g.ps[i].picked.id-g.ps[j].picked.id||i-j);
- advance()
-}
-function advance(){
- undo=[];
- while(g.queue.length){
-  g.i=g.queue.shift();const p=now(),q=right();
-  if(g.phase==='force'&&p.k!==6)continue;
-  if(g.phase==='dare'&&!p.random)continue;
-  if(g.phase==='arc'&&!p.extra&&!p.brewer&&!sum(p.pending))continue;
-  if(g.phase==='dare')p.extra=true;
-  if(!p.cpu){g.mask=g.h>1;render(true);return}
-  if(g.phase==='witch')setup(p,choose(p.choice));
-  if(g.phase==='force')force(g,g.i,best(all,t=>p.s[t]+3<=cap[t]?cap[t]-p.s[t]+Math.random():-99));
-  if(g.phase==='pick')cpuPick(g,p,q);
-  if(g.phase==='dare'){power(p,0,best(all,t=>value(one(t),q)));p.extra=false}
-  if(g.phase==='arc')cpuArc(p,q);
-  if(g.phase==='brew'){automate(p,q);collect(p);if(p.k===7&&p.pot.every(Boolean))power(p,4,best(all,t=>cap[t]-q.s[t]))}
- }
- if(g.phase==='witch'){fresh(g);phase('force')}
- else if(g.phase==='force')phase('pick');
- else if(g.phase==='pick')phase('dare');
- else if(g.phase==='dare'){g.ps.forEach(reveal);phase('arc')}
- else if(g.phase==='arc')phase('brew');
- else {settle(g);g.mask=false;render(true);showFlight()}
-}
-function begin(){closeDialog();g=create(cfg.n,cfg.h,cfg.advanced);if(g.advanced)phase('witch');else {fresh(g);phase('force')}}
-function board(p,compact=false){
- return `<div class="board ${compact?'mini':''}"><div class="score"><b>${p.name}</b><span class="circle">✧ ${sum(p.circle)} / 5</span></div>
- ${all.map(i=>`<div class="row">${sym(i)}<span class="cubes col${i}">${Array.from({length:cap[i]},(_,j)=>'<i class="'+(j<p.s[i]?'lit':'')+'"></i>').join('')}</span><b>${p.s[i]}<small>/${cap[i]}</small></b></div>`).join('')}</div>`
-}
+const choices=(a,off=()=>false)=>'<div class="choices">'+all.map(i=>btn(a+':'+i,sym(i)+'<small>'+types[i]+'</small>','',off(i))).join('')+'</div>';
 function portrait(k){
  const j=({11:1,8:2,7:3,10:4,12:5,6:6,4:7,9:8})[k];
  if(k===0)return '<img class="portrait" src="apprentice.webp" alt="">';
@@ -271,29 +43,242 @@ function portrait(k){
  return '<i class="portrait" style="background-image:url(portraits.webp);background-size:'+1056/size*100+'% auto;background-position:'+((j-.5)*132-size/2)/(1056-size)*100+'% center"></i>'
 }
 const talent=p=>powers[p.k][0]+(p.spent?'（使用済）':'');
-const arcLine=p=>`<div class="counts">${p.count.map((v,i)=>`<span>${sym(5+i)}${v}${p.pending[i]&&g.phase==='arc'?' ✦':''}</span>`).join('')}</div>`;
+const arcLine=p=>`<span class="counts">${p.count.map((v,i)=>`<span>${sym(5+i)}${v}${p.pending[i]&&g.phase==='arc'?' ✦':''}</span>`).join('')}</span>`;
+
+/* ------------------------------------------------------------------ title screen */
+function home(){
+ run++;g=null;busy=false;stage(false);
+ const x=readSave(),seg=(a,vs,v)=>vs.map(([k,t])=>btn(a+':'+k,t,v===k?'sel':'')).join(''),upto=(a,b)=>Array.from({length:b-a+1},(_,i)=>[a+i,a+i]),cpus=cfg.n-cfg.h;
+ try{localStorage.setItem(cfgKey,JSON.stringify(cfg))}catch{}
+ main(`<div class="landing"><div class="jacket"><img width="666" height="636" src="jacket.webp" alt="WHIRLING WITCHCRAFT"><div class="embers"></div></div>
+ <section class="setup paper"><small>WHIRLING WITCHCRAFT　／　非公式版</small>
+ <h1>ワーリング・<wbr>ウィッチクラフト</h1>
+ <p>右隣の作業台から素材をあふれさせて、<br>魔法陣に5個集めよう。</p>
+ ${x?btn('resume','続きから　·　第'+x.round+'ラウンド','primary full'):''}
+ <div class="field"><b>全員の席数</b><div class="seg">${seg('n',upto(2,5),cfg.n)}</div></div>
+ <div class="field"><b>人間の人数</b><div class="seg">${seg('h',upto(1,cfg.n),cfg.h)}</div></div>
+ <div class="field"><b>魔女カード</b><div class="seg">${seg('adv',[[0,'見習い'],[1,'上級']],+cfg.advanced)}</div></div>
+ ${cpus?`<div class="field levels"><b>CPUの強さ</b><div class="seg">${seg('level',AI.LEVELS.slice(1).map((t,i)=>[i+1,t]),cfg.level)}</div></div>`:''}
+ <div class="prompt">${cpus?'<b>CPU '+AI.LEVELS[cfg.level]+'</b>　'+LEVEL_NOTE[cfg.level]+'<br>':''}${cfg.advanced?'魔女は12種から各自2枚引き、1枚を選びます。':'全員が見習い。1度だけ手札を交換できます。'}</div>
+ ${btn('start',(x?'新しく始める':'対戦開始')+'　›　'+cfg.h+'人'+(cpus?' ＋ CPU '+cpus+'人':''),x?'full':'primary full')}
+ <div class="fine">${cfg.h>1?'同じ端末で交代します。':''}レシピは原作の60枚です。 ${btn('guide','詳細','text')}</div>
+ </section></div><footer><nav><a href="${pdf}" target="_blank" rel="noopener">公式説明書 PDF ↗</a><a href="https://tabletopia.com/games/whirling-witchcraft" target="_blank" rel="noopener">Tabletopia ↗</a><a href="stardust.html">星屑のまわし鍋 ›</a></nav>Game by Erik Andersson Sundén　·　Illustration by Weberson Santiago<br>© 2021 Alderac Entertainment Group</footer>`);
+ wantTable()
+}
+
+/* ------------------------------------------------------------------ the 3D table, loaded while the title screen is up */
+let table=null,flat=false,loading=null;
+function wantTable(){
+ if(table||flat||loading)return loading;
+ return loading=import('./scene.js?v='+VER).then(m=>m.createTable($('stage'),{onTap:tapped,onScore:scored,still:window.WW_STILL})).then(t=>{table=t;loading=null},e=>{console.warn('3D table not available',e);flat=true;loading=null})
+}
+function stage(on){document.body.classList.toggle('t3',!!(on&&table));$('stage').hidden=!(on&&table);if(!table)return;if(on)table.start();else{table.stop();table.reset()}}
+
+/* ------------------------------------------------------------------ the CPU. The strongest one thinks in a worker while the person is still choosing. */
+let worker=null,jobNo=0,think={};const jobs=new Map();
+function ask(what,i,o={}){
+ const lv=g.level||2,m=AI.mask(g,i),here=ms=>AI.decide(what,m,i,lv,ms?{...o,ms}:o);
+ if(lv<5||what!=='pick')return here();
+ if(worker===null){try{worker=new Worker('cpu-worker.js?v='+VER);worker.onmessage=e=>{const j=jobs.get(e.data.id);if(j){jobs.delete(e.data.id);j(e.data.act)}};worker.onerror=()=>{worker=false;for(const j of jobs.values())j(null);jobs.clear()}}catch{worker=false}}
+ if(!worker)return here(220);
+ return new Promise(done=>{const id=++jobNo;jobs.set(id,done);worker.postMessage({id,what,m,i,level:lv,o});setTimeout(()=>{if(jobs.delete(id))done(null)},9000)}).then(a=>a||here(220))
+}
+
+/* ------------------------------------------------------------------ the phases of a round */
+const now=()=>g.ps[g.i],right=()=>target(g,g.i),left=()=>g.ps[(g.i+g.n-1)%g.n];
+const labels={dare:'公開前の追加効果',witch:'魔女を選ぶ',force:'作業台に3個追加',pick:'レシピを1枚選ぶ',arc:'アルカナを使う',brew:'素材を調合する',gift:'魔法陣へ移す',result:'鍋の受け渡し'};
+let run=0,busy=false,hint=null,sel=null,look=null,shown=0;
+const calm=()=>!!window.WW_STILL||matchMedia('(prefers-reduced-motion: reduce)').matches,wait=ms=>new Promise(r=>setTimeout(r,calm()?0:ms));
+function begin(){closeDialog();g=create(cfg.n,cfg.h,cfg.advanced);g.level=cfg.level;shown=0;return enter()}
+async function enter(){ // from the title screen into a game
+ if(loading){const r=++run;main('<div class="pass paper"><h2>卓を用意しています…</h2></div>',true);await loading;if(r!==run||!g)return}
+ stage(true);hint={instant:true};undo=[];sel=look=null;busy=false;
+ if(g.phase){if(g.h>1&&g.phase!=='result')g.mask=true;if(g.phase==='pick')prepare();return render(true)}
+ if(g.advanced)return phase('witch');
+ fresh(g);return phase('force')
+}
+function phase(name){
+ g.phase=name;g.queue=g.ps.map((_,i)=>i);sel=look=null;
+ if(name==='arc'||name==='brew')g.queue.sort((i,j)=>g.ps[i].picked.id-g.ps[j].picked.id||i-j);
+ if(name==='pick')prepare();
+ return advance()
+}
+function prepare(){think={};if(g.level===5)g.ps.forEach((p,i)=>{if(p.cpu&&!p.picked)think[i]=ask('pick',i)})}
+async function advance(){
+ undo=[];const r=++run,gone=()=>r!==run||!g;
+ while(g.queue.length){
+  g.i=g.queue.shift();const p=now(),s=g.phase,i=g.i;
+  if(s==='force'&&p.k!==6||s==='dare'&&!p.random||s==='arc'&&!p.extra&&!p.brewer&&!sum(p.pending))continue;
+  if(s==='dare')p.extra=true;
+  if(!p.cpu){busy=false;g.mask=g.h>1&&g.seen!==i;render(true);return}
+  if(s==='witch')setup(p,ask('witch',i));
+  if(s==='force')force(g,i,ask('force',i));
+  if(s==='dare'){power(p,0,ask('dare',i));p.extra=false}
+  if(s==='arc')AI.doArcana(p,ask('arc',i));
+  if(s==='brew'){AI.doBrew(p,ask('brew',i));collect(p);if(p.k===7&&p.pot.every(Boolean))power(p,4,ask('gift',i))}
+  if(s==='pick'){
+   let a=think[i]||ask('pick',i);
+   if(a.then){busy=true;const t=setTimeout(()=>{if(!gone())thinking()},180);a=await a;clearTimeout(t);if(gone())return}
+   if(a.redraw){redraw(g,p);a=await ask('pick',i,{noRedraw:true});if(gone())return}
+   if(a.random){p.random=true;const j=Math.floor(Math.random()*p.hand.length),f=a.order&&a.order.find(x=>x>>1===p.hand[j].id);selectCard(p,j,!!(f&1))}
+   else selectCard(p,Math.max(0,p.hand.findIndex(c=>c.id===a.id)),a.flip)
+  }
+ }
+ if(g.phase==='witch'){fresh(g);return phase('force')}
+ if(g.phase==='force')return phase('pick');
+ if(g.phase==='pick')return phase('dare');
+ if(g.phase==='dare'){
+  g.ps.forEach(reveal);
+  if(table){busy=true;opened();await table.sync(snapshot(),{kind:'reveal'});if(gone())return;await wait(450);if(gone())return;busy=false}
+  return phase('arc')
+ }
+ if(g.phase==='arc')return phase('brew');
+ return finishRound(gone)
+}
+async function finishRound(gone){
+ if(table){busy=true;say('鍋を右隣へ','<p>できた素材を鍋に入れて、いっせいに渡します。</p>');await table.sync(snapshot(),{kind:'collect'});if(gone())return;await wait(260);if(gone())return}
+ settle(g);g.mask=false;storeGame();
+ if(!table){render(true);showFlight();return}
+ chime([262,330,392,523]);await table.pour(snapshot(),g.ship.map(x=>({points:sum(x.overflow)})));if(gone())return;
+ busy=false;render(true);if(g.win.length){chime([392,494,587,784,988,1175]);table.cheer(g.ps.map((p,i)=>g.win.includes(p.name)?i:-1).filter(i=>i>=0))}
+}
+
+/* ------------------------------------------------------------------ what the 3D table shows */
+function viewer(){if(!g.ps[g.i].cpu&&g.phase!=='result')shown=g.i;return shown}
+const keyOf=(c,i)=>c.id<0?'w'+i:'c'+c.u;
+function snapshot(){
+ const v=viewer(),s=g.phase,res=s==='result',open=['pick','dare','arc','brew','gift'].includes(s),o=open?AI.outlook(g,v):null,me=g.ps[v],R=(v+1)%g.n,L=(v+g.n-1)%g.n,send=add(me.pot,me.out);
+ return {n:g.n,me:v,counts:me.count,hot:s==='arc'&&g.i===v?me.pending:null,labels:res?null:[g.ps[L].name+' から',g.ps[R].name+' へ'],seats:g.ps.map((p,i)=>({
+  name:p.name,bench:p.s,pot:res?zero():p.pot,out:p.out,circle:p.circle,use:o&&i===R?o.use:null,
+  inc:o&&i===v?o.send:o&&i===R&&s!=='pick'&&sum(send)?send:null,
+  cards:p.cards.map(c=>({key:keyOf(c,i),c,used:!!c.used,ready:s==='brew'&&i===v&&g.i===v&&!p.done&&plans(p,c).length>0}))}))}
+}
+
+/* ------------------------------------------------------------------ the frame around the 3D table */
+function hud(chips,panel,cls=''){
+ main(`<div class="hud ${cls}">${chips}<section class="panel paper">${panel}</section></div>`);if(cls!=='quiet')fit()
+}
+/* tell the table which part of the screen is free */
+function fit(){
+ const half=innerWidth*.5,box=q=>{const e=document.querySelector(q);return e&&e.getBoundingClientRect()},c=box('.chips'),h=box('.panel'),above=c&&c.left<half,side=h.left>=half-30,top=above?c.bottom:box('header').bottom;
+ $('stage').style.setProperty('--dim',Math.round(above?c.bottom+34:innerHeight<521?66:92)+'px');
+ table.insets({t:Math.round(top)+4,b:side?10:Math.round(innerHeight-h.top)+6,l:6,r:side?Math.round(innerWidth-h.left)+6:6})
+}
+addEventListener('resize',()=>{if(!table||!document.body.classList.contains('t3')||!document.querySelector('.panel'))return;fit();table.resize()});
+const head=(t,s='')=>`<div class="sectionhead"><h2>${t}</h2><small>${s}</small></div>`;
+const say=(t,html='',s='')=>hud('',head(t,s)+html,'quiet');
+const thinking=()=>say('CPUが考えています…','<p>ほかの魔女がレシピを選んでいます。</p>');
+function opened(){table.show('home');say('いっせいに公開','<p class="order">'+g.ps.slice().sort((a,b)=>a.picked.id-b.picked.id).map(p=>`<span><b>${String(p.picked.id).padStart(2,'0')}</b>${p.name}</span>`).join('')+'</p>','番号の小さい順に進みます')}
+/* the two neighbours in words: what comes in, and what the other side can take */
+const tight=(n,t)=>n<=(t<2?1:2),nick=p=>p.name.replace('プレイヤー','P');
+function chips(o){
+ const L=g.ps[o.left],R=g.ps[o.right],bad=sum(o.over),no=all.filter(t=>!o.use[t]);
+ return `<div class="chips"><button type="button" class="chip c${o.left%5}" data-a="look:${o.left}"><span class="who"><b>${nick(L)}</b><em>から届く</em><u class="${o.sendSure?'sure':''}">${o.sendSure?'確定':'予想'}</u><i>✧${sum(L.circle)}</i></span>
+ <span class="line2">${pieces(o.send)}</span><span class="line3 ${bad?'warn':''}">${bad?'あふれる'+pieces(o.over)+'相手に'+bad+'点':'今の台ならあふれません'}</span></button>
+ <button type="button" class="chip c${o.right%5}" data-a="look:${o.right}"><span class="who"><b>${nick(R)}</b><em>へ送る</em><u>空き</u><i>✧${sum(R.circle)}</i></span>
+ <span class="line2">${o.room.map((n,t)=>`<span class="piece ${tight(n,t)?'tight':''}">${sym(t)}${n}</span>`).join('')}</span><span class="line3"><small>使わない</small>${no.length?no.map(t=>sym(t)).join(''):'なし'}</span></button></div>`
+}
+const fires=(p,c)=>c.marks.map((m,i)=>Math.floor((p.count[i]+m)/2)>Math.floor(p.count[i]/2)?i:-1).filter(i=>i>=0);
+function render3(){
+ storeGame();const s=g.phase,p=now();
+ if(s==='witch'&&!g.mask){stage(false);main(witchScreen(p),true);return}
+ stage(true);
+ if(g.mask){table.setHand(null,{instant:true});main(maskScreen(p,s));return}
+ g.seen=g.h>1?g.i:undefined;const v=viewer();table.sync(snapshot(),hint||{});hint=null;
+ if(s==='result'){
+  table.setHand(null);if(look===null){hud('',resultBody(),'end');table.show('home')}else{hud('',look==='all'?allBody():seatBody(look,null),'looking');table.show(look==='all'?'all':'seat',{seat:look})}return
+ }
+ const o=AI.outlook(g,v);let html='',view=['home',{hand:s==='pick'}];
+ if(s==='pick'&&p.random&&!sel)sel={j:0,flip:false};
+ table.setHand(s==='pick'?p.hand.map(c=>({key:keyOf(c,v),c})):null,{keep:p.picked?keyOf(p.picked,v):null,sel:sel&&look===null?sel.j:-1});
+ if(look==='all'){html=allBody();view=['all',{}]}
+ else if(look!==null){html=seatBody(look,o);view=['seat',{seat:look}]}
+ else if(s==='force')html=head('素材を3個取る','制御不能のちから')+'<p>同じ種類を3個。入りきらない分は左隣の得点です。</p>'+choices('force');
+ else if(s==='pick'&&sel){
+  const c=p.hand[sel.j],d=sel.flip?rotate(c):c,f=fires(p,d);
+  html=head(blank(d)?'アルカナだけのカード':plans(p,d).length?'すぐ使えます':'今は素材が足りません',f.length?'発動 '+f.map(i=>sym(i+5)).join(''):'')+`<p>${blank(d)?'調合はできません。3種のアルカナを2個ずつ得ます。':plans(p,d).length?'場に残り、毎ラウンド1回使えます。':'出しておくと場に残り、次の回から使えます。'}</p><div class="actions">${p.random?'':btn('unpick','もどす')}${canTurn(p,c)?btn('turn','⟲ 上下を入れ替える'):''}${btn('pick:'+sel.j+':'+(sel.flip?1:0),'これを出す　›','primary')}</div>`
+ }
+ else if(s==='pick')html=head('レシピを1枚選ぶ',!p.k&&!p.spent?btn('askredraw','手札を全交換','small'):p.k===12?btn('risk','ランダムに出す','small'):'')+`<p>手札をタップ。残り${p.hand.length-1}枚は、このあと${left().name}に渡ります。${g.round===1?'<br>隣の台をタップすると、近づいて見られます。':''}</p>`;
+ else if(s==='arc'||s==='dare')html=head(labels[s],s==='dare'?'命知らず':'この回だけ')+arcanaBody(p)+`<div class="actions">${btn('undo','戻す','',!undo.length)}${btn('endArc',s==='dare'?'公開へ　›':'調合へ　›','primary')}</div>`;
+ else if(s==='brew'){
+  const ready=p.cards.some(c=>plans(p,c).length),out=add(p.pot,p.out),pts=sum(out.map((n,i)=>Math.max(0,n+right().s[i]-cap[i])));
+  html=`<div class="cargo"><span><small>送る素材</small>${pieces(out,ready?'光るカードをタップ':'使えるレシピがありません')}</span><strong>${pts?'＋'+pts+'点'+(right().done?'':'？'):''}</strong></div>
+  ${pts&&!right().done?`<p class="tip">${right().name}はこのあと調合するので、台の数は変わります。</p>`:''}${sum(p.book)?'<div class="cargo"><span><small>魔術書で使い放題</small>'+p.book.map((n,i)=>n?sym(i):'').join('')+'</span></div>':''}
+  ${p.k===9&&!p.scholar?btn('scholar','マンドレイク2個で魔術書を使う','full',!plans(p,spell).length):''}
+  <div class="actions">${btn('undo','戻す','',!undo.length)}${btn('auto','おまかせ','',!ready)}${btn('finish','鍋を渡す　›','primary')}</div>`
+ }
+ else if(s==='gift')html=head('魔法陣へ移す','よろず魔女')+'<p>鍋に全種類がそろいました。1個を得点にできます。</p>'+choices('gift')+'<div class="actions">'+btn('gift:-1','使わずに渡す')+'</div>';
+ hud(look===null?chips(o):'',html,look===null?'':'looking');table.show(...view);
+ if(sel&&s==='pick'&&look===null)table.choose(sel.j,sel.flip?rotate(p.hand[sel.j]):p.hand[sel.j])
+}
+function arcanaBody(p){
+ let h='';if(p.extra)h+='<div class="arcrow"><b>追加効果</b><div class="actions">'+arc.map((v,i)=>btn('extra:'+i,sym(i+5)+v)).join('')+'</div></div>';
+ [['秘薬','鍋へ1個入れる'],['カラス','台からあと'+(p.pending[1]*2-(p.raven||0))+'個まで捨てる'],['魔術書','1種類を使い放題に'],['醸造家','台から鍋へあと'+p.brewer+'個まで']].forEach(([n,t],j)=>{
+  if(j===3?!p.brewer:!p.pending[j])return;const off=i=>(j===1||j===3)&&!p.s[i]||j===2&&p.book[i];
+  h+=`<div class="arcrow">${sym(j===3?5:j+5)}<b>${n}<small>${t}</small></b><div class="mini5">${all.map(i=>btn('arc:'+j+':'+i,sym(i),'',off(i))).join('')}</div></div>`});
+ return h||'<p>効果をすべて使いました。</p>'
+}
+/* a closer look at one seat */
+function seatBody(i,o){
+ const p=g.ps[i],v=viewer(),L=o&&i===o.left,R=o&&i===o.right,known=p.hand.filter(c=>c.seen>>v&1),rest=p.hand.length-known.length,dark=['force','pick','dare'].includes(g.phase),spill=L?sum(o.over):0;
+ let h=head(p.name+(L&&R?'　送り合う相手':L?'　あなたに送る人':R?'　あなたが送る人':''),btn('look:-1','もどる','small'));
+ if(L)h+=`<h3>${o.sendSure?'届く素材':'届きそうな素材'}</h3><div class="cargo"><span>${pieces(o.send)}</span><strong class="${spill?'warn':''}">${spill?'あふれる'+pieces(o.over):'あふれません'}</strong></div>${o.sendSure?'':'<p class="tip">場のレシピから出した予想です。'+(dark?'この回に出す1枚で増えることがあります。':'')+'</p>'}`;
+ if(R)h+=`<h3>送るときの目安</h3><table class="need"><tr><th></th>${all.map(t=>'<td>'+sym(t)+'</td>').join('')}</tr><tr><th>空き</th>${o.room.map((n,t)=>`<td class="${tight(n,t)?'tight':''}">${n}</td>`).join('')}</tr><tr><th>使える数</th>${o.use.map(n=>`<td class="${n?'':'no'}">${n||'×'}</td>`).join('')}</tr></table><p class="tip">空きより多く送った分が得点です。×は使わない素材で、台に残りやすい種類です。</p>`;
+ if(known.length&&dark)h+=`<h3>手札にあるカード<small>あなたが渡した分だけ${rest>0?'（ほか'+rest+'枚は不明）':''}</small></h3><div class="known">${known.map(short).join('')}</div>`;
+ h+=`<div class="who2">${portrait(p.k)}<div><b>${talent(p)}</b> ${arcLine(p)}<br><small>${powers[p.k][2]}</small></div></div>`;
+ return h
+}
+const allBody=()=>head('全員の場',btn('menu','中断','small')+btn('look:-1','もどる','small'))+g.ps.map((p,i)=>`<button type="button" class="seatrow c${i%5}" data-a="look:${i===viewer()?-1:i}"><b>${p.name}</b><span>${talent(p)}</span>${arcLine(p)}<i>✧${sum(p.circle)}</i></button>`).join('');
+function resultBody(){
+ const w=g.win,win=w.length>0;
+ return head(win?w.join('・')+(w.length>1?' の同時勝利！':' の勝利！'):'第 '+g.round+' ラウンドの結果',win?'魔法陣が完成':'✧5で勝ち')+`<div class="lines">${g.ship.map((x,i)=>{const p=g.ps[i];return `<div class="res c${i%5}"><b>${p.name}<small>→ ${target(g,i).name}</small></b><span>${pieces(x.sent,'空の鍋')}</span><strong>${sum(p.bonus)?'＋'+sum(p.bonus):''}</strong><i>✧${sum(p.circle)}</i></div>`}).join('')}</div>${win?'<p class="tip">得点 → 種類の多さ → 作業台の少なさの順で比べます。</p>':''}
+ <div class="actions">${btn('menu','タイトル')}${btn(win?'again':'next',win?'もう一戦　›':'手札を左へ　›','primary')}</div>`
+}
+function scored(i,n){const q=table.where({type:'circle',seat:i}),e=document.createElement('div');e.className='plus';e.textContent='＋'+n;e.style.left=q.x+'px';e.style.top=q.y+'px';$('stage').append(e);setTimeout(()=>e.remove(),1500);chime([784,1175])}
+function tapped(t){
+ if(!g||!$('shroud').hidden||g.mask)return;
+ if(busy){table.skip();return}
+ const v=viewer(),s=g.phase,p=now();
+ if(s==='pick'&&t.type==='hand'){if(sel&&sel.j===t.j)return canTurn(p,p.hand[t.j])?dispatch('turn'):undefined;sel={j:t.j,flip:false};look=null;chime([440]);return render()}
+ if(sel){if(!p.random)dispatch('unpick');return}
+ if(t.type==='coin')return dispatch('power');
+ if(t.type==='none'){if(look!==null){look=null;render()}return}
+ if(t.seat!==v){look=look===t.seat?null:t.seat;return render()}
+ if(look!==null){look=null;return render()}
+ if(s==='brew'&&t.type==='card'){const c=p.cards[t.j];if(c.used)return notice('この回はもう使いました');if(blank(c))return notice('アルカナだけのカードです');if(!plans(p,c).length)return notice('素材が足りません');return dispatch('use:'+t.j)}
+ if(s==='arc'&&t.type==='row'&&p.s[t.t]){if(p.pending[1])return dispatch('arc:1:'+t.t);if(p.brewer)return dispatch('arc:3:'+t.t)}
+}
+
+/* ------------------------------------------------------------------ screens both tables share */
+const maskScreen=(p,s)=>`<div class="pass paper"><img src="guest.webp" alt=""><small>次のプレイヤー</small><h2>${p.name}さんに交代</h2><p>${labels[s]}番です。<br>本人だけが画面を見てください。</p>${btn('unmask','手番を始める','primary full')}</div>`;
+const witchScreen=p=>`<section class="select paper"><small>${p.name}　／　上級</small><h2>今夜の魔女を選ぶ</h2><div class="pair">${p.choice.map(k=>btn('witch:'+k,`${portrait(k)}<h3>${powers[k][0]}</h3><div>${pieces(Array.from(powers[k][1],Number))}</div><p>${powers[k][2]}</p><b>この魔女にする ›</b>`)).join('')}</div></section>`;
+function render(reset=false){if(table)render3();else render2(reset)}
+
+/* ------------------------------------------------------------------ the flat table, for devices without 3D */
+function board(p,compact=false){
+ return `<div class="board ${compact?'mini':''}"><div class="score"><b>${p.name}</b><span class="circle">✧ ${sum(p.circle)} / 5</span></div>
+ ${all.map(i=>`<div class="row">${sym(i)}<span class="cubes col${i}">${Array.from({length:cap[i]},(_,j)=>'<i class="'+(j<p.s[i]?'lit':'')+'"></i>').join('')}</span><b>${p.s[i]}<small>/${cap[i]}</small></b></div>`).join('')}</div>`
+}
 function details(){
  const open=['arc','brew','gift','result'].includes(g.phase);
- modal('<h2>みんなの作業台</h2><p>上から順に右隣へ渡し、最後は先頭へ戻ります。</p>'+g.ps.map((p,i)=>`<section class="detail">${board(p)}<b>${talent(p)}</b> ${arcLine(p)}<p>${powers[p.k][2]}</p>魔法陣 ${pieces(p.circle)}
+ modal('<h2>みんなの作業台</h2><p>上から順に右隣へ渡し、最後は先頭へ戻ります。</p>'+g.ps.map(p=>`<section class="detail">${board(p)}<b>${talent(p)}</b> ${arcLine(p)}<p>${powers[p.k][2]}</p>魔法陣 ${pieces(p.circle)}
  ${open?'<p>公開番号 '+p.picked.id+'　'+(g.phase==='result'?'送った鍋 '+pieces(p.pot):'鍋と生成物 '+pieces(add(p.pot,p.out)))+'</p>':''}
  <div class="grid">${p.cards.map(c=>recipe(c,'',c.used?'使用済':'')).join('')}</div></section>`).join(''),true)
 }
-function insight(p,q,s){
- const v=add(p.pot,p.out),r=best(all,i=>q.s[i]/cap[i]+v[i]/cap[i]);
- const msg=s==='pick'?'右隣の'+types[r]+'はあと'+(cap[r]-q.s[r])+'個で満杯。余った分はあなたの得点です。':s==='brew'?'今のまま相手の作業台が変わらなければ、あふれる素材は'+sum(v.map((n,i)=>Math.max(0,n+q.s[i]-cap[i])))+'個。':'アルカナはこの回だけ。秘薬で鍋に入れた素材は調合には使えません。';
- return '<div class="hint"><img alt="" src="'+(s==='brew'?'guest':'scholar')+'.webp"><div><b>'+(s==='pick'?'右隣の空き枠':s==='brew'?'鍋を送る前に':'魔女の手引き')+'</b><p>'+msg+'</p></div></div>'
+function outlookBox(){
+ const o=AI.outlook(g,g.i),L=g.ps[o.left],R=g.ps[o.right],no=all.filter(t=>!o.use[t]);
+ return `<div class="tray"><div><span>${L.name}から${o.sendSure?'届く':'届きそう'}</span>${pieces(o.send)}</div>${sum(o.over)?'<div><span>あふれる</span>'+pieces(o.over)+'</div>':''}<div><span>${R.name}の空き</span>${o.room.map((n,t)=>`<span class="piece">${sym(t)}${n}</span>`).join('')}</div><div><span>${R.name}が使わない</span>${no.length?no.map(t=>sym(t)).join(''):'なし'}</div></div>`
 }
-function render(reset=false){
+function render2(reset=false){
  storeGame();
  if(g.phase==='result'){results();return}
  const p=now(),q=right(),s=g.phase;
- if(g.mask){main(`<div class="pass paper"><img src="guest.webp" alt=""><small>次のプレイヤー</small><h2>${p.name}さんに交代</h2><p>${labels[s]}番です。<br>本人だけが画面を見てください。</p>${btn('unmask','手番を始める','primary full')}</div>`,true);return}
- if(s==='witch'){
-  main(`<section class="select paper"><small>${p.name}　／　上級</small><h2>今夜の魔女を選ぶ</h2><div class="pair">${p.choice.map(k=>btn('witch:'+k,`${portrait(k)}<h3>${powers[k][0]}</h3><div>${pieces(Array.from(powers[k][1],Number))}</div><p>${powers[k][2]}</p><b>この魔女にする ›</b>`)).join('')}</div></section>`,true);return
- }
- let html='',bottom='',action='';
+ if(g.mask){main(maskScreen(p,s),true);return}
+ g.seen=g.h>1?g.i:undefined;
+ if(s==='witch'){main(witchScreen(p),true);return}
+ let html='',bottom='';
  if(s==='force')html='<p>同じ種類を3個取ります。あふれた分は左隣の得点です。</p>'+choices('force');
- if(s==='pick'&&p.random){html='<p>命知らずで引いたカードです。向きを決めてください。</p><div class="faces">'+[p.hand[0],rotate(p.hand[0])].map((card,i)=>recipe(card,'pick:0:'+i,i?'反転で決定':'通常で決定')).join('')+'</div>'}
+ if(s==='pick'&&p.random)html='<p>命知らずで引いたカードです。向きを決めてください。</p><div class="faces">'+[p.hand[0],rotate(p.hand[0])].map((c,i)=>recipe(c,'pick:0:'+i,i?'反転で決定':'通常で決定')).join('')+'</div>';
  else if(s==='pick'){
   html=`<div class="grid">${p.hand.map((c,j)=>recipe(c,'choose:'+j,blank(c)?'アルカナだけ':canTurn(p,c)?'反転可':'この向きで出す')).join('')}</div>
   <p class="tip">公開後は向きが固定されます。斜線はどちらか1個。</p>`;
@@ -301,35 +286,25 @@ function render(reset=false){
   if(p.k===12)bottom=btn('risk','ランダムに出す ＋ 追加アルカナ');
   if(p.cards.length)html+='<details><summary>場に残っているレシピ　'+p.cards.length+'枚</summary><div class="grid">'+p.cards.map(c=>recipe(c,'','場')).join('')+'</div></details>'
  }
- if(s==='arc'||s==='dare'){
-  html='<p>この回だけ使えます。使わずに進むこともできます。</p>';
-  if(p.extra)html+='<h3>命知らずの追加効果</h3>'+arc.map((v,i)=>btn('extra:'+i,sym(i+5)+v)).join('');
-  for(let j=0;j<4;j++){
-   if(j===3?!p.brewer:!p.pending[j])continue;
-   html+='<h3>'+sym(j===3?5:j+5)+['秘薬　鍋へ1個','カラス　作業台からあと'+(p.pending[1]*2-(p.raven||0))+'個まで除く','魔術書　1種類を何度でも使用','醸造家　作業台から鍋へあと'+p.brewer+'個まで'][j]+'</h3>'+choices('arc:'+j,i=>(j===1||j===3)&&!p.s[i]||j===2&&p.book[i])
-  }
-  if(!p.extra&&!p.brewer&&!sum(p.pending))html+='<h3>効果を適用しました</h3>';
-  bottom=btn('undo','戻す','',!undo.length)+btn('endArc',s==='dare'?'公開へ　›':'調合へ　›','primary')
- }
+ if(s==='arc'||s==='dare'){html=arcanaBody(p);bottom=btn('undo','戻す','',!undo.length)+btn('endArc',s==='dare'?'公開へ　›':'調合へ　›','primary')}
  if(s==='brew'){
   const ready=p.cards.map(c=>plans(p,c).length);
   html=`<div class="grid">${p.cards.map((c,j)=>recipe(c,'use:'+j,c.used?'使用済':ready[j]?'調合する':blank(c)?'アルカナだけ':'素材不足',!ready[j])).join('')}</div>
   <p class="tip">${ready.some(Boolean)?'使う順番は自由。生成物は次の調合にも使えます。':'使えるレシピがありません。'} 残った生成物はすべて鍋に入ります。</p>`;
   if(p.k===9&&!p.scholar)html+=btn('scholar','マンドレイク2個で魔術書を使う','full',!plans(p,spell).length);
-  bottom=btn('undo','戻す','',!undo.length)+btn('auto','自動調合','',!ready.some(Boolean))+btn('finish','鍋を渡す　›','primary')
+  bottom=btn('undo','戻す','',!undo.length)+btn('auto','おまかせ','',!ready.some(Boolean))+btn('finish','鍋を渡す　›','primary')
  }
  if(s==='gift'){html='<p>よろず魔女の能力で鍋の1個を得点にできます。</p>'+choices('gift');bottom=btn('gift:-1','使わずに渡す')}
  const output=s==='pick'||s==='force'?'':`<div class="tray"><div><span>生成物</span>${pieces(p.out,'まだありません')}</div><div id="pot"><img src="brewpot.webp" alt="鍋">${pieces(p.pot,'空')}</div>${sum(p.book)?'<div>魔術書 ∞ '+pieces(p.book)+'</div>':''}</div>`;
  main(`<div class="bar">${btn('menu','中断')}<span>${p.name}　·　${g.n}人戦</span>${btn('all','全員の場 ›')}</div>
  <div class="table"><aside><div class="boards">${board(p)}${board(q,true)}</div>
  <div class="stat paper">${btn('power',portrait(p.k)+talent(p)+' ›','text')}${arcLine(p)}</div>
- <div class="direction">左の ${left().name} から受け取り、右の ${q.name} へ</div></aside>
+ <div class="direction">左の ${left().name} から受け取り、右の ${q.name} へ</div>${s==='force'?'':'<div class="paper outlook">'+outlookBox()+'</div>'}</aside>
  <section class="work paper"><div class="sectionhead"><h2>${labels[s]}</h2><small>${s==='pick'?'研究':s==='force'?'準備':s==='dare'?'命知らず':'公開 '+p.picked.id+'番'}</small></div>
- ${output}${html}${bottom?'<div class="actions">'+bottom+'</div>':''}${['pick','brew','arc'].includes(s)?insight(p,q,s):''}</section></div>`,reset)
+ ${output}${html}${bottom?'<div class="actions">'+bottom+'</div>':''}</section></div>`,reset)
 }
-function choices(a,disabled=()=>false){return '<div class="choices">'+all.map(i=>btn(a+':'+i,sym(i)+'<small>'+types[i]+'</small>','',disabled(i))).join('')+'</div>'}
 function results(){
- let winners=g.win,win=winners.length>0;
+ const winners=g.win,win=winners.length>0;
  main(`<section class="results paper"><div class="resulthead"><img src="${win?'guest':'scholar'}.webp" alt=""><div><small>${win?'魔法陣が完成しました':'第 '+g.round+' ラウンド'}</small><h2>${win?winners.join('・')+(winners.length>1?' の同時勝利！':' の勝利！'):'鍋を右隣へ'}</h2><p>${win?'得点 → 種類数 → 作業台の少なさで判定。':'あふれた分は送り主の魔法陣へ。'}</p></div></div>
  ${g.ship.map((x,i)=>{const p=g.ps[i];return `<div class="line" style="--delay:${i*.11}s"><div class="score"><b>${p.name} → ${target(g,i).name}</b><span class="circle">${sum(p.circle)} / 5</span></div>
  <div class="sent"><img src="brewpot.webp" alt="鍋">${pieces(x.sent,'空の鍋')}<strong>＋${sum(p.bonus)}点</strong></div>
@@ -337,8 +312,10 @@ function results(){
  ${win?'<p>魔法陣 '+pieces(p.circle)+'　'+score(p)[1]+'種類 ／ 作業台 '+sum(p.s)+'個</p>':''}</div>`}).join('')}
  <div class="actions">${btn('menu','ホーム')}${btn('all','全員の場')}${btn(win?'again':'next',win?'もう一戦':'手札を左へ　›','primary')}</div></section>`,true)
 }
+
+/* ------------------------------------------------------------------ actions */
 function checkpoint(){undo.push(copy(now()))}
-function confirmBox(head,prompt,act,t='決定'){modal('<h2>'+head+'</h2><p>'+prompt+'</p><div class="actions">'+btn('close','キャンセル')+btn(act,t,'primary')+'</div>')}
+function confirmBox(title,prompt,act,t='決定'){modal('<h2>'+title+'</h2><p>'+prompt+'</p><div class="actions">'+btn('close','キャンセル')+btn(act,t,'primary')+'</div>')}
 function pickFace(j){
  const p=now(),c=p.hand[j],can=canTurn(p,c);
  modal('<h2>'+(can?'向きを決めて伏せる':'このレシピを伏せる')+'</h2><p>'+(blank(c)?'調合はできません。秘薬・カラス・魔術書を2個ずつ数えます。':'上が必要な素材、下が生成物です。今は使えなくても場に残ります。')+'</p><div class="faces">'+[c,...(can?[rotate(c)]:[])].map((card,i)=>recipe(card,'pick:'+j+':'+i,(i?'反転':'通常')+'で決定')).join('')+'</div>')
@@ -347,8 +324,8 @@ function planMenu(j){
  const p=now(),c=j===-1?spell:p.cards[j];
  variations=plans(p,c);if(!variations.length)return;
  if(variations.length===1){perform(j,0);return}
- let groups=new Map();
- variations.forEach((v,i)=>{let k=v.gain.join();if(!groups.has(k))groups.set(k,i)});
+ const groups=new Map();
+ variations.forEach((v,i)=>{const k=v.gain.join();if(!groups.has(k))groups.set(k,i)});
  if(groups.size>1)modal('<h2>何を作りますか</h2><div class="plans">'+[...groups.values()].map(i=>btn('gain:'+j+':'+i,pieces(variations[i].gain))).join('')+'</div>');
  else costMenu(j,0)
 }
@@ -361,15 +338,25 @@ function costMenu(j,index){
 function perform(j,k){
  const p=now(),v=variations[k];
  if(j===-1){modal('<h2>魔術書学者</h2><p>この回、何度でも使える素材を選びます。</p>'+choices('study:'+k,i=>p.book[i]));return}
- closeDialog();checkpoint();use(p,p.cards[j],v);render();burst('pot',1);chime([392,587,784])
+ closeDialog();checkpoint();const c=p.cards[j];use(p,c,v);hint={seat:g.i,kind:'brew',card:p.cards.includes(c)?j:undefined};render();if(!table)burst('pot',1);chime([392,587,784])
+}
+const samePlan=(x,v)=>x.s.join()===v.s.join()&&x.out.join()===v.out.join()&&x.gain.join()===v.gain.join();
+async function autoBrew(){ // the page brews the best chain it finds, one recipe at a time
+ const p=now(),r=run;checkpoint();const o=AI.decide('brew',AI.mask(g,g.i),g.i,4);
+ if(!table){AI.doBrew(p,o);render();burst('pot',1);chime([392,494,587,784]);return}
+ const cards=p.cards.slice();busy=true;if(o.scholar)AI.doBrew(p,{...o,steps:[]});
+ for(const v of o.steps){const c=cards[v.j];if(!plans(p,c).some(x=>samePlan(x,v)))break;use(p,c,{s:v.s,out:v.out,stock:v.stock,gain:v.gain});hint={seat:g.i,card:p.cards.includes(c)?p.cards.indexOf(c):undefined,kind:'brew'};render3();chime([392,587]);await wait(640);if(r!==run||!g)return}
+ busy=false;render()
 }
 function complete(){
- const p=now();collect(p);
- if(p.k===7&&p.pot.every(Boolean)){g.phase='gift';render(true)}else advance()
+ const p=now();collect(p);hint={kind:'collect'};
+ if(p.k===7&&p.pot.every(Boolean)){g.phase='gift';return render(true)}
+ if(table)table.sync(snapshot(),{kind:'collect'});return advance()
 }
-function endArc(p){p.pending=[0,0,0];p.raven=0;p.extra=false;p.brewer=0;advance()}
+function endArc(p){p.pending=[0,0,0];p.raven=0;p.extra=false;p.brewer=0;return advance()}
+function played(p){if(table)table.setHand(null,{keep:keyOf(p.picked,g.i)});return advance()}
 function dispatch(key){
- const [a,x,y]=key.split(':'),j=Number(x),t=Number(y),p=g&&now();
+ const [a,x,y]=key.split(':'),j=Number(x),t=Number(y),p=g&&g.ps[g.i];
  if(a==='close')return closeDialog();
  if(a==='guide')return modal($('guide').innerHTML,true);
  if(a==='audio'){
@@ -377,29 +364,34 @@ function dispatch(key){
  }
  if(a==='n'){cfg.n=j;cfg.h=Math.min(cfg.h,j);return home()}
  if(a==='h'){cfg.h=j;return home()}
- if(a==='basic'||a==='adv'){cfg.advanced=a==='adv';return home()}
+ if(a==='adv'){cfg.advanced=!!j;return home()}
+ if(a==='level'){cfg.level=j;return home()}
  if(a==='start'&&readSave()&&!readSave().win?.length)return confirmBox('新しく始めますか','保存中の対戦を上書きします。','begin','新しく始める');
  if(a==='begin'||a==='start')return begin();
- if(a==='resume'){g=readSave();if(!g)return home();undo=[];if(g.h>1&&g.phase!=='result')g.mask=true;return render(true)}
+ if(a==='resume'){g=readSave();if(!g)return home();shown=Math.max(0,g.ps.findIndex(q=>!q.cpu));return enter()}
  if(a==='menu'){storeGame();window.scrollTo(0,0);return home()}
- if(a==='again'){cfg={n:g.n,h:g.h,advanced:g.advanced};return begin()}
+ if(!g||busy)return;
+ if(a==='again'){cfg={...cfg,n:g.n,h:g.h,advanced:g.advanced,level:g.level||cfg.level};return begin()}
  if(a==='unmask'){g.mask=false;return render(true)}
- if(a==='all')return details();
+ if(a==='all'){if(!table)return details();if(g.mask||g.phase==='witch')return;sel=null;look=look==='all'?null:'all';return render()}
+ if(a==='look'){look=j<0||look===j?null:j;if(!p.random)sel=null;return render()}
  if(a==='power')return modal('<h2>'+talent(p)+'</h2>'+portrait(p.k)+'<p>'+powers[p.k][2]+'</p><h3>アルカナの累計</h3>'+arcLine(p)+'<p>左から秘薬・カラス・魔術書。偶数に届くか、またぐと使えます。</p>');
  if(a==='witch'){setup(p,j);return advance()}
  if(a==='force'){force(g,g.i,j);return advance()}
  if(a==='choose')return pickFace(j);
+ if(a==='unpick'){sel=null;return render()}
+ if(a==='turn'){sel.flip=!sel.flip;chime([440,587]);return render()}
  if(a==='askredraw')return confirmBox('手札をすべて交換','この対戦で1度だけ使えます。','redraw','4枚引き直す');
- if(a==='redraw'){closeDialog();redraw(g,p);return render()}
+ if(a==='redraw'){closeDialog();sel=null;redraw(g,p);return render()}
  if(a==='risk')return confirmBox('ランダムに1枚伏せる','1枚を無作為に選びます。公開前に好きなアルカナを追加で1回使えます。','random','伏せる');
- if(a==='random'){closeDialog();p.random=true;p.hand=shuffle(p.hand);if(p.hand[0].rev)return render();selectCard(p,0);return advance()}
- if(a==='pick'){closeDialog();selectCard(p,j,t);chime([294,440,587]);return advance()}
+ if(a==='random'){closeDialog();p.random=true;p.hand=shuffle(p.hand);sel=null;if(canTurn(p,p.hand[0]))return render();selectCard(p,0);return played(p)}
+ if(a==='pick'){closeDialog();sel=null;selectCard(p,j,!!t);chime([294,440,587]);return played(p)}
  if(a==='extra'){checkpoint();p.extra=false;p.pending[j]++;return render()}
  if(a==='arc'){
-  checkpoint();power(p,j,t);
+  checkpoint();hint={seat:g.i,kind:j===1?'raven':j===0?'potion':'arc'};power(p,j,t);
   if(j===1){p.raven=(p.raven||0)+1;if(p.raven===2){p.pending[1]--;p.raven=0}}
   else if(j!==3)p.pending[j]--;
-  render();chime([523,659,988]);return burst('pot',1)
+  render();chime([523,659,988]);if(!table)burst('main',1);return
  }
  if(a==='endArc'&&(sum(p.pending)||p.extra||p.brewer))return confirmBox('効果を残して進みますか','残った効果は持ち越せません。','skipArc','進む');
  if(a==='skipArc'||a==='endArc'){closeDialog();return endArc(p)}
@@ -408,17 +400,15 @@ function dispatch(key){
  if(a==='pay')return perform(j,t);
  if(a==='scholar')return planMenu(-1);
  if(a==='study'){checkpoint();const v=variations[j];p.s=v.s;p.out=v.out;p.scholar=true;p.book[t]=1;closeDialog();return render()}
- if(a==='auto'){checkpoint();automate(p,right());render();burst('pot',1);chime([392,494,587,784]);return}
+ if(a==='auto')return autoBrew();
  if(a==='undo'&&undo.length){g.ps[g.i]=undo.pop();return render()}
- if(a==='finish'){
-  const v=add(p.out,p.pot);return confirmBox(right().name+' に渡す','鍋の中身　'+pieces(v,'空の鍋')+'<br>確定後はこの回の調合を変更できません。','send','確定')
- }
+ if(a==='finish'){const v=add(p.out,p.pot);return confirmBox(right().name+' に渡す','鍋の中身　'+pieces(v,'空の鍋')+'<br>確定後はこの回の調合を変更できません。','send','確定')}
  if(a==='send'){closeDialog();return complete()}
  if(a==='gift'){if(j>=0)power(p,4,j);return advance()}
- if(a==='next'){pass(g);phase('force');chime([330,440]);return}
+ if(a==='next'){pass(g);chime([330,440]);return phase('force')}
 }
 document.addEventListener('click',e=>{
- let b=e.target.closest('button[data-a]');
+ const b=e.target.closest('button[data-a]');
  if(e.target===$('shroud'))return closeDialog();
  if(!b||b.disabled||(!$('shroud').hidden&&!$('dialog').contains(b)))return;
  dispatch(b.dataset.a)
@@ -427,7 +417,7 @@ document.addEventListener('keydown',e=>{
  if($('shroud').hidden)return;
  if(e.key==='Escape')closeDialog();
  if(e.key==='Tab'){
-  const a=Array.from($('dialog').querySelectorAll('button:not(:disabled),a'));let k=a.indexOf(document.activeElement)+(e.shiftKey?-1:1);
+  const a=Array.from($('dialog').querySelectorAll('button:not(:disabled),a')),k=a.indexOf(document.activeElement)+(e.shiftKey?-1:1);
   e.preventDefault();a[(k+a.length)%a.length].focus()
  }
 });
@@ -463,7 +453,6 @@ function burst(id,strength){
  frame=requestAnimationFrame(paint)
 }
 function showFlight(){animatePots();chime(g.win.length?[392,494,587,784,988,1175]:[262,330,392,523]);burst('main',g.win.length?3:1)}
-home();
 // Use the actual ingredients and overflow from each pass, including tied finishes.
 function animatePots(){
  if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
@@ -489,3 +478,4 @@ function animatePots(){
   if(sum(g.ps[i].bonus)>0)score.animate([{transform:'scale(1)'},{transform:'scale(1.23)',color:'#fff',background:'#b32c48',boxShadow:'0 0 19px #fcb02b'},{transform:'scale(1)'}],{delay:time+840,duration:590})
  })
 }
+home();

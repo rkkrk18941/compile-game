@@ -143,7 +143,7 @@ summary{cursor:pointer;font-size:14px;font-weight:700;margin-bottom:10px}
  body{font-size:14px}header,main{padding:0 11px}header{height:53px;font-size:13px}header span{font-size:11px;letter-spacing:1px;padding-left:12px}
  header button,.bar button{padding:6px 9px;min-height:34px;font-size:12px;margin-left:4px}
  .landing{display:block;margin:0 auto;max-width:450px;border-radius:19px}
- .jacket{justify-content:center}.jacket img{width:100%;max-width:375px}
+ .jacket{justify-content:center}.jacket img{width:100%;max-width:375px;max-height:clamp(190px,calc(100vh - 456px),310px);max-height:clamp(190px,calc(100svh - 456px),310px);object-fit:cover;object-position:50% 0}
  .setup{padding:17px 19px}.setup>small{display:none}h1{font-size:clamp(19px,5.7vw,25px);margin:0 0 4px}
  .setup p{font-size:13px;margin:3px 0 9px}.setup p br{display:none}
  .seg button{min-height:31px}.field{margin:3px 0;font-size:13px}
@@ -196,3 +196,73 @@ summary{cursor:pointer;font-size:14px;font-weight:700;margin-bottom:10px}
 .hint p{margin:4px 0 10px}
 @media(max-width:870px){.hint{margin-bottom:-14px;font-size:12px}.hint img{width:82px;height:88px;margin-right:9px}}
 @media(max-width:720px){.hint{margin-top:11px;padding-top:6px}.hint img{width:70px;height:76px}}
+/* ---- CPU levels on the title screen */
+.levels .seg button{padding:4px 0;font-size:13px;white-space:nowrap}
+.prompt b{color:var(--wine)}
+#everyone{display:none}
+.outlook{padding:4px;margin-top:10px;border-radius:13px}.outlook .tray{margin:0}
+/* ---- the 3D table: the canvas fills the screen, everything else floats over it */
+#stage{position:fixed;top:0;left:0;width:100%;height:100%;overflow:hidden;z-index:0;background:#1a0b22}
+#stage canvas{display:block}
+body.t3{overflow:hidden;overscroll-behavior:none}
+body.t3 #everyone{display:inline-block}
+body.t3 header{position:relative;z-index:3;height:46px;padding:0 10px;font-size:13px;pointer-events:none;text-shadow:0 1px 5px #000}
+body.t3 header>*{pointer-events:auto}
+body.t3 header button{min-height:32px;padding:4px 9px;font-size:12px;background:#2a0f33c9;border-color:#ffd98f66;margin-left:5px}
+body.t3 header span{padding-left:11px;letter-spacing:1px;font-size:13px}
+body.t3 main{position:static;padding:0;max-width:none}
+body.t3 footer{display:none}
+.hud{position:fixed;top:46px;left:0;right:0;bottom:0;z-index:2;pointer-events:none;display:flex;flex-direction:column;justify-content:space-between;align-items:center;padding:0 6px max(6px,env(safe-area-inset-bottom))}
+.hud>*{pointer-events:auto}
+.hud .panel{margin-top:auto}
+#stage:after{content:"";position:absolute;top:0;left:0;right:0;height:var(--dim,150px);pointer-events:none;background:linear-gradient(#1a0b22 20%,#1a0b22cc 62%,#1a0b2200)}
+.chips{display:grid;grid-template-columns:1fr 1fr;grid-gap:6px;width:100%;max-width:760px}
+.chip{display:block;text-align:left;padding:5px 8px 6px;border-radius:12px;color:#fff3dc;background:#1f0d2ad9;border:1.5px solid var(--h,#ffd98f);min-height:0;line-height:1.25;font-size:12px;font-weight:700;overflow:hidden}
+.c0{--h:#7fe3dc}.c1{--h:#ffa3d0}.c2{--h:#b6ef8e}.c3{--h:#ffc48f}.c4{--h:#b9b1ff}
+.chip span{display:flex;align-items:center;white-space:nowrap}
+.chip .who b{color:var(--h);font-size:13px}.chip .who em{font-style:normal;font-size:11px;margin-left:3px}.chip .who u{text-decoration:none;font-size:10px;line-height:1.35;margin-left:4px;padding:0 4px;border:1px solid var(--h);border-radius:5px}.chip .who u.sure{background:var(--h);color:#1f0d2a}.chip .who i{margin-left:auto;font:900 14px Georgia,serif;color:#ffe58f}
+.chip small{font-size:10px;color:#e9cfe0;margin-right:5px;flex-shrink:0}
+.chip .line2{margin-top:3px;height:19px}.chip .line3{margin-top:2px;height:17px;font-size:11px;color:#dcc6d6}
+.chip .ico{width:16px;height:16px;margin-right:1px}.chip .piece{margin:0 5px 0 0;font-size:13px}.chip .piece i{margin-right:1px}
+.chip .line2 .muted{color:#d8c2d2;font-size:12px}
+.chip .tight{color:#ffb14e}.chip .warn{color:#ff9d92}.chip .warn .piece{margin:0 3px}
+.panel.paper{width:100%;max-width:560px;max-height:47vh;overflow:auto;overscroll-behavior:contain;padding:10px 12px!important;border-radius:16px;box-shadow:0 -4px 26px #0d041599}
+.looking .panel.paper{max-height:42vh}
+.panel .sectionhead{margin-bottom:4px}.panel h2{font-size:16.5px}.panel .sectionhead small{display:flex;align-items:center;flex-shrink:0;margin-left:8px}
+.panel .sectionhead .ico{width:20px;height:20px;margin-left:3px}
+.panel p{font-size:12.5px;margin:2px 0 6px;line-height:1.5}.panel .tip{font-size:11.5px;margin:3px 0 6px}
+.panel h3{font-size:13.5px;margin:9px 0 4px}
+.panel .actions{margin-top:6px;position:static;padding:0;background:none;flex-wrap:nowrap}
+.panel .actions button{min-height:42px;padding:8px 12px;margin:0 0 0 6px;font-size:13.5px;white-space:nowrap}.panel .actions button:first-child{margin-left:0}
+.panel .choices button{padding:5px 1px;min-height:0}.panel .choices .ico{width:32px;height:32px}.panel .choices small{font-size:9.5px;white-space:nowrap;letter-spacing:-.04em}
+.arcrow{display:flex;align-items:center;margin:5px 0}.arcrow>.ico{width:26px;height:26px;margin-right:6px}
+.arcrow b{font-size:13px;line-height:1.2;width:78px;flex-shrink:0}.arcrow b small{display:block;font-weight:600;font-size:10px;color:#714656}
+.mini5{flex:1;display:grid;grid-template-columns:repeat(5,1fr);grid-gap:4px}.mini5 button{padding:3px 0;min-height:40px}.mini5 .ico{width:29px;height:29px}
+.cargo{display:flex;align-items:center;justify-content:space-between;padding:4px 9px;border-radius:10px;border:1px solid var(--line);background:#fff6e2aa;margin:3px 0;font-weight:800;min-height:34px}
+.cargo small{font-size:11px;color:#714656;margin-right:7px}.cargo .ico{width:22px;height:22px}.cargo strong{color:var(--wine);white-space:nowrap}.cargo .warn{color:#c22a2a}.cargo .piece{margin-right:5px}
+.small{min-height:32px;padding:3px 12px;font-size:12px;margin-left:6px}
+.who2{margin-top:9px;border-top:1px solid var(--line);padding-top:8px;display:flex;align-items:center;font-size:13px;line-height:1.45}.who2 .portrait{width:40px;height:40px;flex-shrink:0;margin-right:9px}.who2 .counts .ico{width:18px;height:18px}
+.need{width:100%;border-collapse:collapse;font-size:15px;font-weight:800;text-align:center}.need th{font-size:11px;text-align:left;color:#714656;width:62px;font-weight:700}.need td{border-top:1px solid var(--line);padding:3px 0}.need tr:first-child td{border:0}.need .ico{width:24px;height:24px}
+.need .tight{color:#c2410c}.need .no{color:#c22a2a}
+.panel h3 small{font-size:10.5px;color:#714656;font-weight:600;margin-left:8px}
+.known{display:flex;flex-wrap:wrap;margin:-2px}.lc{display:flex;margin:2px;align-items:center;background:#fff6e2cc;border:1px solid var(--line);border-radius:8px;padding:3px 6px;font-size:12px;font-weight:700;white-space:nowrap;overflow:hidden}.lc b{font:900 13px Georgia,serif;margin-right:5px;color:var(--wine)}.lc u{text-decoration:none;margin:0 2px;color:#8c5426}.lc .ico{width:17px;height:17px}.lc .unit{margin:0}.lc>span:last-child{padding-left:7px}.lc>span:last-child .ico{width:14px;height:14px}
+.seatrow{display:flex;align-items:center;width:100%;margin:5px 0;padding:6px 11px;border-left:6px solid var(--h);text-align:left;font-size:13px;min-height:40px}.seatrow span:not(.counts):not(.counts span){flex:1;padding-left:9px;font-weight:600;font-size:12px}.seatrow i{font:900 16px Georgia,serif;color:var(--wine);margin-left:10px}.seatrow .counts .ico{width:17px;height:17px;margin-right:2px}.seatrow .counts span{margin-left:6px;font-size:12px}
+.res{display:grid;grid-template-columns:84px 1fr 30px 32px;align-items:center;border-left:5px solid var(--h);background:#fff6e2aa;border-radius:8px;margin:3px 0;padding:2px 8px;font-size:13px;line-height:1.25}
+.res small{display:block;font-size:10px;color:#714656;font-weight:600}.res .ico{width:19px;height:19px}.res .piece{margin-right:4px}.res strong{color:#c22a2a;font-size:16px;text-align:right}.res i{font:900 15px Georgia,serif;color:var(--wine);text-align:right}
+.order{display:flex;flex-wrap:wrap;font-weight:700}.order span{margin:0 12px 3px 0}.order b{font:900 15px Georgia,serif;color:var(--wine);margin-right:4px}
+.plus{position:absolute;transform:translate(-50%,-50%);font:900 40px Georgia,serif;color:#ffe45c;text-shadow:0 0 12px #ff7a1a,0 3px 0 #5a1a10,0 0 3px #000;animation:plus 1.45s both ease-out;pointer-events:none}
+@keyframes plus{0%{opacity:0;transform:translate(-50%,0) scale(.4)}25%{opacity:1;transform:translate(-50%,-60%) scale(1.25)}100%{opacity:0;transform:translate(-50%,-190%) scale(1)}}
+body.t3 .pass{position:fixed;z-index:4;top:50%;left:50%;transform:translate(-50%,-50%);width:calc(100% - 26px);margin:0}
+@media(max-width:374px){.chip{padding:4px 6px 5px}.chip .piece{margin-right:3px;font-size:12px}.chip .ico{width:14px;height:14px}.panel .actions button{padding:8px 9px;font-size:12.5px}.arcrow b{width:66px;font-size:12px}}
+@media(max-width:344px){.chip .who em{font-size:10px;margin-left:2px}.chip .who u{margin-left:2px;padding:0 2px}.panel .actions button{padding:7px 6px;font-size:12px;margin-left:5px}.arcrow>.ico{margin-right:4px}.arcrow b{width:56px;font-size:11.5px}.mini5{grid-gap:2px}.mini5 .ico{width:26px;height:26px}}
+/* wide and low screens: the panel stands at the right */
+@media(min-width:900px),(orientation:landscape) and (max-height:520px){
+ .hud{align-items:flex-start}.panel.paper{position:absolute;right:10px;bottom:10px;width:min(380px,42vw);max-height:calc(100% - 20px)}.looking .panel.paper{max-height:calc(100% - 20px)}
+ .chips{max-width:calc(100% - min(400px,43vw))}
+}
+/* a phone on its side: what the neighbours do goes above the panel, so the table gets the full height */
+@media(orientation:landscape) and (max-height:520px){
+ .chips{position:absolute;right:10px;top:2px;width:max(350px,min(380px,42vw));max-width:none}.panel.paper{width:max(350px,min(380px,42vw))}
+ .panel .actions button{padding:8px 9px;font-size:12.5px}
+}
+@media(min-width:900px) and (min-height:521px){.hud{padding:0 14px 10px}.chip{font-size:13px;padding:7px 13px}.chip .ico{width:20px;height:20px}.chip .line2{height:24px}.chip .line3{height:20px;font-size:12px}.chip .who b{font-size:15px}.panel.paper{padding:16px 18px!important}.panel h2{font-size:19px}.panel p{font-size:14px}}

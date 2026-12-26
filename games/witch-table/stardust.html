@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="ja"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>星屑のまわし鍋｜ワーリング・ウィッチクラフト案内｜PLAYROOM</title>
+<meta name="theme-color" content="#0b1020">
+<link rel="preload" as="image" href="moon.webp">
+<link rel="prefetch" as="image" href="arcana.webp"><link rel="prefetch" as="image" href="atelier.webp"><link rel="prefetch" as="image" href="kettle.svg">
+<link rel="stylesheet" href="night.css?v=3">
+</head>
+<body>
+<canvas id="magic" aria-hidden="true"></canvas>
+<header>
+<a href="../" class="back">‹ <span>ゲーム一覧</span></a>
+<span class="brand">✦　PLAYROOM　✦</span>
+<nav><button id="sound" aria-label="効果音" aria-pressed="false">音 OFF</button><button id="guide">遊び方</button></nav>
+</header>
+<main id="home">
+<section class="hero">
+<div class="sky"></div>
+<div class="titlebox">
+<div class="eyebrow">ORIGINAL GAME</div>
+<h1>星屑<span>の</span><wbr>まわし鍋</h1>
+<div class="subtitle">S T A R D U S T　 K E T T L E</div>
+<p>星を調合し、風に乗せて隣へ。<br>相手の棚からあふれた星が、あなたの得点に。</p>
+<div class="party" id="party"></div>
+<button id="config" aria-haspopup="dialog"><span id="roster"></span><span>対戦設定　›</span></button>
+<div id="resume"></div>
+<button class="gold" id="start">対戦を始める</button>
+<button class="link" id="learn">✧　遊び方を読む　✧</button>
+</div>
+</section>
+<section class="original">
+<div><small>原作のご案内　｜　2〜5人</small><h2>ワーリング・ウィッチクラフト</h2><p>上のCPU対戦は独自ルールです。原作は英語の手動操作卓で遊べます。</p></div>
+<div class="refs"><a href="https://tabletopia.com/games/whirling-witchcraft" target="_blank" rel="noopener">原作を遊ぶ ↗</a><button id="read">日本語ルール</button><a href="https://www.alderac.com/wp-content/uploads/2025/04/WhirlingWitchcraft_BaseGame_Rulebook_Optimized.pdf" target="_blank" rel="noopener">公式PDF ↗</a></div>
+</section>
+<dialog id="settings">
+<form method="dialog"><button aria-label="閉じる">×</button></form>
+<small>STARDUST KETTLE</small><h2>対戦設定</h2>
+<p>空席にはCPUが入ります。複数人で遊ぶときは、1台の端末を順番に渡してください。</p>
+<div id="options"></div>
+<div id="members"></div>
+<button class="gold" id="ready">この設定で決定</button>
+</dialog>
+</main>
+<main id="table" hidden></main>
+<div id="flight" hidden><div id="film"></div><button id="skip">スキップ　≫</button></div>
+<dialog id="help"><form method="dialog"><button aria-label="閉じる">×</button></form>
+<article id="rules">
+<small>WHIRLING WITCHCRAFT</small>
+<h2>原作の遊び方</h2>
+<p>2〜5人・約30分。全員が同時に調合します。自分の左にいる人が送り主、右にいる人が攻撃先です。2人ならどちらも同じ相手です。</p>
+<h3>準備</h3>
+<p>初回は全員「見習い」。慣れたら見習いを抜いて魔女カードを各自2枚から1枚選びます。指定の初期素材を並べて能力面に返し、記号があればアルカナに数えます。レシピは4枚ずつ手札に。</p>
+<h3>1　今夜のレシピを選ぶ</h3>
+<p>手札から必ず1枚を伏せ、全員で公開します。今使えないものでも構いません。双方向のカードは伏せる前に向きを決め、公開後は原則固定。以前出したカードも場に残ります。</p>
+<h3>2　アルカナを確認する</h3>
+<p>同じ記号の累計が偶数に届くか、偶数をまたぐと、その回だけ効果を使えます。例えば1個から3個に増えた場合も発動します。種類ごとに判定し、使わなかった分の持ち越しはできません。</p>
+<p><b>秘薬</b>　好きな素材を供給から1個、直接鍋へ。<br><b>カラス</b>　作業台から合計2個まで捨てます。<br><b>魔術書</b>　1種類を選び、この回はその素材を調合のたびに供給から使えます。</p>
+<h3>3　調合をつなぐ</h3>
+<p>各レシピは1回まで、順番は自由です。必要な素材をすべて置けるときだけ使えます。作業台と、先に作った素材の両方から支払えます。選択式の枠は使うたびに選び直せます。</p>
+<p>使わないカードがあっても大丈夫。調合でできた素材のうち、次の調合に使わなかった分だけ鍋へ。判断の順番が問題になるときは、今回出したカードの優先順位の数字が小さい人から決めます。</p>
+<h3>4　鍋を右へ渡す</h3>
+<p>受け取った素材は種類ごとに作業台へ。ヒキガエル・クモ・キノコは<b>各9個</b>、マンドレイクは<b>4個</b>、心臓は<b>3個</b>まで。あふれた分は送り主の魔法陣に入ります。</p>
+<p class="example">例　右隣が心臓をすでに2個持っていたら、心臓を3個送ると1個だけ収まり、残り2個が自分の得点になります。</p>
+<h3>5　勝敗を判定する</h3>
+<p>魔法陣に5個以上集めた人がいれば終了。複数なら、魔法陣の素材数が多い人、次にその種類が多い人、最後に作業台の残数が少ない人の順で比べます。まだ同じなら同時勝利です。</p>
+<p>続く場合は残りの手札を左隣へ渡し、受け取った手札が原則4枚になるまで山札から引きます。魔女の固有能力で例外があるときはカードの指示を優先します。</p>
+<a href="https://www.alderac.com/wp-content/uploads/2025/04/WhirlingWitchcraft_BaseGame_Rulebook_Optimized.pdf" target="_blank" rel="noopener">AEG 公式説明書（英語 PDF）↗</a>
+<p>個別の魔女の能力の補足は7ページにあります。</p>
+<a href="https://www.alderac.com/whirling-witchcraft/" target="_blank" rel="noopener">出版社の作品ページ ↗</a>
+</article>
+<article id="practice" hidden>
+<small>ORIGINAL GAME</small><h2>星屑のまわし鍋</h2>
+<p>風向きで鍋の行き先が変わる、独自ルールの対戦ゲーム。7夜の合計得点で勝負します。同点なら一緒に優勝です。</p>
+<h3>1　相手の棚を見て術を選ぶ</h3>
+<p>星は炎・葉・雫の3色。棚は各色4個まで。毎晩、鍋に星が1個降ります。3枚から術を1枚選んで、前の2夜に選んだ術と一緒に使えます。今夜の送り先の棚が埋まっている色を狙いましょう。</p>
+<h3>2　術をタップして調合</h3>
+<p>矢印の左が消費、右が鍋にできる星です。棚の星も鍋の星も使えます。「棚から優先」ならまず自分の棚を空け、足りない分を鍋から使います。星を残したいときは優先順を切り替えられます。</p>
+<p>各術は一晩に1回まで。術を使わずに渡すこともできます。迷ったら「おすすめ」で手順を試して、「戻す」で1手ずつ見直せます。</p>
+<h3>3　守る色を決めて渡す</h3>
+<p>守る色の星が届けば1個だけ消せます。全員が決めてから一斉に鍋を渡します。送り先の棚はその人の調合でも変化します。</p>
+<p class="example">鍋に3色がそろえば渡す前に2点。守りで1個消した後、相手の棚からあふれた星1個につき送り主に2点です。</p>
+<p>CPUは他の人が確定した手を見ずに判断します。人が複数なら、手番の合間に端末を次の人に渡してください。対戦はこのブラウザに自動保存します。</p>
+</article>
+</dialog>
+<script src="fx.js?v=3"></script><script src="brew.js?v=3"></script></body></html>

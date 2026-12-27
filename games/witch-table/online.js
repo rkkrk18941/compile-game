@@ -290,7 +290,7 @@ const endButtons=win=>win?(N.role==='host'?btn('tolobby','部屋に戻る')+btn(
 /* after loading: back into the room this tab was in, or straight to an invitation */
 function onlineStart(){
  const o=lately(),t=sameTab(),inv=invited();
- if(o&&t&&o.code===t){cfg.mode=1;home();if(o.role==='host')reopen(o);else enterRoom(o.code);return true}
+ if(o&&t&&o.code===t&&(!inv||inv===t)){cfg.mode=1;home();if(o.role==='host')reopen(o);else enterRoom(o.code);return true}
  if(inv){cfg.mode=1;home();if(o&&o.code===inv&&o.role==='host')reopen(o);return true}
  return false
 }

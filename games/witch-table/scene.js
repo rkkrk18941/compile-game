@@ -350,6 +350,7 @@ function sync(s,hint={}){
   });
   for(const o of old)if(!q.cards.includes(o)){const g=o.g,a=g.userData.pose;jobs.push(tween(300,e=>{g.scale.setScalar(a.w*(1-e)+.001)}).then(()=>drop(g)))}
  }
+ if(hint.kind==='reveal'){held.forEach(drop);held.clear()}
  // 3. cubes: keep what is right, move what is left over to where something is missing, make or dissolve the rest
  const want=[];s.seats.forEach((d,i)=>{for(const z of ['bench','out','pot','circle'])d[z].forEach((k,t)=>{want.push({seat:i,zone:z,t,k})})});
  const spare=[[],[],[],[],[]],need=[[],[],[],[],[]],lost=c=>c.zone==='out'&&!c.pile&&seats[c.seat].cards.some(o=>o.key===c.card&&!o.used)?1:0; // lies on a recipe that was taken back
@@ -412,7 +413,7 @@ function cast(v){ // show the characters or leave them out
 function setDolls(s,still){
  const c=s.seats.map(p=>p.cards.length);
  for(const q of seats){
-  const d=q.doll,x=s.seats[q.i],r=rel(q.i),far=r>1&&r<n-1,to=dollAt(q,c),text=(x.short||x.name)+(far&&spread!==q.i?' ✧'+x.circle.reduce((a,b)=>a+b,0):'');
+  const d=q.doll,x=s.seats[q.i],r=rel(q.i),far=r>1&&r<n-1,to=dollAt(q,c),text=(x.short||x.name)+(far&&spread!==q.i?' ✧'+x.circle.reduce((a,b)=>a+b,0):'')+(x.ok?' ✓':'');
   if(d.who!==x.who||d.mood!==x.mood){if(d.mood&&!still)d.pop=1;d.who=x.who;d.mood=x.mood||'normal';dress(d);d.fx.forEach(f=>{const t=DOLL?FX[d.mood]:null;f.visible=!!t;if(t&&f.material.map!==t){f.material.map=t;f.material.needsUpdate=true}})}
   if(d.text!==text){d.text=text;const m=d.plate.material;if(m.map)m.map.dispose();m.map=tex(word(text,{pill:SEAT[q.tone%5][1]+'f0',edge:SEAT[q.tone%5][2],size:74,max:far?380:292}));m.needsUpdate=true}
   d.to=to;if(still||!d.at||calm||opt.still===true)d.at={...to}
@@ -462,12 +463,14 @@ function drop(g){scene.remove(g);g.userData.face.material.dispose()}
 /* list = [{key,c}] or null */
 function setHand(list,o={}){
  const old=new Map(hand.map(h=>[h.key,h])),stay=chosen>=0&&list&&list[chosen]&&hand[chosen]&&list[chosen].key===hand[chosen].key&&o.sel===chosen?chosen:-1;if(stay<0){chosen=-1;fade(0)}
- const next=(list||[]).map((x,j)=>{const h=old.get(x.key)||{key:x.key,g:null};old.delete(x.key);const to=handAt(j,list.length);if(j===stay)return h;
+ const next=(list||[]).map((x,j)=>{const h=old.get(x.key)||{key:x.key,g:held.get(x.key)||null};old.delete(x.key);held.delete(x.key);const to=handAt(j,list.length);if(j===stay)return h;
   if(!h.g){h.g=newCard(x.c);pose(h.g,{x:4.5,y:1.6,z:-1.5,w:to.w*.7,turn:0,tilt:.4,yaw:0});if(!o.instant)glide(h.g,to,{ms:470,delay:60+j*85,lift:.6})}else if(!o.instant){const back=h.g.userData.top;glide(h.g,to,{ms:260}).then(()=>{if(back&&chosen!==j)onTop(h.g,false)})}else onTop(h.g,false)
   setFace(h.g,x.c);h.c=x.c;h.g.userData.tap={type:'hand',j};if(o.instant)pose(h.g,to);return h});
  for(const h of old.values()){if(o.keep&&o.keep===h.key){onTop(h.g,false);held.set(h.key,h.g);h.g.userData.tap=null}else if(o.instant)drop(h.g);else{const a=h.g.userData.pose,b={...a,q:null,z:a.z+2.6,y:.05,tilt:.42};glide(h.g,b,{ms:240}).then(()=>drop(h.g))}}
  hand=next;wake()
 }
+/* the chosen recipe waits face down next to the own ones until everybody has chosen */
+function lay(key){const g=held.get(key);if(!g)return;onTop(g,false);glide(g,{x:3.66,y:.06,z:-(2.75+STRIP),w:1.05,turn:0,tilt:0,yaw:-.14},{ms:420,lift:.5})}
 function front(w){ // a pose right in front of the camera, w = share of the free width
  const r=free(),d=6.4,H=2*d*Math.tan(camera.fov*Math.PI/360),Wd=H*camera.aspect,px=H/size.h,cx=((r.l+size.w-r.r)/2-size.w/2)*px,cy=(size.h/2-(r.t+size.h-r.b)/2)*px,wd=Math.min(Wd*(size.w-r.l-r.r)/size.w*w,H*(size.h-r.t-r.b)/size.h*.8/CR);
  const p=new T.Vector3(cx,cy,-d).applyMatrix4(camera.matrixWorld);return {x:p.x,y:p.y,z:p.z,w:wd,q:camera.quaternion.clone()}
@@ -620,7 +623,7 @@ new ResizeObserver(()=>{if(on)resize()}).observe(host);
 renderer.domElement.addEventListener('webglcontextrestored',()=>{cubesDirty=true;wake()});
 /* for the tests: how many cubes there are, and whether each lies where it belongs */
 function audit(){const c=snap.seats.map(p=>p.cards.length);let bad='';for(const q of cubes){const t=targetOf(q,c);if(!(Math.abs(t.x-q.x)+Math.abs(t.z-q.z)<.02)&&!bad)bad='cube '+q.t+' of seat '+q.seat+' ('+q.zone+' '+q.idx+') is off by '+(Math.abs(t.x-q.x)+Math.abs(t.z-q.z)).toFixed(2)}for(const q of seats)q.cards.forEach((o,j)=>{const t=cardAt(q.place,rel(q.i),j,q.cards.length),p=o.g.position;if(!bad&&Math.abs(t.x-p.x)+Math.abs(t.z-p.z)+Math.abs(t.w-o.g.scale.x)>.02)bad='recipe '+j+' of seat '+q.i+' is off'});for(const q of seats)if(!bad&&(Math.abs(q.g.position.x-q.place.x)+Math.abs(q.g.position.z-q.place.z)+Math.abs(q.pot.position.x-q.home.x)+Math.abs(q.pot.position.z-q.home.z)+Math.abs(q.pot.position.y))>.02)bad='seat '+q.i+' is off';
- return {cubes:cubes.length,cards:seats.map(s=>s.cards.length),hand:hand.length,bad}}
+ return {cubes:cubes.length,cards:seats.map(s=>s.cards.length),hand:hand.length,held:held.size,bad}}
 /* for the tests: the part of the screen that each seat takes up, workbench and recipes */
 function frameOf(){
  place3();const px=(x,z)=>{pv.set(x,0,z).project(camera);return [(pv.x+1)/2*size.w,(1-pv.y)/2*size.h]};
@@ -629,6 +632,6 @@ function frameOf(){
   return {rel:rel(q.i),bench,mood:q.doll.mood,face:{l:lo[0]-hh/2,r:lo[0]+hh/2,t:hi[1],b:lo[1]},box:{l:Math.min(...X),r:Math.max(...X),t:Math.min(...Y),b:Math.max(...Y)}}})
 }
 function spotsOf(i){const q=seats[i],o={bench:where({type:'row',seat:i,t:2}),pot:null,name:null},v=(x,y,z)=>{pv.set(x,y,z);pv.project(camera);const b=renderer.domElement.getBoundingClientRect();return {x:b.left+(pv.x+1)/2*b.width,y:b.top+(1-pv.y)/2*b.height}};o.pot=v(q.home.x,.35*q.home.s,q.home.z+.2);q.doll.plate.getWorldPosition(P3);o.name=v(P3.x,P3.y,P3.z);const up=new T.Vector3(0,1,0).applyQuaternion(camera.quaternion).multiplyScalar(q.doll.at.h*.6),dp=q.doll.g.position;o.face=v(dp.x+up.x,.07+up.y,dp.z+up.z);q.cards.forEach((c,j)=>{o['recipe'+j]=where({type:'card',seat:i,j})});return o}
-return {audit,frameOf,spotsOf,cast,level:()=>level(true),turned,own,start,stop,skip,sync,setHand,choose,pour,cheer,show,insets,hurry,reset,burst,where,hitAt,faces,resize,busy:()=>tweens.length>0,still:(t=0)=>{hurry();cubesDirty=true;draw(t)},step:(ms,show)=>{clock+=ms;runTweens();runSparks(ms/1000);if(show){cubesDirty=true;draw(clock)}}, // the last two are for the tests
+return {audit,frameOf,spotsOf,cast,level:()=>level(true),turned,own,start,stop,skip,sync,setHand,lay,choose,pour,cheer,show,insets,hurry,reset,burst,where,hitAt,faces,resize,busy:()=>tweens.length>0,still:(t=0)=>{hurry();cubesDirty=true;draw(t)},step:(ms,show)=>{clock+=ms;runTweens();runSparks(ms/1000);if(show){cubesDirty=true;draw(clock)}}, // the last two are for the tests
  get view(){return view},info:()=>({...renderer.info.render,...renderer.info.memory})}
 }

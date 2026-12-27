@@ -29,7 +29,7 @@ function recipe(c,action,sub='',disabled=false){
 /* a recipe on one line */
 const short=c=>`<span class="lc"><b>${String(c.id).padStart(2,'0')}</b>${blank(c)?'アルカナだけ':translated(c.a,'無料')+'<u>→</u>'+translated(c.b,'なし')}<span>${mark(c)}</span></span>`;
 const readSave=()=>{try{const o=JSON.parse(localStorage.getItem(saveKey));return o&&o.ps&&o.n===o.ps.length?o:null}catch{return null}};
-function storeGame(){try{localStorage.setItem(saveKey,JSON.stringify(g))}catch{if(!warned){warned=true;notice('この端末では自動保存できません')}}}
+function storeGame(){if(N)return;try{localStorage.setItem(saveKey,JSON.stringify(g))}catch{if(!warned){warned=true;notice('この端末では自動保存できません')}}}
 function main(html,reset=false){$('main').innerHTML=html;$('brand').textContent=g?'第 '+g.round+' ラウンド':'✦　PLAYROOM　✦';if(reset)window.scrollTo(0,0)}
 function modal(html,wide=false){
  if($('shroud').hidden)focusBefore=document.activeElement;
@@ -59,17 +59,18 @@ function home(){
  <section class="setup paper"><small>WHIRLING WITCHCRAFT　／　非公式版</small>
  <h1>ワーリング・<wbr>ウィッチクラフト</h1>
  <p>右隣の作業台から素材をあふれさせて、<br>魔法陣に5個集めよう。</p>
- ${x?btn('resume','続きから　·　第'+x.round+'ラウンド','primary full'):''}
+ <div class="seg modes">${seg('mode',[[0,'CPU・1台で'],[1,'友達とオンライン']],cfg.mode?1:0)}</div>
+ ${cfg.mode?friendsBody():`${x?btn('resume','続きから　·　第'+x.round+'ラウンド','primary full'):''}
  <div class="field"><b>全員の席数</b><div class="seg">${seg('n',upto(2,5),cfg.n)}</div></div>
- <div class="field"><b>人間の人数</b><div class="seg">${seg('h',upto(1,cfg.n),cfg.h)}</div></div>
+ <div class="field"><b>1台で遊ぶ人数</b><div class="seg">${seg('h',upto(1,cfg.n),cfg.h)}</div></div>
  <div class="people">${Array.from({length:cfg.h},(_,i)=>`<div class="person c${cfg.who[i]%5}">${casting()?btn('cast:'+i,CAST.tag(cfg.who[i])+'<small>変える</small>'):''}<input data-name="${i}" maxlength="8" autocomplete="off" enterkeyhint="done" aria-label="${i+1}人目の名前" placeholder="${cfg.h>1?(i+1)+'人目の名前':'あなたの名前'}" value="${cfg.names[i]||''}"></div>`).join('')}</div>
  <div class="field"><b>キャラ</b><div class="seg">${seg('showcast',[[0,'なし'],[1,'あり']],+casting())}</div></div>
  <div class="field"><b>魔女カード</b><div class="seg">${seg('adv',[[0,'見習い'],[1,'上級']],+cfg.advanced)}</div></div>
  ${cpus?`<div class="field levels"><b>CPUの強さ</b><div class="seg">${seg('level',AI.LEVELS.slice(1).map((t,i)=>[i+1,t]),cfg.level)}</div></div>`:''}
  <div class="prompt">${cpus?'<b>CPU '+AI.LEVELS[cfg.level]+'</b>　'+LEVEL_NOTE[cfg.level]+'<br>':''}${cfg.advanced?'魔女は12種から各自2枚引き、1枚を選びます。':'全員が見習い。1度だけ手札を交換できます。'}</div>
  ${btn('start',(x?'新しく始める':'対戦開始')+'　›　'+cfg.h+'人'+(cpus?' ＋ CPU '+cpus+'人':''),x?'full':'primary full')}
- <div class="fine">${cfg.h>1?'同じ端末で交代します。':''}レシピは原作の60枚です。 ${btn('guide','詳細','text')}</div>
- </section></div><footer><nav><a href="${pdf}" target="_blank" rel="noopener">公式説明書 PDF ↗</a><a href="https://tabletopia.com/games/whirling-witchcraft" target="_blank" rel="noopener">Tabletopia ↗</a><a href="chara/?v=20261227e">魔女の肖像画・勝利ムービー ›</a><a href="stardust.html">星屑のまわし鍋 ›</a></nav>Game by Erik Andersson Sundén　·　Illustration by Weberson Santiago<br>© 2021 Alderac Entertainment Group</footer>`);
+ <div class="fine">${cfg.h>1?'同じ端末で交代します。':''}レシピは原作の60枚です。 ${btn('guide','詳細','text')}</div>`}
+ </section></div><footer><nav><a href="${pdf}" target="_blank" rel="noopener">公式説明書 PDF ↗</a><a href="https://tabletopia.com/games/whirling-witchcraft" target="_blank" rel="noopener">Tabletopia ↗</a><a href="chara/?v=20261227f">魔女の肖像画・勝利ムービー ›</a><a href="stardust.html">星屑のまわし鍋 ›</a></nav>Game by Erik Andersson Sundén　·　Illustration by Weberson Santiago<br>© 2021 Alderac Entertainment Group</footer>`);
  wantTable()
 }
 
@@ -93,8 +94,8 @@ function stage(on){if(on&&table&&!document.body.classList.contains('t3'))window.
 
 /* ------------------------------------------------------------------ the CPU. The strongest one thinks in a worker while the person is still choosing. */
 let worker=null,jobNo=0,think={};const jobs=new Map();
-function ask(what,i,o={}){
- const lv=g.level||2,m=AI.mask(g,i),here=ms=>AI.decide(what,m,i,lv,ms?{...o,ms}:o);
+function ask(what,i,o={},G=g){
+ const lv=G.level||2,m=AI.mask(G,i),here=ms=>AI.decide(what,m,i,lv,ms?{...o,ms}:o);
  if(lv<5||what!=='pick')return here();
  if(worker===null){try{worker=new Worker('cpu-worker.js?v='+VER);worker.onmessage=e=>{const j=jobs.get(e.data.id);if(j){jobs.delete(e.data.id);j(e.data.act)}};worker.onerror=()=>{worker=false;for(const j of jobs.values())j(null);jobs.clear()}}catch{worker=false}}
  if(!worker)return here(220);
@@ -123,6 +124,7 @@ function phase(name){
 }
 function prepare(){think={};if(g.level===5)g.ps.forEach((p,i)=>{if(p.cpu&&!p.picked)think[i]=ask('pick',i)})}
 async function advance(){
+ if(N)return decided();
  undo=[];const r=++run,gone=()=>r!==run||!g;
  while(g.queue.length){
   g.i=g.queue.shift();const p=now(),s=g.phase,i=g.i;
@@ -213,12 +215,12 @@ const face=(p,cls='',m)=>!casting()?'':CAST.tag(p.who||0,m||mood(g.ps.indexOf(p)
 const GIVER='<em class="role in">くれる人</em>',TAKER='<em class="role out">あげる人</em>';
 
 /* ------------------------------------------------------------------ what the 3D table shows */
-function viewer(){if(!g.ps[g.i].cpu&&g.phase!=='result')shown=g.i;return shown}
+function viewer(){if(N)return N.me;if(!g.ps[g.i].cpu&&g.phase!=='result')shown=g.i;return shown}
 const keyOf=(c,i)=>c.id<0?'w'+i:'c'+c.u;
 function snapshot(){
  const v=viewer(),s=g.phase,res=s==='result',open=['pick','dare','arc','brew','gift'].includes(s),o=open?AI.outlook(g,v):null,me=g.ps[v],R=(v+1)%g.n,L=(v+g.n-1)%g.n,send=add(me.pot,me.out);
  return {n:g.n,me:v,counts:me.count,hot:s==='arc'&&g.i===v?me.pending:null,labels:res?null:[nick(g.ps[L])+' がくれる',nick(g.ps[R])+' にあげる'],seats:g.ps.map((p,i)=>({
-  name:p.name,short:nick(p),who:p.who,mood:mood(i),bench:p.s,pot:res?zero():p.pot,out:p.out,circle:p.circle,use:o&&i===R?o.use:null,
+  name:p.name,short:nick(p),ok:!!N&&!res&&!N.todo.includes(i),who:p.who,mood:mood(i),bench:p.s,pot:res?zero():p.pot,out:p.out,circle:p.circle,use:o&&i===R?o.use:null,
   inc:o&&i===v?o.send:o&&i===R&&s!=='pick'&&sum(send)?send:null,
   cards:p.cards.map(c=>({key:keyOf(c,i),c,used:!!c.used,ready:s==='brew'&&i===v&&g.i===v&&!p.done&&plans(p,c).length>0}))}))}
 }
@@ -265,7 +267,7 @@ function outcome(){
 const fires=(p,c)=>c.marks.map((m,i)=>Math.floor((p.count[i]+m)/2)>Math.floor(p.count[i]/2)?i:-1).filter(i=>i>=0);
 function render3(){
  storeGame();const s=g.phase,p=now();
- if(s==='witch'&&!g.mask){stage(false);main(witchScreen(p),true);return}
+ if(s==='witch'&&!g.mask){stage(false);main(N&&!mine()?'<div class="pass paper">'+waitBody()+'</div>':witchScreen(p),true);return}
  stage(true);
  if(g.mask){table.setHand(null,{instant:true});main(maskScreen(p,s));return}
  g.seen=g.h>1?g.i:undefined;const v=viewer();table.sync(snapshot(),hint||{});hint=null;
@@ -277,6 +279,7 @@ function render3(){
  table.setHand(s==='pick'?p.hand.map(c=>({key:keyOf(c,v),c})):null,{keep:p.picked?keyOf(p.picked,v):null,sel:sel&&look===null?sel.j:-1});
  if(look==='all'){html=allBody();view=['all',{}]}
  else if(look!==null){html=seatBody(look,o);view=['seat',{seat:look}]}
+ else if(N&&!mine())html=waitBody();
  else if(s==='force')html=head('素材を3個取る','制御不能のちから')+'<p>同じ種類を3個。入りきらない分は左隣の得点です。</p>'+choices('force');
  else if(s==='pick'&&sel){
   const c=p.hand[sel.j],d=sel.flip?rotate(c):c,f=fires(p,d);
@@ -312,18 +315,18 @@ function seatBody(i,o){
  h+=`<div class="who2">${portrait(p.k)}<div><b>${talent(p)}</b> ${arcLine(p)}<br><small>${powers[p.k][2]}</small></div></div>`;
  return h
 }
-const allBody=()=>head('全員の場',btn('menu','中断','small')+btn('look:-1','もどる','small'))+'<p class="tip">鍋は、上から順に下の人へ渡します。いちばん下の人は、いちばん上の人へ。</p>'+g.ps.map((p,i)=>`<button type="button" class="seatrow c${tone(p)}" data-a="look:${i===viewer()?-1:i}">${face(p)}<b>${p.name}</b><span>${talent(p)}</span>${arcLine(p)}<i>✧${sum(p.circle)}</i></button>`).join('');
+const allBody=()=>head('全員の場',btn('menu',N?'部屋を出る':'中断','small')+btn('look:-1','もどる','small'))+'<p class="tip">鍋は、上から順に下の人へ渡します。いちばん下の人は、いちばん上の人へ。</p>'+g.ps.map((p,i)=>`<button type="button" class="seatrow c${tone(p)}" data-a="look:${i===viewer()?-1:i}">${face(p)}<b>${p.name}</b><span>${talent(p)}</span>${arcLine(p)}<i>✧${sum(p.circle)}</i></button>`).join('');
 function resultBody(){
  const w=g.win,win=w.length>0;
  return head(win?w.join('・')+(w.length>1?' の同時勝利！':' の勝利！'):'第 '+g.round+' ラウンドの結果',win?(filmed()?btn('movie','▶ ムービー','small'):''):'✧5で勝ち')+`<div class="lines">${g.ship.map((x,i)=>{const p=g.ps[i];return `<div class="res c${tone(p)}"><b>${nick(p)}<small>→ ${nick(target(g,i))}</small></b><span>${pieces(x.sent,'空の鍋')}</span><strong>${sum(p.bonus)?'＋'+sum(p.bonus):''}</strong><i>✧${sum(p.circle)}</i></div>`}).join('')}</div>${win?'<p class="tip">得点 → 種類の多さ → 作業台の少なさの順で比べます。</p>':''}
- <div class="actions">${btn('menu','タイトル')}${btn(win?'again':'next',win?'もう一戦　›':'手札を左へ　›','primary')}</div>`
+ <div class="actions">${N?endButtons(win):btn('menu','タイトル')+btn(win?'again':'next',win?'もう一戦　›':'手札を左へ　›','primary')}</div>`
 }
 function scored(i,n){const q=table.where({type:'circle',seat:i}),e=document.createElement('div');e.className='plus';e.textContent='＋'+n;e.style.left=q.x+'px';e.style.top=q.y+'px';$('stage').append(e);setTimeout(()=>e.remove(),1500);chime([784,1175])}
 function tapped(t){
  if(!g||!$('shroud').hidden||g.mask)return;
  if(busy){table.skip();return}
  const v=viewer(),s=g.phase,p=now();
- if(s==='pick'&&t.type==='hand'){if(sel&&sel.j===t.j)return canTurn(p,p.hand[t.j])?dispatch('turn'):undefined;sel={j:t.j,flip:false};look=null;chime([440]);return render()}
+ if(s==='pick'&&t.type==='hand'){if(N&&!mine())return;if(sel&&sel.j===t.j)return canTurn(p,p.hand[t.j])?dispatch('turn'):undefined;sel={j:t.j,flip:false};look=null;chime([440]);return render()}
  if(sel){if(!p.random)dispatch('unpick');return}
  if(t.type==='hand')return;
  if(t.type==='coin')return dispatch('power');
@@ -361,10 +364,10 @@ function render2(reset=false){
  const p=now(),q=right(),s=g.phase;
  if(g.mask){main(maskScreen(p,s),true);return}
  g.seen=g.h>1?g.i:undefined;
- if(s==='witch'){main(witchScreen(p),true);return}
- let html='',bottom='';
- if(s==='force')html='<p>同じ種類を3個取ります。あふれた分は左隣の得点です。</p>'+choices('force');
- if(s==='pick'&&p.random)html='<p>命知らずで引いたカードです。向きを決めてください。</p><div class="faces">'+[p.hand[0],rotate(p.hand[0])].map((c,i)=>recipe(c,'pick:0:'+i,i?'反転で決定':'通常で決定')).join('')+'</div>';
+ if(s==='witch'){main(N&&!mine()?'<div class="pass paper">'+waitBody()+'</div>':witchScreen(p),true);return}
+ let html='',bottom='';const off=N&&!mine();
+ if(off)html=waitBody();else if(s==='force')html='<p>同じ種類を3個取ります。あふれた分は左隣の得点です。</p>'+choices('force');
+ if(off);else if(s==='pick'&&p.random)html='<p>命知らずで引いたカードです。向きを決めてください。</p><div class="faces">'+[p.hand[0],rotate(p.hand[0])].map((c,i)=>recipe(c,'pick:0:'+i,i?'反転で決定':'通常で決定')).join('')+'</div>';
  else if(s==='pick'){
   html=`<div class="grid">${p.hand.map((c,j)=>recipe(c,'choose:'+j,blank(c)?'アルカナだけ':canTurn(p,c)?'反転可':'この向きで出す')).join('')}</div>
   <p class="tip">公開後は向きが固定されます。斜線はどちらか1個。</p>`;
@@ -372,17 +375,17 @@ function render2(reset=false){
   if(p.k===12)bottom=btn('risk','ランダムに出す ＋ 追加アルカナ');
   if(p.cards.length)html+='<details><summary>場に残っているレシピ　'+p.cards.length+'枚</summary><div class="grid">'+p.cards.map(c=>recipe(c,'','場')).join('')+'</div></details>'
  }
- if(s==='arc'||s==='dare'){html=arcanaBody(p);bottom=btn('undo','戻す','',!undo.length)+btn('endArc',s==='dare'?'公開へ　›':'調合へ　›','primary')}
- if(s==='brew'){
+ if(!off&&(s==='arc'||s==='dare')){html=arcanaBody(p);bottom=btn('undo','戻す','',!undo.length)+btn('endArc',s==='dare'?'公開へ　›':'調合へ　›','primary')}
+ if(!off&&s==='brew'){
   const ready=p.cards.map(c=>plans(p,c).length);
   html=`<div class="grid">${p.cards.map((c,j)=>c.used&&(p.log||[]).some(e=>e.c===keyOf(c,g.i))?recipe(c,'back:'+j,'使用済　取り消す'):recipe(c,'use:'+j,c.used?'使用済':ready[j]?'調合する':blank(c)?'アルカナだけ':'素材不足',!ready[j])).join('')}</div>
   <p class="tip">${ready.some(Boolean)?'使う順番は自由。生成物は次の調合にも使えます。':'使えるレシピがありません。'} 残った生成物はすべて鍋に入ります。</p>`;
   if(p.k===9&&!p.scholar)html+=btn('scholar','マンドレイク2個で魔術書を使う','full',!plans(p,spell).length);
   bottom=btn('undo','戻す','',!undo.length)+btn('bulk','一括配置','',!ready.some(Boolean))+btn('finish',nick(q)+'に渡す　›','primary')
  }
- if(s==='gift'){html='<p>よろず魔女の能力で鍋の1個を得点にできます。</p>'+choices('gift');bottom=btn('gift:-1','使わずに渡す')}
+ if(!off&&s==='gift'){html='<p>よろず魔女の能力で鍋の1個を得点にできます。</p>'+choices('gift');bottom=btn('gift:-1','使わずに渡す')}
  const output=s==='pick'||s==='force'?'':`<div class="tray"><div><span>生成物</span>${pieces(p.out,'まだありません')}</div><div id="pot"><img src="brewpot.webp" alt="鍋">${pieces(p.pot,'空')}</div>${sum(p.book)?'<div>魔術書 ∞ '+pieces(p.book)+'</div>':''}</div>`;
- main(`<div class="bar">${btn('menu','中断')}<span>${p.name}　·　${g.n}人戦</span>${btn('all','全員の場 ›')}</div>
+ main(`<div class="bar">${btn('menu',N?'部屋を出る':'中断')}<span>${p.name}　·　${g.n}人戦</span>${btn('all','全員の場 ›')}</div>
  <div class="table"><aside><div class="boards">${board(p)}${board(q,true)}</div>
  <div class="stat paper">${btn('power',portrait(p.k)+talent(p)+' ›','text')}${arcLine(p)}</div>
  <div class="direction">${GIVER}${left().name}　→　${p.name}　→　${TAKER}${q.name}</div>${s==='force'?'':'<div class="paper outlook">'+outlookBox()+'</div>'}</aside>
@@ -396,7 +399,7 @@ function results(){
  <div class="sent"><img src="brewpot.webp" alt="鍋">${pieces(x.sent,'空の鍋')}<strong>＋${sum(p.bonus)}点</strong></div>
  ${sum(x.overflow)?'<div>あふれた素材　'+pieces(x.overflow)+'</div>':''}${sum(x.other)?'<div>能力による得点　'+pieces(x.other)+'</div>':''}
  ${win?'<p>魔法陣 '+pieces(p.circle)+'　'+score(p)[1]+'種類 ／ 作業台 '+sum(p.s)+'個</p>':''}</div>`}).join('')}
- <div class="actions">${btn('menu','ホーム')}${win&&filmed()?btn('movie','▶ ムービー'):btn('all','全員の場')}${btn(win?'again':'next',win?'もう一戦':'手札を左へ　›','primary')}</div></section>`,true)
+ <div class="actions">${N?endButtons(win):btn('menu','ホーム')+(win&&filmed()?btn('movie','▶ ムービー'):btn('all','全員の場'))+btn(win?'again':'next',win?'もう一戦':'手札を左へ　›','primary')}</div></section>`,true)
 }
 
 /* ------------------------------------------------------------------ actions */
@@ -472,6 +475,7 @@ function dispatch(key){
  if(a==='close')return dismiss();
  if(a==='level')return table&&table.level();
  if(a==='showcast'){cfg.cast=!!j;return home()}
+ if(onlineDo(a,x,j,t))return;
  if(a==='guide')return modal($('guide').innerHTML,true);
  if(a==='audio'){
   try{if(!audio)audio=new (window.AudioContext||window.webkitAudioContext)();audio.resume();sound=!sound;$('audio').textContent='音 '+(sound?'ON':'OFF');chime([523,784])}catch{notice('音声を使えない環境です')}return
@@ -479,6 +483,7 @@ function dispatch(key){
  if(a==='n'){cfg.n=j;cfg.h=Math.min(cfg.h,j);return home()}
  if(a==='h'){cfg.h=j;return home()}
  if(a==='adv'){cfg.advanced=!!j;return home()}
+ if(a==='mode'){cfg.mode=j;return home()}
  if(a==='level'){cfg.level=j;return home()}
  if(a==='cast')return castMenu(j);
  if(a==='pickcast'){const k=cfg.who.indexOf(t);if(k>=0)cfg.who[k]=cfg.who[j];cfg.who[j]=t;closeDialog();return home()}
@@ -524,7 +529,7 @@ function dispatch(key){
  if(a==='undo'&&undo.length){g.ps[g.i]=undo.pop();return render()}
  if(a==='finish'){const v=add(p.out,p.pot);return confirmBox(right().name+' に渡す','鍋の中身　'+pieces(v,'空の鍋')+'<br>確定後はこの回の調合を変更できません。','send','確定')}
  if(a==='send'){closeDialog();return complete()}
- if(a==='gift'){if(j>=0)power(p,4,j);return advance()}
+ if(a==='gift'){p.gift=j;if(j>=0)power(p,4,j);return advance()}
  if(a==='next'){pass(g);chime([330,440]);return phase('force')}
 }
 document.addEventListener('click',e=>{
@@ -604,7 +609,7 @@ function animatePots(){
    where it was. */
 let asked=0;
 async function renew(){
- if(document.hidden||Date.now()-asked<45000)return;asked=Date.now();
+ if(document.hidden||N||Date.now()-asked<45000)return;asked=Date.now();
  try{
   const t=await (await fetch(location.pathname+'?now='+asked,{cache:'no-store'})).text(),v=(t.match(/witch\.js\?v=([\w.-]+)/)||[])[1];
   if(!v||v===VER||sessionStorage.getItem('ww.tried')===v)return;
@@ -614,6 +619,6 @@ async function renew(){
  }catch{}
 }
 document.addEventListener('visibilitychange',renew);addEventListener('pageshow',renew);
-home();
+if(!onlineStart())home();
 try{if(sessionStorage.getItem('ww.back')){sessionStorage.removeItem('ww.back');if(readSave())dispatch('resume')}}catch{}
 renew();

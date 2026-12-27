@@ -1,0 +1,266 @@
+'use strict';
+/* ワーリング・ウィッチクラフト — playing with friends, everybody on their own phone. The room and the lobby, and the page's side of a
+   game that runs in the browser of the person who opened the room (room.js has the game, net.js the line). Everybody decides at the
+   same time; this page shows what the room sends with the same movements as a game on one device. */
+let N=null;                                      // the room this device is in
+const PROTO=1,alias=new URLSearchParams(location.search).get('as')||'',roomKey='playroom.ww.room'+alias,cidKey='playroom.ww.cid'+alias,ownKey='playroom.ww.owner'+alias;
+const myCid=()=>{let c='';try{c=localStorage.getItem(cidKey)||''}catch{}if(!/^[A-Z0-9]{20}$/.test(c)){c=WWNET.token(20);try{localStorage.setItem(cidKey,c)}catch{}}return c};
+const mine=()=>!!N&&!N.redraw&&N.todo.includes(N.me); // is the room waiting for this person?
+const nap=ms=>new Promise(r=>setTimeout(r,ms));
+const lately=()=>{try{const o=JSON.parse(localStorage.getItem(roomKey));return o&&Date.now()-o.t<3*36e5?o:null}catch{return null}};
+const remember=o=>{try{if(o)localStorage.setItem(roomKey,JSON.stringify({...o,t:Date.now()}));else localStorage.removeItem(roomKey)}catch{}};
+const address=code=>location.origin+location.pathname+(code?'?room='+code:'');
+const sameTab=v=>{try{if(v===undefined)return sessionStorage.getItem('ww.online');if(v)sessionStorage.setItem('ww.online',v);else sessionStorage.removeItem('ww.online')}catch{}return null};
+
+/* ------------------------------------------------------------------ the way in: a name, then a new room or a friend's */
+function friendsBody(){ // the second page of the title screen
+ const inv=N===null&&invited(),old=lately();
+ return `<div class="people"><div class="person c${cfg.who[0]%5}">${casting()?btn('cast:0',CAST.tag(cfg.who[0])+'<small>変える</small>'):''}<input data-name="0" id="myname" maxlength="8" autocomplete="off" enterkeyhint="done" aria-label="あなたの名前" placeholder="あなたの名前" value="${cfg.names[0]||''}"></div></div>
+ ${inv?`<p class="lead">部屋 <b class="code">${inv}</b> に招待されています。</p>${btn('joinroom:'+inv,'この部屋に入る　›','primary full')}<div class="or">または</div>${btn('hostroom','自分で部屋をつくる','full')}`
+ :`${old?btn('backroom','部屋 '+old.code+' に戻る　›','primary full'):''}${btn('hostroom','部屋をつくる　›',old?'full':'primary full')}<div class="or">友達の部屋に入る</div>
+ <div class="joinrow"><input id="roomcode" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go" aria-label="部屋コード" placeholder="部屋コード4文字">${btn('joinroom','入る')}</div>`}
+ <p class="prompt" id="netsay">それぞれのスマホから、2〜5人で遊べます。空いた席にはCPUが入ります。</p>`
+}
+const invited=()=>WWNET.cleanCode(new URLSearchParams(location.search).get('room')).padEnd(4,' ').trim().length===4?WWNET.cleanCode(new URLSearchParams(location.search).get('room')):'';
+const netSay=(t,bad)=>{const e=$('netsay');if(e){e.textContent=t;e.className='prompt'+(bad?' bad':'')}};
+const netError=e=>({notfound:'その部屋が見つかりません。コードを確かめて、部屋をつくった人にゲームの画面を開いてもらってください。',full:'その部屋は満員です。',taken:'部屋コードが重なりました。もう一度押してください。',started:'その部屋は対戦中で、空いた席がありません。',version:'アプリの版が違います。ページを読み直してください。',closed:'部屋が閉じられました。',kicked:'部屋から外れました。'})[e&&e.code]||'つながりませんでした。電波のよい場所で、もう一度押してください。';
+function named(){const v=clean(($('myname')||{}).value||cfg.names[0]);if(!v){netSay('先に、あなたの名前を入れてください。',true);if($('myname'))$('myname').focus();return ''}cfg.names[0]=v;keep();return v}
+const pressed=(on,t)=>{document.querySelectorAll('.setup button').forEach(b=>{b.disabled=on});if(t)netSay(t)};
+
+/* ------------------------------------------------------------------ the person who opens the room */
+const unique=(t,used)=>{let x=t;for(let k=2;used.includes(x);k++)x=t.slice(0,7)+k;return x};
+const freeWho=(want,used)=>!used.includes(want)&&want>=0&&want<CAST.count?want:Array.from({length:CAST.count},(_,k)=>k).find(k=>!used.includes(k))??0;
+async function openRoom(){
+ const name=named();if(!name)return;pressed(true,'部屋をつくっています…');let hub,code;
+ for(let k=0;;k++){code=WWNET.makeCode();try{hub=await WWNET.host(code);break}catch(e){if(e&&e.code==='taken'&&k<4)continue;console.warn('room',e);pressed(false);return netSay(netError(e),true)}}
+ begun({role:'host',code,hub,people:[{cid:myCid(),name,who:cfg.who[0],on:true}],n:Math.max(2,cfg.n),advanced:cfg.advanced,level:cfg.level});lobby()
+}
+function begun(o){ // common to both roles
+ N={me:0,todo:[],on:[],queue:[],no:-1,step:-1,games:-1,state:'lobby',heard:Date.now(),asked:0,tries:0,...o};if(N.hub){N.hub.on('msg',heard);N.hub.on('leave',left_)}
+ clearInterval(begun.t);begun.t=setInterval(watch,2000);sameTab(N.code);if(!alias)history.replaceState(null,'',address(N.role==='guest'?N.code:''));if(N.role==='host')try{N.owner=WWNET.token(8);localStorage.setItem(ownKey,N.owner)}catch{}awake()
+}
+function lobbyInfo(){return {k:'lobby',people:N.people.map(p=>({name:p.name,who:p.who,on:p.on})),n:N.n,advanced:N.advanced,level:N.level}}
+function spread(){ // everybody in the lobby sees the same list
+ if(!N||N.role!=='host')return;if(N.state==='lobby'){N.people.forEach((p,i)=>{if(i)N.hub.send(p.cid,{...lobbyInfo(),you:i})});lobby()}saveRoom()
+}
+function saveRoom(){if(N&&N.role==='host')remember({role:'host',code:N.code,people:N.people,n:N.n,advanced:N.advanced,level:N.level,state:N.state,room:N.room?N.room.save():null})}
+function heard(cid,m){ // something from a guest
+ if(!N||N.role!=='host')return;const back=(why,end)=>{N.hub.send(cid,{k:'no',why});if(end)setTimeout(()=>N&&N.hub.drop(cid),900)};
+ if(m.k==='bye')return left_(cid,true);
+ if(m.k==='hello'&&m.v!==PROTO)return back('version',true);
+ const i=N.people.findIndex(p=>p.cid===cid);
+ if(N.state==='lobby'){
+  if(m.k==='hello'){
+   const name=clean(m.name)||'ゲスト';
+   if(i<0){if(N.people.length>=5)return back('full',true);const p={cid,name:unique(name,N.people.map(p=>p.name)),who:freeWho(m.who,N.people.map(p=>p.who)),on:true};N.people.push(p);N.n=Math.max(N.n,N.people.length);notice(p.name+'さんが入りました');chime([523,784])}
+   else{const p=N.people[i],was=p.on;p.on=true;p.name=unique(name,N.people.filter(q=>q!==p).map(q=>q.name));if(!was)notice(p.name+'さんが戻りました')}
+   return spread()
+  }
+  if(m.k==='me'&&i>0){N.people[i].who=freeWho(m.who,N.people.filter((_,j)=>j!==i).map(p=>p.who));return spread()}
+  return
+ }
+ let s=N.room.seats.findIndex(x=>x.cid===cid);
+ if(s<0){ // new here while a game is on: into the seat of somebody who is gone, or of a CPU
+  if(m.k!=='hello')return;const name=clean(m.name)||'ゲスト';s=N.room.seats.findIndex(x=>x.away&&!x.cpu&&x.name===name);if(s<0)s=N.room.seats.findIndex(x=>x.cpu);if(s<0)return back('started',true);
+  const nm=unique(name,N.room.seats.filter((_,j)=>j!==s).map(x=>x.name));N.people=N.people.filter(p=>p.cid!==N.room.seats[s].cid);N.people.push({cid,name:nm,who:N.room.seats[s].who,on:true});notice(nm+'さんが入りました');N.room.seat(s,{name:nm,cid})
+ }else if(N.room.seats[s].away){notice(N.room.seats[s].name+'さんが戻りました');N.room.away(s,false)}
+ const p=N.people.find(p=>p.cid===cid);if(p)p.on=true;
+ if(m.k==='act'&&N.room.act(s,m.step,m.a))return;
+ if(m.k==='act'||m.have!==N.room.no)N.hub.send(cid,{k:'view',v:N.room.view(s),again:m.k==='act'&&m.step===N.room.step&&N.room.todo.includes(s)})
+}
+function left_(cid,forGood){
+ if(!N||N.role!=='host')return;const p=N.people.find(p=>p.cid===cid);if(!p||p.cid===N.people[0].cid&&N.state==='lobby')return;p.on=false;
+ if(N.state==='lobby'){if(forGood){N.people=N.people.filter(q=>q!==p);notice(p.name+'さんが出ました')}return spread()}
+ const s=N.room.seats.findIndex(x=>x.cid===cid);if(s<0||N.room.seats[s].away)return;notice(p.name+'さんの接続が切れました。CPUが代わります');N.room.away(s,true)
+}
+function startRoom(){ // from the lobby into a game
+ if(!N||N.role!=='host')return;N.people=N.people.filter((p,i)=>!i||p.on);const seats=N.people.map(p=>({name:p.name,who:p.who,cid:p.cid}));
+ for(let k=1;seats.length<N.n;k++)seats.push({name:unique('CPU '+k,seats.map(s=>s.name)),who:freeWho(-1,seats.map(s=>s.who)),cpu:true});
+ N.state='game';N.room=newRoom({seats,advanced:N.advanced,level:N.level});N.room.start()
+}
+const newRoom=o=>new WWROOM.Room({...o,ask,doArcana:AI.doArcana,doBrew:AI.doBrew,changed:roomChanged});
+function roomChanged(room){ // the game went on: everybody gets their own view of it
+ if(!N||N.role!=='host')return;const me=N.people[0].cid;room.seats.forEach((s,i)=>{if(!s.cid)return;if(s.cid===me)receive(room.view(i));else if(!s.away)N.hub.send(s.cid,{k:'view',v:room.view(i)})});saveRoom()
+}
+async function reopen(o){ // the page of the person who opened the room was loaded again
+ pressed(true,'部屋 '+o.code+' を開き直しています…');let hub;
+ for(let k=0;;k++){try{hub=await WWNET.host(o.code);break}catch(e){if(k<2){await nap(1500);continue}console.warn('room',e);sameTab('');pressed(false);return netSay(e&&e.code==='taken'?'前の部屋は開き直せませんでした。新しい部屋をつくってください。':netError(e),true)}}
+ begun({role:'host',code:o.code,hub,people:o.people,n:o.n,advanced:o.advanced,level:o.level,state:o.state});N.people.forEach((p,i)=>{if(i)p.on=false});
+ if(o.state==='game'&&o.room){N.room=newRoom({saved:o.room});N.wait=Date.now()+45000;receive(N.room.view(N.room.seats.findIndex(s=>s.cid===N.people[0].cid)))}else lobby()
+}
+
+/* ------------------------------------------------------------------ the others */
+async function enterRoom(code){
+ code=WWNET.cleanCode(code||($('roomcode')||{}).value);const name=named();if(!name)return;
+ if(code.length!==4){netSay('部屋コードは4文字です。',true);if($('roomcode'))$('roomcode').focus();return}
+ pressed(true,'部屋 '+code+' に入っています…');const t=run,no=enterRoom.no=(enterRoom.no||0)+1,stale=()=>t!==run||N||no!==enterRoom.no;let l;
+ for(let k=0;;k++){
+  try{l=await WWNET.join(code);break}
+  catch(e){ // whoever opened the room may be in another app right now: keep trying for a while. The buttons work meanwhile.
+   if(stale())return;pressed(false);if(e&&e.code==='notfound'&&k<60){netSay('部屋 '+code+' を探しています。コードが合っていれば、部屋をつくった人がゲームの画面を開いたときに自動で入ります。');await nap(3500);if(stale())return;continue}
+   console.warn('join',e);return netSay(netError(e),true)}
+ }
+ if(stale()){l.close();return}
+ begun({role:'guest',code,people:[]});remember({role:'guest',code});bindLink(l);hello();main('<div class="pass paper"><h2>部屋 '+code+'</h2><p>つながりました。返事を待っています…</p>'+btn('leaveroom','やめる')+'</div>',true)
+}
+function bindLink(l){N.link=l;N.down=false;N.heard=Date.now();l.on('msg',m=>{if(N&&N.link===l)news(m)});l.on('close',()=>{if(N&&N.link===l)N.down=true})}
+function hello(){if(!N||!N.link)return;N.asked=Date.now();N.link.send({k:'hello',cid:myCid(),name:cfg.names[0],who:cfg.who[0],v:PROTO,have:N.no})}
+function news(m){ // something from the person who opened the room
+ N.heard=Date.now();N.tries=0;
+ if(m.k==='lobby'){N.state='lobby';N.me=m.you;Object.assign(N,{people:m.people,n:m.n,advanced:m.advanced,level:m.level,no:-1,step:-1,queue:[],shown:false,sent:null,redraw:null});remember({role:'guest',code:N.code});return lobby()}
+ if(m.k==='view'){if(N.state!=='game'){N.state='game';remember({role:'guest',code:N.code})}if(m.again){N.sent=N.redraw=null;N.no=-1}return receive(m.v)}
+ if(m.k==='no'){const why=m.why;forgetRoom();home();cfg.mode=1;home();return netSay(netError({code:why}),true)}
+}
+async function rejoin(){
+ if(!N||N.joining)return;N.joining=true;const n=N;if(n.link){WWNET.quiet(n.link);n.link=null}online_('つなぎ直しています…');
+ try{const l=await WWNET.join(n.code);if(N!==n){l.close();return}bindLink(l);hello()}catch(e){n.tries++;n.next=Date.now()+Math.min(9000,1500*n.tries)}finally{n.joining=false}
+}
+/* every two seconds: is everybody still there, and did my decision arrive? */
+function watch(){
+ if(!N)return clearInterval(begun.t);const t=Date.now();
+ if(N.role==='guest'){
+  if(N.joining||t<(N.next||0))return;const silent=t-Math.max(N.heard,N.link?N.link.lastSeen||0:0);
+  if(!N.link||N.down||silent>24000)return rejoin();
+  online_('');if(N.sent&&t-N.sent.t>5000)deliver();else if(N.redraw&&t-N.redraw.t>5000)askNewHand();else if(t-N.asked>15000)hello()
+ }else{
+  if(N.wait&&t>N.wait){N.wait=0;if(N.room)N.room.seats.forEach((s,i)=>{if(s.cid&&s.cid!==N.people[0].cid&&!N.hub.has(s.cid))N.room.away(i,true)})}
+  if(N.state==='game'&&g&&!mine()&&N.todo.length&&!N.slow&&t-(N.since||t)>40000){N.slow=true;if(!busy&&look===null)render()}
+ }
+}
+function online_(t){let e=$('linesay');if(!t){if(e)e.remove();return}if(!e){e=document.createElement('div');e.id='linesay';document.body.append(e)}e.textContent=t}
+document.addEventListener('visibilitychange',()=>{if(document.hidden||!N)return;awake();if(N.role==='guest'){N.next=0;hello();const h=N.heard;setTimeout(()=>{if(N&&N.role==='guest'&&N.heard===h&&!(N.link&&N.link.lastSeen>h))rejoin()},4500)}});
+/* the same room opened in a second tab: the older one steps back */
+addEventListener('storage',e=>{if(e.key!==ownKey||!N||N.role!=='host'||!e.newValue||e.newValue===N.owner)return;N.hub.quiet();N=null;clearInterval(begun.t);sameTab('');home();netSay('この部屋は、別の画面で開き直されました。')});
+let lamp=null;async function awake(){try{if(N&&navigator.wakeLock&&!document.hidden)lamp=await navigator.wakeLock.request('screen')}catch{}}
+
+/* ------------------------------------------------------------------ the lobby */
+function lobby(){
+ if(!N)return;run++;g=null;busy=false;bulk=null;N.shown=false;stage(false);wantTable();const host=N.role==='host',here=N.people.length,cpus=Math.max(0,N.n-here);
+ const seg=(a,vs,v)=>vs.map(([k,t,off])=>btn(a+':'+k,t,v===k?'sel':'',off)).join('');
+ main(`<div class="landing inroom"><div class="jacket"><img width="666" height="636" src="jacket.webp" alt="WHIRLING WITCHCRAFT"></div><section class="setup paper room"><small>友達と対戦</small><h1>部屋コード <span class="code">${N.code}</span></h1>
+ ${host?btn('invite','招待リンクを送る　›','primary full')+'<p class="prompt">友達がリンクを開いて名前を入れると、ここに並びます。対戦が終わるまで、この画面を開いたままにしてください。</p>':'<p class="prompt">'+N.people[0].name+'さんが始めるのを待っています。</p>'}
+ <div class="seats">${N.people.map((p,i)=>`<div class="seatrow c${p.who%5}">${casting()?CAST.tag(p.who):''}<b>${p.name}</b><span>${i===N.me?'あなた':!p.on?'接続待ち':i?'参加中':'部屋をつくった人'}</span>${i===N.me&&casting()?btn('cast:0','変える','small'):host&&i?btn('kick:'+i,'×','small','').replace('data-a','aria-label="'+p.name+'さんを外す" data-a'):''}</div>`).join('')}${Array.from({length:cpus},(_,k)=>`<div class="seatrow empty"><b>空席</b><span>${host?'友達を待つか、CPUが入ります':'友達かCPU'}</span></div>`).join('')}</div>
+ <p class="prompt">上から順に、下の人へ素材を渡します。いちばん下の人は、いちばん上の人へ。${host&&here>2?btn('shuffle','席をまぜる','text'):''}</p>
+ ${host?`<div class="field"><b>全員の席数</b><div class="seg">${seg('roomn',[2,3,4,5].map(k=>[k,k,k<here]),N.n)}</div></div>
+ <div class="field"><b>魔女カード</b><div class="seg">${seg('roomadv',[[0,'見習い'],[1,'上級']],+N.advanced)}</div></div>
+ ${cpus?`<div class="field levels"><b>CPUの強さ</b><div class="seg">${seg('roomlevel',AI.LEVELS.slice(1).map((t,i)=>[i+1,t]),N.level)}</div></div>`:''}
+ ${btn('startroom','対戦開始　›　'+here+'人'+(cpus?' ＋ CPU '+cpus+'人':''),'primary full')}`:''}
+ ${btn('leaveroom',host?'部屋を閉じる':'部屋を出る','text')}</section></div>`)
+}
+async function invite(){
+ const url=address(N.code),text='ワーリング・ウィッチクラフトで遊ぼう！ 部屋コード '+N.code;
+ if(navigator.share)try{return await navigator.share({title:'ワーリング・ウィッチクラフト',text,url})}catch(e){if(e&&e.name==='AbortError')return}
+ try{await navigator.clipboard.writeText(text+'\n'+url);notice('招待リンクをコピーしました')}catch{modal('<h2>招待リンク</h2><p>長押しでコピーして、友達に送ってください。</p><p class="copy">'+url+'</p>')}
+}
+function forgetRoom(){const n=N;N=null;remember(null);sameTab('');online_('');clearInterval(begun.t);if(!alias)history.replaceState(null,'',address(''));try{lamp&&lamp.release()}catch{}lamp=null;return n}
+function leaveRoom(){
+ const n=forgetRoom();if(!n)return home();
+ if(n.role==='host'){n.people.forEach((p,i)=>{if(i)n.hub.send(p.cid,{k:'no',why:'closed'})});setTimeout(()=>n.hub.close(),700)}else if(n.link){n.link.send({k:'bye'});setTimeout(()=>n.link.close(),500)}
+ cfg.mode=1;home()
+}
+
+/* ------------------------------------------------------------------ the game as this page sees it */
+function receive(v){
+ if(!N||v.games===N.games&&v.no<=N.no)return;N.no=v.no;const q=N.queue,l=q[q.length-1];if(l&&l.step===v.step&&l.games===v.games)q[q.length-1]=v;else q.push(v);follow()
+}
+async function follow(){
+ if(!N||N.running)return;const n=N;n.running=true;
+ try{while(N===n&&n.queue.length){const v=n.queue.shift();await showView(v)}}catch(e){console.error(e)}finally{n.running=false}
+}
+/* the table right before the cauldrons were poured out */
+function before(v){
+ const M=WWROOM.open(v),n=M.n;M.phase='brew';M.win=[];M.ps.forEach((p,i)=>{const x=M.ship[(i+n-1)%n];p.s=diff(p.s,diff(x.sent,x.overflow));p.pot=M.ship[i].sent.slice();p.out=zero();p.circle=diff(p.circle,M.ship[i].overflow);p.done=true});M.ship=null;return M
+}
+async function showView(v){
+ const G=WWROOM.open(v),me=v.me,old=N.shown?g:null,was=old&&old.phase,same=!!old&&N.step===v.step&&N.games===v.games;
+ if(N.sent&&(N.sent.step!==v.step||N.sent.games!==v.games||!v.todo.includes(me)))N.sent=null;
+ if(N.redraw&&(N.redraw.step!==v.step||G.ps[me].spent))N.redraw=null;
+ const todo=N.sent?v.todo.filter(i=>i!==me):v.todo;if(N.sent&&same){G.ps[me]=old.ps[me]} // the room has not heard the own decision yet
+ if(!same){if(bulk){bulk=null;closeDialog()}else if(old&&mine()&&!$('shroud').hidden&&!$('dialog').classList.contains('wide'))closeDialog()}
+ while(busy||bulk){await nap(90);if(!N)return}
+ const r=run,gone=()=>r!==run||!N,set=()=>{N.step=v.step;N.games=v.games;N.me=me;N.todo=todo;N.on=v.on;if(!same){N.since=Date.now();N.slow=false}};
+ if(same&&mine()&&todo.includes(me)){ // others went on while this person is still deciding: their part is new, the own part stays
+  if(['dare','arc','brew','gift'].includes(was)){G.ps[me]=g.ps[me];G.phase=was}else if(G.ps[me].hand.map(c=>c.u).join()!==g.ps[me].hand.map(c=>c.u).join())sel=null;
+  g=G;set();if($('shroud').hidden)render();else if(table)table.sync(snapshot());return
+ }
+ if(!same){sel=null;undo=[];if(todo.includes(me)||!old)look=null}
+ if(!old||N.games!==v.games||G.round<old.round||G.round>old.round+1){ // a new game, or back after a while
+  N.shown=false;if(loading){main('<div class="pass paper"><h2>卓を用意しています…</h2></div>',true);await loading;if(!N)return}
+  if(table)table.cast(casting());if(casting())CAST.all(G.ps.map(p=>p.who));run++;if(table&&old&&old.n!==G.n)table.reset();g=G;set();N.shown=true;closeDialog();stage(true);hint={instant:true};busy=false;return render(true)
+ }
+ const opening=WWROOM.DARK.includes(was)&&!WWROOM.DARK.includes(G.phase)&&G.round===old.round;
+ if(table&&opening&&!document.hidden){ // first the new recipes, then what the quick ones have already done with them
+  const M=WWROOM.open(v);M.phase='arc';M.win=[];M.ps.forEach((p,i)=>{const o=old.ps[i];p.s=o.s.slice();p.circle=o.circle.slice();p.out=zero();p.pot=zero();p.done=false;p.cards.forEach(c=>{c.used=false})});
+  g=M;set();busy=true;table.setHand(null,{keep:M.ps[me].picked?keyOf(M.ps[me].picked,me):null});opened();await table.sync(snapshot(),{kind:'reveal'});if(gone())return;await wait(450);if(gone())return;busy=false
+ }
+ if(G.phase==='result'&&was!=='result'){
+  G.ps.forEach(p=>{if(G.win.includes(p.name))fetchMovie(p.who)});
+  if(table&&!document.hidden){
+   g=before(v);set();busy=true;look=null;say('鍋を右隣へ','<p>できた素材を鍋に入れて、いっせいに渡します。</p>');await table.sync(snapshot(),{kind:'collect'});if(gone())return;await wait(260);if(gone())return;
+   g=G;chime([262,330,392,523]);await table.pour(snapshot(),G.ship.map(x=>({points:sum(x.overflow)})));if(gone())return;busy=false
+  }
+  g=G;set();render(true);if(!table)showFlight();
+  if(G.win.length){if(table){chime([392,494,587,784,988,1175]);table.cheer(G.ps.map((p,i)=>G.win.includes(p.name)?i:-1).filter(i=>i>=0))}await wait(1500);if(!gone())victory()}return
+ }
+ if(!table&&!same)look=null;g=G;set();render(!same)
+}
+/* the decision of the person at this device is complete */
+function decided(){
+ const p=now(),s=g.phase;if(!mine())return;
+ const a=s==='witch'?{k:p.k}:s==='force'?{t:p.forced}:s==='pick'?{u:p.picked.u,flip:!!p.picked.flip,random:!!p.random}:s==='result'?{}:{log:p.log||[],gift:p.gift===undefined?-1:p.gift};
+ N.sent={step:N.step,games:N.games,a,t:Date.now()};N.todo=N.todo.filter(i=>i!==N.me);N.since=Date.now();N.slow=false;undo=[];sel=null;if(s==='gift')g.phase='brew';p.gift=undefined;
+ if(s==='pick'&&table)table.lay(keyOf(p.picked,N.me));render(true);deliver()
+}
+function deliver(){
+ const x=N&&N.sent;if(!x)return;x.t=Date.now();if(N.role==='host')setTimeout(()=>{if(N&&N.room){N.room.act(N.me,x.step,x.a);if(N&&N.sent===x)N.sent=null}},0);else if(N.link)N.link.send({k:'act',step:x.step,a:x.a})
+}
+function askNewHand(){ // the deck is in the room, not here
+ N.redraw={step:N.step,t:Date.now()};render();if(N.role==='host')setTimeout(()=>N&&N.room&&N.room.act(N.me,N.step,{redraw:true}),0);else N.link&&N.link.send({k:'act',step:N.step,a:{redraw:true}})
+}
+/* what the panel says while others are still deciding */
+function waitBody(){
+ if(N.redraw)return head('手札を引き直しています','部屋 '+N.code)+'<p>新しい4枚が届くのを待っています。</p>';
+ const s=g.phase,names=N.todo.filter(i=>i!==N.me);
+ const t={witch:'魔女を決めました',force:'素材を取る人がいます',pick:'レシピを伏せました',dare:'追加効果を使う人がいます',arc:'アルカナを使う人がいます',brew:nick(right())+'に渡す準備ができました',gift:'',result:'次のラウンドへ'}[s];
+ return head(t,'部屋 '+N.code)+`<p>待っています：${names.map(i=>'<b>'+g.ps[i].name+'</b>'+(N.on[i]===1?'（切断中）':'')).join('、')||'部屋の返事'}</p>${N.role==='host'&&N.slow&&names.length?'<div class="actions">'+btn('standin','待たずにCPUに任せる')+'</div>':s==='pick'||s==='brew'?'<p class="tip">待っている間も、台を動かしたり近づいたりして見られます。</p>':''}`
+}
+function standIn(){N.slow=false;N.since=Date.now();const step=N.room.step;N.todo.filter(i=>i!==N.me).forEach(i=>{if(N.room.step!==step)return;if(N.room.G.phase==='result')N.room.ok(i);else N.room.away(i,true)})}
+
+/* ------------------------------------------------------------------ buttons. true = dealt with here */
+const DECIDE=['witch','force','choose','unpick','turn','askredraw','redraw','risk','random','pick','extra','arc','endArc','skipArc','use','gain','pay','scholar','study','bulk','back','undo','finish','send','gift','next'];
+function onlineDo(a,x,j,t){
+ if(a==='hostroom'){openRoom();return true}
+ if(a==='joinroom'){enterRoom(x);return true}
+ if(a==='backroom'){const o=lately();if(!o){home();return true}if(o.role==='host')reopen(o);else enterRoom(o.code);return true}
+ if(!N)return false;
+ if(a==='leaveroom'){confirmBox(N.role==='host'?'部屋を閉じますか':'部屋を出ますか',N.role==='host'?'友達も対戦から抜けます。':N.state==='game'?'あなたの席はCPUが代わります。':'また同じリンクから入れます。','leavenow',N.role==='host'?'閉じる':'出る');return true}
+ if(a==='leavenow'){closeDialog();leaveRoom();return true}
+ if(a==='menu'){return onlineDo('leaveroom')}
+ if(a==='pickcast'){const k=cfg.who.indexOf(t);if(k>=0)cfg.who[k]=cfg.who[0];cfg.who[0]=t;keep();closeDialog();if(N.role==='guest')N.link&&N.link.send({k:'me',who:t});else{N.people[0].who=freeWho(t,N.people.slice(1).map(p=>p.who));spread()}return true}
+ if(N.role==='host'){
+  if(a==='invite'){invite();return true}
+  if(a==='roomn'){N.n=Math.max(j,N.people.length);spread();return true}
+  if(a==='roomadv'){N.advanced=!!j;spread();return true}
+  if(a==='roomlevel'){N.level=j;spread();return true}
+  if(a==='shuffle'){const [h,...o]=N.people;N.people=[h,...shuffle(o)];spread();return true}
+  if(a==='kick'){const p=N.people[j];if(p){N.hub.send(p.cid,{k:'no',why:'kicked'});N.people.splice(j,1);setTimeout(()=>N&&N.hub.drop(p.cid),900);spread()}return true}
+  if(a==='startroom'){startRoom();return true}
+  if(a==='again'){N.room.start();return true}
+  if(a==='tolobby'){N.state='lobby';N.room=null;N.games=-1;N.no=-1;N.queue=[];N.people.forEach((p,i)=>{p.on=!i||N.hub.has(p.cid)});spread();return true}
+  if(a==='standin'){standIn();return true}
+ }
+ if(a==='redraw'&&mine()&&!busy){closeDialog();sel=null;askNewHand();return true}
+ if(DECIDE.includes(a)&&!mine())return true;
+ if(a==='next'){if(!busy)decided();return true}
+ return false
+}
+/* the last line of the results */
+const endButtons=win=>win?(N.role==='host'?btn('tolobby','部屋に戻る')+btn('again','もう一戦　›','primary'):btn('leaveroom','部屋を出る')+'<p class="tip">'+g.ps[0].name+'さんが次の対戦を始めるのを待っています。</p>')
+ :btn('leaveroom','抜ける')+(mine()?btn('next','手札を左へ　›','primary'):'<p class="tip">待っています：'+(N.todo.map(i=>g.ps[i].name).join('、')||'部屋の返事')+'</p>');
+/* after loading: back into the room this tab was in, or straight to an invitation */
+function onlineStart(){
+ const o=lately(),t=sameTab(),inv=invited();
+ if(o&&t&&o.code===t){cfg.mode=1;home();if(o.role==='host')reopen(o);else enterRoom(o.code);return true}
+ if(inv){cfg.mode=1;home();if(o&&o.code===inv&&o.role==='host')reopen(o);return true}
+ return false
+}

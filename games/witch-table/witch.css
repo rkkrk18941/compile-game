@@ -434,10 +434,13 @@ body.t3 .pass{position:fixed;z-index:4;top:50%;left:50%;transform:translate(-50%
 .mix .kinds button.star .ico{filter:none}.mix .kinds button:disabled{opacity:.35}
 .mix .ico{width:30px;height:30px}
 .mix em,.mix .src{font:700 10.5px/1 system-ui,sans-serif;font-style:normal;color:#714656;margin-top:3px;height:25px;display:flex;align-items:center;white-space:nowrap}
+.mix em b,.mix .src b{color:#8a1a4e;font-weight:900}
 .mix .src{min-height:0;padding:0 6px;border-radius:8px;background:#fffaf0;border:1px solid #a8570c;color:#7a2e08}.mix .src u{text-decoration:none;margin-left:3px;font-size:12px}
+.mix .src.tall{flex-direction:column;height:36px;padding:6px 3px 0;gap:2px}.mix .src.tall u{margin:0;line-height:12px}
 .mix .to{text-decoration:none;font-size:20px;font-weight:900;color:#8c5426;line-height:42px}
 .mix .out .kinds{background:#f1e3ff;box-shadow:inset 0 0 0 1px #6b4a9a88}
-.mix.many{gap:3px}.mix.many .kinds>*{width:31px}.mix.many .ico{width:26px;height:26px}.mix.many .to{font-size:16px}
+.mix.many{gap:3px}.mix.many em,.mix.many .src{font-size:10px}.mix.many .src.tall{padding:6px 1px 0}@media(max-width:340px){.mix.many em,.mix.many .src{font-size:9px;letter-spacing:-.02em}}
+.mix.many .kinds>*{width:31px}.mix.many .ico{width:26px;height:26px}.mix.many .to{font-size:16px}
 .panel .steady{min-height:18px;margin:2px 0 3px;line-height:1.5}.panel .steady .ico{width:16px;height:16px;vertical-align:-4px}
 .panel .choices button.sel{background:#ffd34d;box-shadow:inset 0 0 0 2px #a8570c}
 /* the recipes used so far, with what went into them */

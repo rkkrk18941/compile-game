@@ -348,7 +348,7 @@ function chips(o){
 function outcome(){
  const v=viewer(),l=(v+g.n-1)%g.n,r=(v+1)%g.n,one=(i,seat,verb,to)=>{const x=g.ship[i],n=sum(x.overflow),p=g.ps[seat];return `<button type="button" class="chip c${tone(p)}" data-a="look:${seat}"><span class="who">${to?TAKER:GIVER}${face(p)}<b>${nick(p)}</b><i>✧${sum(p.circle)}</i></span>
  <span class="line2 ${x.sent.filter(Boolean).length>3?'many':''}"><u>${verb}</u>${pieces(x.sent,'空の鍋')}</span><span class="line3 ${n?(to?'gain':'warn'):''}">${n?'<b>'+(to?'あなたに':'相手に')+n+'点</b>'+pieces(x.overflow)+'あふれた':'あふれませんでした'}</span></button>`};
- return `<div class="chips">${one(l,l,'届いた')}${one(v,r,'送った',true)}</div>`
+ return `<div class="chips">${one(l,l,'届いた')}${one(v,r,'渡した',true)}</div>`
 }
 const fires=(p,c)=>c.marks.map((m,i)=>Math.floor((p.count[i]+m)/2)>Math.floor(p.count[i]/2)?i:-1).filter(i=>i>=0);
 function render3(){
@@ -376,8 +376,8 @@ function render3(){
  else if(s==='brew'&&pickup)html=pickerBody(p);
  else if(s==='brew'){
   const ready=p.cards.some(c=>c.id!==-2&&plans(p,c).length),any=ready||p.cards.some(c=>plans(p,c).length),out=add(p.pot,p.out),pts=sum(out.map((n,i)=>Math.max(0,n+right().s[i]-cap[i])));
-  html=`<div class="cargo"><span><small>送る素材</small>${pieces(out,any?'光るカードをタップ':'使えるレシピがありません')}</span><strong>${pts?'＋'+pts+'点'+(right().done?'':'？'):''}</strong></div>
-  ${pts&&!right().done?`<p class="tip">${right().name}はこのあと調合するので、台の数は変わります。</p>`:''}${madeRow(p)||(p.cards.length>1&&any?'<p class="tip">作った素材は、ほかのレシピの材料にも使えます。</p>':'')}${sum(p.book)?'<div class="cargo"><span><small>魔術書で使い放題</small>'+p.book.map((n,i)=>n?sym(i):'').join('')+'</span></div>':''}
+  html=`<div class="cargo"><span><small>渡す素材</small>${pieces(out,any?'光るカードをタップ':'使えるレシピがありません')}</span><strong>${pts?'＋'+pts+'点'+(right().done?'':'？'):''}</strong></div>
+  ${pts&&!right().done?`<p class="tip">${right().name}はこのあと調合するので、台の数は変わります。</p>`:''}${madeRow(p)||(p.cards.length>1&&any?'<p class="tip">カードの上にできた素材は、次の材料にも使えます。</p>':'')}${sum(p.book)?'<div class="cargo"><span><small>魔術書で使い放題</small>'+p.book.map((n,i)=>n?sym(i):'').join('')+'</span></div>':''}
   ${p.k===9&&!p.scholar?btn('scholar','マンドレイク2個で魔術書を使う','full',!plans(p,spell).length):''}
   <div class="actions">${btn('undo','戻す','',!undo.length)}${btn('bulk','一括配置','',!ready)}${sendButton()}</div>`
  }
@@ -428,17 +428,17 @@ function propose(j){
 function pickerBody(p){
  const {j,ch,e,star}=pickup,c=recipeOf(p,j),used=!!e,pool=used?MIX.pool(p,e):have(p,j),on=(used?laid(p,g.i,e):laid(p,g.i))||[],name=c.id===-9?'魔術書':noOf(c);
  const can=x=>!used||!!redone(p,x),calmly=x=>{if(!used)return true;const r=redone(p,x);return !!r&&!r.gone.length};
- const from=Array(ch.in.length).fill('');all.forEach(t=>{const l=on.filter(q=>q.t===t);ch.in.forEach((k,i)=>{if(k!==t||ch.from[i]!=='o')return;const q=l.shift(),x=q&&p.cards.find(c=>keyOf(c,g.i)===q.card);from[i]=x?noOf(x):'作った分'})});
- let more=false;
+ const from=Array(ch.in.length).fill('');all.forEach(t=>{const l=on.filter(q=>q.t===t);ch.in.forEach((k,i)=>{if(k!==t||ch.from[i]!=='o')return;const q=l.shift(),x=q&&p.cards.find(c=>keyOf(c,g.i)===q.card);from[i]=x?'<b>'+noOf(x).replace('番','')+'</b>の上':'カードの上'})});
+ let more='';
  const ins=ch.in.map((t,i)=>{
-  const ks=options(c.a[i]),pl=MIX.places(pool,ch,i).filter(f=>f===ch.from[i]||calmly({...ch,from:swapped(ch.from,i,f)})),label={s:'作業台',b:'魔術書',o:from[i]}[ch.from[i]];if(pl.length>1)more=true;
-  return '<span class="slot"><span class="kinds">'+(ks.length<2?'<span>'+sym(t)+'</span>':ks.map(k=>{const x=k===t?ch:MIX.flip(pool,c,ch,i,k);return btn('kind:'+i+':'+k,sym(k),k===t?'sel':'',!x||k!==t&&!can(x))}).join(''))+'</span>'+(pl.length>1?btn('src:'+i,label+'<u>⇄</u>','src'):'<em>'+label+'</em>')+'</span>'}).join('');
+  const ks=options(c.a[i]),pl=MIX.places(pool,ch,i).filter(f=>f===ch.from[i]||calmly({...ch,from:swapped(ch.from,i,f)})),label={s:'作業台',b:'魔術書',o:from[i]}[ch.from[i]];if(pl.length>1)more+=pl.filter(f=>f!==ch.from[i]).join('');
+  return '<span class="slot"><span class="kinds">'+(ks.length<2?'<span>'+sym(t)+'</span>':ks.map(k=>{const x=k===t?ch:MIX.flip(pool,c,ch,i,k);return btn('kind:'+i+':'+k,sym(k),k===t?'sel':'',!x||k!==t&&!can(x))}).join(''))+'</span>'+(pl.length>1?btn('src:'+i,'<span>'+label+'</span><u>⇄</u>','src'+(ks.length<2?' tall':'')):'<em>'+label+'</em>')+'</span>'}).join('');
  const stars=Array.from(c.b,l=>l==='*'),outs=ch.out.map((t,i)=>{const ks=options(c.b[i]);return '<span class="slot out"><span class="kinds">'+(stars[i]?btn('star:'+i,sym(t),'star'+(i===star?' sel':'')):ks.length<2?'<span>'+sym(t)+'</span>':ks.map(k=>btn('make:'+i+':'+k,sym(k),k===t?'sel':'',k!==t&&!can({...ch,out:swapped(ch.out,i,k)}))).join(''))+'</span></span>'}).join('');
- const what=used?'使った素材':[letters2(c,'a')&&'使う素材',letters2(c,'b')&&(j<0?'使い放題にする素材':'作る素材')].filter(Boolean).join('と')||'使う素材',made=from.map((x,i)=>x&&(x==='作った分'?'ここで作った':x+'で作った')+sym(ch.in[i])).filter(Boolean);
+ const what=used?'使った素材':[letters2(c,'a')&&'使う素材',letters2(c,'b')&&(j<0?'使い放題にする素材':'作る素材')].filter(Boolean).join('と')||'使う素材',made=ch.in.filter((t,i)=>from[i]);
  return `<div class="sectionhead"><h2><b class="no">${name}</b>${what}${used?'':'を選ぶ'}</h2></div>
  <div class="mix${ch.in.length+ch.out.length>6?' many':''}">${ins||'<span class="muted">無料</span>'}<u class="to">→</u>${outs}</div>
  ${stars.some(Boolean)?'<div class="choices">'+all.map(t=>btn('fill:'+t,sym(t),t===ch.out[star]?'sel':'',j<0&&!!p.book[t])).join('')+'</div>':''}
- <p class="tip steady">${made.length?made.join('と')+'を使います（渡す数が'+made.length+'減ります）':more?'「⇄」を押すと、取る場所を変えられます。':used?'選び直すと、すぐ入れ替わります。':table?'光っている素材を使います。':'印のついた素材を使います。'}</p>
+ <p class="tip steady">${made.length?'カードの上'+(made.length>2?'から'+made.length+'個使うので、渡す数も':'の'+made.map(t=>sym(t)).join('')+'を使うので、渡す数が')+made.length+'個減ります。':more?more.includes('o')?'「⇄」で、カードの上の素材に変えられます。':'「⇄」で、取る場所を変えられます。':used?'選び直すと、すぐ入れ替わります。':table?'光っている素材を使います。':'印のついた素材を使います。'}</p>
  <div class="actions">${used?btn('drop','取り消す')+btn('shut','これでよい','primary'):btn('drop',bulk?'使わない':'やめる')+btn('mix',j<0?'これに決める　›':'これで調合する　›','primary')}</div>`
 }
 /* one switch was turned */
@@ -464,7 +464,7 @@ function seatBody(i,o){
  const p=g.ps[i],v=viewer(),L=o&&i===o.left,R=o&&i===o.right,known=p.hand.filter(c=>c.seen>>v&1),rest=p.hand.length-known.length,dark=['force','pick','dare'].includes(g.phase),spill=L?sum(o.over):0;
  let h=head(`<span class="namely">${face(p)}${p.name}${L?GIVER:''}${R?TAKER:''}</span>`,btn('look:-1','もどる','small'));
  if(L)h+=`<h3>${o.sendSure?'届く素材':'届きそうな素材'}</h3><div class="cargo"><span>${pieces(o.send)}</span><strong class="${spill?'warn':''}">${spill?'あふれる'+pieces(o.over):'あふれません'}</strong></div>${o.sendSure?'':'<p class="tip">場のレシピから出した予想です。'+(dark?'「＋？」は、この回に出すカードの分です。':'')+'</p>'}`;
- if(R)h+=`<h3>送るときの目安</h3><table class="need"><tr><th></th>${all.map(t=>'<td>'+sym(t)+'</td>').join('')}</tr><tr><th>空き</th>${o.room.map((n,t)=>`<td class="${tight(n,t)?'tight':''}">${n}</td>`).join('')}</tr><tr><th>使える数</th>${o.use.map(n=>`<td class="${n?'':'no'}">${n||'×'}</td>`).join('')}</tr></table><p class="tip">空きより多く送った分が得点です。×は使わない素材で、台に残りやすい種類です。</p>`;
+ if(R)h+=`<h3>渡すときの目安</h3><table class="need"><tr><th></th>${all.map(t=>'<td>'+sym(t)+'</td>').join('')}</tr><tr><th>空き</th>${o.room.map((n,t)=>`<td class="${tight(n,t)?'tight':''}">${n}</td>`).join('')}</tr><tr><th>使える数</th>${o.use.map(n=>`<td class="${n?'':'no'}">${n||'×'}</td>`).join('')}</tr></table><p class="tip">空きより多く渡した分が得点です。×は使わない素材で、台に残りやすい種類です。</p>`;
  if(known.length&&dark)h+=`<h3>手札にあるカード<small>あなたが渡した分だけ${rest>0?'（ほか'+rest+'枚は不明）':''}</small></h3><div class="known">${known.map(short).join('')}</div>`;
  h+=`<div class="who2">${portrait(p.k)}<div><b>${talent(p)}</b> ${arcLine(p)}<br><small>${powers[p.k][2]}</small></div></div>`;
  return h
@@ -548,7 +548,7 @@ function board(p,compact=false,mark=null){
 function details(){
  const open=['arc','brew','gift','result'].includes(g.phase);
  modal('<h2>みんなの作業台</h2>'+standings()+'<p>上から順に右隣へ渡し、最後は先頭へ戻ります。</p>'+g.ps.map(p=>`<section class="detail">${board(p)}<b>${talent(p)}</b> ${arcLine(p)}<p>${powers[p.k][2]}</p>魔法陣 ${pieces(p.circle)}
- ${open?'<p>公開番号 '+p.picked.id+'　'+(g.phase==='result'?'送った鍋 '+pieces(p.pot):'鍋と作った素材 '+pieces(add(p.pot,p.out)))+'</p>':''}
+ ${open?'<p>公開番号 '+p.picked.id+'　'+(g.phase==='result'?'渡した鍋 '+pieces(p.pot):'渡す予定の素材 '+pieces(add(p.pot,p.out)))+'</p>':''}
  <div class="grid">${p.cards.map(c=>recipe(c,'',c.used?'使用済':'')).join('')}</div></section>`).join(''),true)
 }
 function outlookBox(){
@@ -576,12 +576,12 @@ function render2(reset=false){
  if(!off&&s==='brew'){
   const ready=p.cards.map(c=>plans(p,c).length);
   html=`<div class="grid">${p.cards.map((c,j)=>c.used&&(p.log||[]).some(e=>e.c===keyOf(c,g.i))?recipe(settled(p,c,g.i),'use:'+j,'使用済　変える'):recipe(c,'use:'+j,c.used?'使用済':ready[j]?'調合する':blank(c)?'アルカナだけ':'素材不足',!ready[j])).join('')}</div>
-  <p class="tip">${ready.some(Boolean)?'使う順番は自由。作った素材は次の調合にも使えます。残りはすべて鍋に入ります。':'使えるレシピがありません。作った素材はすべて鍋に入ります。'}</p>`;
+  <p class="tip">${ready.some(Boolean)?'使う順番は自由。カードの上にできた素材は、次の材料にも使えます。残りはすべて鍋に入ります。':'使えるレシピがありません。カードの上の素材はすべて鍋に入ります。'}</p>`;
   if(p.k===9&&!p.scholar)html+=btn('scholar','マンドレイク2個で魔術書を使う','full',!plans(p,spell).length);
   bottom=btn('undo','戻す','',!undo.length)+btn('bulk','一括配置','',!ready.some(Boolean))+sendButton()
  }
  if(!off&&s==='gift'){html='<p>よろず魔女の能力で鍋の1個を得点にできます。</p>'+choices('gift');bottom=btn('gift:-1','使わずに渡す')}
- const output=s==='pick'||s==='force'?'':`<div class="tray"><div><span>作った素材</span>${pieces(p.out,'まだありません')}</div><div id="pot"><img src="brewpot.webp" alt="鍋">${pieces(p.pot,'空')}</div>${sum(p.book)?'<div>魔術書 ∞ '+pieces(p.book)+'</div>':''}</div>`;
+ const output=s==='pick'||s==='force'?'':`<div class="tray"><div><span>カードの上</span>${pieces(p.out,'まだありません')}</div><div id="pot"><img src="brewpot.webp" alt="鍋">${pieces(p.pot,'空')}</div>${sum(p.book)?'<div>魔術書 ∞ '+pieces(p.book)+'</div>':''}</div>`;
  main(`<div class="bar">${btn('menu',N?'部屋を出る':'中断')}<span>${p.name}　·　${g.n}人戦</span>${btn('all','全員の場 ›')}</div>${tally()}
  <div class="table"><aside><div class="boards">${board(p)}${board(q,true)}</div>
  <div class="stat paper">${btn('power',portrait(p.k)+talent(p)+' ›','text')}${arcLine(p)}</div>
@@ -591,7 +591,7 @@ function render2(reset=false){
 }
 function results(){
  const winners=g.win,win=winners.length>0;
- main(`<section class="results paper"><div class="resulthead"><img src="${win?'guest':'scholar'}.webp" alt=""><div><small>${win?'魔法陣が完成しました':'第 '+g.round+' ラウンド'}</small><h2>${win?headingWin():'鍋を右隣へ'}</h2><p>${win?'得点 → 種類数 → 作業台の少なさで判定。':'あふれた分は送り主の魔法陣へ。'}</p></div></div>
+ main(`<section class="results paper"><div class="resulthead"><img src="${win?'guest':'scholar'}.webp" alt=""><div><small>${win?'魔法陣が完成しました':'第 '+g.round+' ラウンド'}</small><h2>${win?headingWin():'鍋を右隣へ'}</h2><p>${win?'得点 → 種類数 → 作業台の少なさで判定。':'あふれた分は、渡した人の魔法陣へ。'}</p></div></div>
  ${standings()}${g.ship.map((x,i)=>{const p=g.ps[i];return `<div class="line" style="--delay:${i*.11}s"><div class="score"><b>${p.name} → ${target(g,i).name}</b><span class="circle">${sum(p.circle)} / 5</span></div>
  <div class="sent"><img src="brewpot.webp" alt="鍋">${pieces(x.sent,'空の鍋')}<strong>＋${sum(p.bonus)}点</strong></div>
  ${sum(x.overflow)?'<div>あふれた素材　'+pieces(x.overflow)+'</div>':''}${sum(x.other)?'<div>能力による得点　'+pieces(x.other)+'</div>':''}

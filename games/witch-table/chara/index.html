@@ -101,14 +101,14 @@ summary{cursor:pointer;color:#fff3dc;margin:22px 0 14px}
 <button data-copy="ask3">この文をコピー</button>
 <p style="margin:11px 0 0">1人だけ、表情が1枚だけでも入れられます。足りない分は、ふつうの絵か仮の絵で動きます。</p></section>
 </details></main>
-<script src="chara.js?v=20261227fish"></script>
+<script src="chara.js?v=20261227rose"></script>
 <script src="../cast.js?v=witches1"></script>
 <script>
 'use strict';
 const COLOR=['青緑','赤紫','緑','オレンジ','紫'],LABEL={normal:['ふつう',''],panic:['焦り','パンクしそう'],sleepy:['眠い','スカスカ'],happy:['勝ち','得点・勝利']};
 const list=window.WWCHARA||[],exists=u=>new Promise(r=>{const i=new Image();i.onload=()=>r(true);i.onerror=()=>r(false);i.src=u});
 document.getElementById('slots').innerHTML=Array.from({length:WWCAST.count},(_,k)=>{const e=list[k]||{};
- return `<section class="c${k%5}"><h2>${k+1}　${WWCAST.name(k)||COLOR[k%5]}<small>${WWCAST.name(k)?COLOR[k%5]:'名前は未定'}</small></h2><div class="four">${WWCAST.MOODS.map(m=>`<div><button class="pic" type="button" aria-label="${WWCAST.name(k)||COLOR[k%5]}の${LABEL[m][0]}を拡大">${WWCAST.tag(k,m)}</button><b>${LABEL[m][0]}</b><span>${LABEL[m][1]||'　'}</span><em class="${e[m]?'ok':'kari'}" data-file="${e[m]||''}">${e[m]?'入っています':e.normal?'ふつうで代用':'仮'}</em></div>`).join('')}</div>
+ return `<section id="witch-${k+1}" class="c${k%5}"><h2>${k+1}　${WWCAST.name(k)||COLOR[k%5]}<small>${WWCAST.name(k)?COLOR[k%5]:'名前は未定'}</small></h2><div class="four">${WWCAST.MOODS.map(m=>`<div><button class="pic" type="button" aria-label="${WWCAST.name(k)||COLOR[k%5]}の${LABEL[m][0]}を拡大">${WWCAST.tag(k,m)}</button><b>${LABEL[m][0]}</b><span>${LABEL[m][1]||'　'}</span><em class="${e[m]?'ok':'kari'}" data-file="${e[m]||''}">${e[m]?'入っています':e.normal?'ふつうで代用':'仮'}</em></div>`).join('')}</div>
  <div class="voices">${['選択','調合','得点','ピンチ'].map((label,j)=>`<button data-voice="${k+1}-${['select','brew','point','panic'][j]}" aria-pressed="false" aria-label="${e.name}の${label}ボイス">${label}</button>`).join('')}</div>
  <div class="film">${WWCAST.movie(k)?`<button data-reel="${k}"><b>▶　${e.spell||"勝利ムービー"}</b>勝利ムービー　›</button>`:'<span>勝利ムービー</span><em class="kari">空き（仮の演出）</em>'}</div></section>`}).join('');
 const sample=new Audio();
@@ -122,7 +122,7 @@ sample.onended=stopSample;
 document.querySelectorAll('[data-voice]').forEach(b=>b.onclick=()=>{
  const same=b===active;stopSample();if(same)return;
  active=b;b.setAttribute('aria-pressed','true');
- sample.src='voice/'+b.dataset.voice+'.mp3?v=20261227fish';
+ sample.src='voice/'+b.dataset.voice+'.mp3?v=20261227rose';
  sample.play().catch(()=>{if(active===b)stopSample()})
 });
 document.addEventListener('visibilitychange',()=>{if(document.hidden)stopSample()});

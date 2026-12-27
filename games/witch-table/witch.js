@@ -632,8 +632,8 @@ function render2(reset=false){
  <div class="table"><aside><div class="boards">${board(p)}${board(q,true)}</div>
  <div class="stat paper">${btn('power',portrait(p.k)+talent(p)+' ›','text')}${arcLine(p)}</div>
  <div class="direction">${GIVER}${left().name}　→　${p.name}　→　${TAKER}${q.name}</div>${s==='force'?'':'<div class="paper outlook">'+outlookBox()+'</div>'}</aside>
- <section class="work paper"><div class="sectionhead"><h2>${labels[s]}</h2><small>${s==='pick'?'研究':s==='force'?'準備':s==='dare'?'命知らず':'公開 '+p.picked.id+'番'}</small></div>
- ${output}${html}${bottom?'<div class="actions">'+bottom+'</div>':''}</section></div>${!off&&s==='brew'&&pickup?'<div class="sheet paper">'+board(p,false,pickup.e?null:MIX.counts(pickup.ch).s)+'<section class="panel">'+pickerBody(p)+'</section></div>':''}`,reset)
+ <section class="work paper">${off?html+output:`<div class="sectionhead"><h2>${labels[s]}</h2><small>${s==='pick'?'研究':s==='force'?'準備':s==='dare'?'命知らず':'公開 '+p.picked.id+'番'}</small></div>
+ ${output}${html}`}${bottom?'<div class="actions">'+bottom+'</div>':''}</section></div>${!off&&s==='brew'&&pickup?'<div class="sheet paper">'+board(p,false,pickup.e?null:MIX.counts(pickup.ch).s)+'<section class="panel">'+pickerBody(p)+'</section></div>':''}`,reset)
 }
 function results(){
  const winners=g.win,win=winners.length>0;

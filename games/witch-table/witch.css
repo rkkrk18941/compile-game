@@ -468,7 +468,7 @@ header i{font-style:normal}#brand{white-space:nowrap}#brand i:before{content:"\3
 /* the recipe that lies face down, in the panel of whoever put it there */
 .laid{display:flex;align-items:center;gap:7px;width:100%;margin:4px 0;padding:3px 9px;min-height:40px;border:1px solid var(--line);border-radius:10px;background:#fff6e2aa;font-size:12px;text-align:left}
 .laid>small{font-size:11px;font-weight:700;color:#714656;flex-shrink:0}.laid .lc{margin:0;min-width:0;border:0;background:none;padding:3px 0}.laid>u{margin-left:auto;text-decoration:none;color:var(--wine);font-weight:800;white-space:nowrap}
-.wait{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:42px}.wait p{margin:0}.wait button{flex-shrink:0;padding:8px 13px;font-size:13.5px}.pass .wait{flex-direction:column}
+.wait{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:42px}.wait p{margin:0}.wait button{flex-shrink:0;padding:8px 13px;font-size:13.5px}.pass .wait{flex-direction:column}.wait+.tray{margin-top:10px}.sectionhead small{flex-shrink:0;margin-left:8px;white-space:nowrap}
 .pass .laid{justify-content:center}.pass .text{margin-top:14px}
 /* the places: choosing one, and arriving there */
 .where{width:70%;min-height:38px;padding:4px 12px;text-align:center;background:#74274a12;border-color:var(--line)}

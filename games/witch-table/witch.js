@@ -85,7 +85,7 @@ function home(){
  <div class="prompt">${cpus?'<b>CPU '+AI.LEVELS[cfg.level]+'</b>　'+LEVEL_NOTE[cfg.level]+'<br>':''}${cfg.advanced?'魔女は12種から各自2枚引き、1枚を選びます。':'全員が見習い。1度だけ手札を交換できます。'}</div>
  ${btn('start',(x?'新しく始める':'対戦開始')+'　›　'+cfg.h+'人'+(cpus?' ＋ CPU '+cpus+'人':''),x?'full':'primary full')}
  <div class="fine">${cfg.h>1?'同じ端末で交代します。':''}レシピは原作の60枚です。 ${btn('guide','詳細','text')}</div>`}
- </section></div><footer><nav><a href="${pdf}" target="_blank" rel="noopener">公式説明書 PDF ↗</a><a href="https://tabletopia.com/games/whirling-witchcraft" target="_blank" rel="noopener">Tabletopia ↗</a><a href="chara/?v=20261227u">魔女の肖像画・勝利ムービー ›</a><a href="stardust.html">星屑のまわし鍋 ›</a></nav>Game by Erik Andersson Sundén　·　Illustration by Weberson Santiago<br>© 2021 Alderac Entertainment Group</footer>`);
+ </section></div><footer><nav><a href="${pdf}" target="_blank" rel="noopener">公式説明書 PDF ↗</a><a href="https://tabletopia.com/games/whirling-witchcraft" target="_blank" rel="noopener">Tabletopia ↗</a><a href="chara/?v=20261227fish">魔女の肖像画・ボイス・勝利ムービー ›</a><a href="stardust.html">星屑のまわし鍋 ›</a></nav>Game by Erik Andersson Sundén　·　Illustration by Weberson Santiago<br>© 2021 Alderac Entertainment Group</footer>`);
  wantTable()
 }
 
@@ -376,7 +376,16 @@ const stockSlots=(i,n)=>Array.from({length:cap[i]},(_,j)=>'<i class="'+(j<n?'lit
 const witchScreen=p=>`<section class="select paper draft"><small>${p.name}　／　上級</small><h2>今夜の魔女を選ぶ</h2>
  <p>色のついたマスが最初の素材です。数字は個数と上限を表します。</p>
  <div class="duo">${p.choice.map(openingCard).join('')}</div></section>`;
-function render(reset=false){if(table)render3();else render2(reset)}
+let resultSpoken=false;
+function render(reset=false){
+ if(table)render3();else render2(reset);
+ if(g?.phase!=='result'){resultSpoken=false;return}
+ if(resultSpoken||g.win.length||!casting())return;
+ resultSpoken=true;
+ const i=viewer(),p=g.ps[i];
+ if(sum(p.bonus))WWMusic.speak(p.who,'point');
+ else if(mood(i)==='panic')WWMusic.speak(p.who,'panic')
+}
 
 /* ------------------------------------------------------------------ the flat table, for devices without 3D */
 function board(p,compact=false){
@@ -473,7 +482,7 @@ function perform(j,k){
  const p=now(),v=variations[k];
  if(j===-1){modal('<h2>魔術書学者</h2><p>この回、何度でも使える素材を選びます。</p>'+choices('study:'+k,i=>p.book[i]));return}
  closeDialog();if(!bulk)checkpoint();const c=p.cards[j];note(p,{a:'use',c:keyOf(c,g.i),...cost(p,v)});use(p,c,v);
- hint={seat:g.i,kind:'brew',card:p.cards.includes(c)?j:undefined};render();if(!table)burst('pot',1);chime([392,587,784]);
+ hint={seat:g.i,kind:'brew',card:p.cards.includes(c)?j:undefined};render();if(!table)burst('pot',1);chime([392,587,784]);WWMusic.speak(p.who,'brew');
  if(bulk){bulk.n++;return bulkOn(true)}
 }
 /* 一括配置: every recipe that can be used, from left to right, over and over until nothing is left to do. It does not weigh anything
@@ -511,7 +520,8 @@ function dispatch(key){
  if(a==='level'&&!x)return table&&table.level();
  if(a==='goal'){cfg.goal=WW.seriesGoal(j);return home()}
  if(a==='music')return WWMusic.open();
- if(a==='showcast'){cfg.cast=!!j;return home()}
+ if(a==='showcast'){cfg.cast=!!j;if(!j)WWMusic.quiet();return home()}
+ if(a==='pickcast')WWMusic.speak(t,'select');
  if(onlineDo(a,x,j,t))return;
  if(a==='guide')return modal($('guide').innerHTML,true);
  if(a==='audio'){
@@ -530,7 +540,7 @@ function dispatch(key){
  if(a==='start'&&readSave()&&!WW.finished(readSave()))return confirmBox('新しく始めますか','保存中の対戦を上書きします。','begin','新しく始める');
  if(a==='begin'||a==='start')return begin();
  if(a==='resume'){g=readSave();if(!g)return home();shown=Math.max(0,g.ps.findIndex(q=>!q.cpu));return enter()}
- if(a==='menu'){storeGame();window.scrollTo(0,0);return home()}
+ if(a==='menu'){WWMusic.quiet();storeGame();window.scrollTo(0,0);return home()}
  if(!g||busy)return;
  if(a==='again'&&g.win?.length){
   const prev=g;g=create(prev.n,prev.h,prev.advanced,prev.series?.goal,prev);g.level=prev.level||cfg.level;

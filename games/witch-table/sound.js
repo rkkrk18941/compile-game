@@ -7,6 +7,16 @@ const WWMusic=(()=>{
  ];
  const old=[],cfgSound={id:tracks[0][0],volume:28,on:false,enabled:true};
  let held=false,unlocked=false,revision=0,message='',catalogReady=false;
+ const line=new Audio(),lastCue=new Map();
+ function volume(){player.volume=cfgSound.volume/100*(line.paused?1:.34)}
+ function speak(who,cue){
+  if(!sound||!casting()||held||document.hidden||!window.WWCHARA?.[who])return;
+  const key=(who+1)+'-'+cue,now=performance.now();
+  if(cue!=='select'&&(!line.paused||now-(lastCue.get(key)??-Infinity)<(cue==='brew'?22000:9000)))return;
+  lastCue.set(key,now);
+  line.pause();line.src='chara/voice/'+key+'.mp3?v='+VER;
+  line.play().catch(volume)
+ }
  const current=()=>tracks.concat(old).find(t=>t[0]===cfgSound.id);
  const save=()=>{try{localStorage.setItem(key,JSON.stringify(cfgSound))}catch{}};
  const wanted=()=>sound&&unlocked&&!held&&!document.hidden&&cfgSound.enabled&&cfgSound.volume>0&&!!current();
@@ -24,7 +34,9 @@ const WWMusic=(()=>{
   $('allSound').textContent=sound?'全て消音':'音を出す';
  }
  function sync(){
-  const id=++revision;message='';player.volume=cfgSound.volume/100;
+  const id=++revision;message='';
+  if(held||!sound||document.hidden)line.pause();
+  volume();
   if(!wanted()){player.pause();refresh();return}
   const src=new URL(current()[3],document.baseURI).href;
   if(player.src!==src){player.pause();player.src=src}
@@ -63,7 +75,7 @@ const WWMusic=(()=>{
    <select id="archive" aria-label="これまでの曲"></select>
    <label>BGM音量 <input type="range" min="0" max="100" id="songVolume" value="${cfgSound.volume}"><output id="levelValue"></output></label>
    <div class="actions"><button id="allSound"></button><button id="pauseSong" class="primary"></button></div>
-   <p class="tip">曲を選ぶと音が出ます。BGMを止めても、効果音と勝利ボイスは流れます。</p></div>`);
+   <p class="tip">「キャラあり」で対戦中のセリフも流れます。BGMを止めても効果音とボイスは残ります。</p></div>`);
   library();
   $('tunes').onclick=e=>{const b=e.target.closest('[data-song]');if(b)play(b.dataset.song)};
   $('archive').onchange=e=>{if(e.target.value)play(e.target.value);else refresh()};
@@ -72,6 +84,8 @@ const WWMusic=(()=>{
   $('pauseSong').onclick=()=>{if(wanted()&&!message){cfgSound.enabled=false;save();sync()}else play()};
  }
  function init(){
+  line.id='voiceAudio';line.hidden=true;line.volume=.88;document.body.append(line);
+  for(const e of ['playing','pause','ended','error'])line.addEventListener(e,volume);
   player.preload='none';player.loop=true;player.hidden=true;player.id='scoreAudio';document.body.append(player);
   try{const o=JSON.parse(localStorage.getItem(key));if(o){
    cfgSound.on=o.on===true;cfgSound.enabled=o.enabled!==false;
@@ -88,7 +102,7 @@ const WWMusic=(()=>{
   document.addEventListener('click',gesture,true);
   document.addEventListener('keydown',gesture,true);
   document.addEventListener('visibilitychange',sync);
-  addEventListener('pagehide',()=>{revision++;player.pause()});addEventListener('pageshow',sync);
+  addEventListener('pagehide',()=>{revision++;line.pause();player.pause()});addEventListener('pageshow',sync);
   refresh()
  }
  // A short low hit and a filtered sweep under the pitched, glassy notes.
@@ -105,5 +119,5 @@ const WWMusic=(()=>{
   filter.frequency.setValueAtTime(large?420:4300,now);filter.frequency.exponentialRampToValueAtTime(large?5300:660,now+dur);
   vol.gain.value=large?.17:.11;src.connect(filter).connect(vol).connect(ctx.destination);src.start(now)
  }
- return {init,open,impact,toggle,hold(value){held=value;sync()}}
+ return {init,open,impact,toggle,speak,quiet(){line.pause()},hold(value){held=value;sync()}}
 })();

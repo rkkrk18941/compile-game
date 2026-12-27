@@ -55,7 +55,8 @@ const over=(i,v,q)=>{const x=v+q[i]-CAP[i];return x>0?x:0};
 
 /* c, one decision: s own bench, faces recipes in play (used = bit mask of spent ones), out made so far, pot, book bit mask of
    endless kinds, q the bench it is poured on, inc what the left neighbour is expected to pour, won / wonL circles,
-   free moves potion, raven, brewer, trades (witch 7), needs own and right recipe needs, m the tables above */
+   free moves potion, raven, brewer, trades (witch 7), needs own and right recipe needs, m the tables above,
+   bench: ingredients only from the own bench, nothing that another recipe has made */
 const needMemo=new Map();
 function needOf(face){let n=needMemo.get(face);if(!n){const f=FACES[face];n=[0,0,0,0,0];for(const x of f.ins)for(const i of TYPES5)n[i]+=at(x,i)/f.ins.length;needMemo.set(face,n)}return n}
 function needs(faces,dead){const n=[0,0,0,0,0];for(let j=0;j<faces.length;j++)if(!(dead&&!j)){const x=needOf(faces[j]);n[0]+=x[0];n[1]+=x[1];n[2]+=x[2];n[3]+=x[3];n[4]+=x[4]}return n}
@@ -81,7 +82,7 @@ function finish(c,T,P,low,wild){
  let sum=0;
  for(let i=0;i<5;i++){
   const t=at(T,i),free=c.book>>i&1,s0=c.s[i];let lo=s0,hi=s0;
-  if(!free){const used=s0+c.out[i]+at(P,i)-t;lo=s0-Math.min(s0,used);hi=s0-at(low,i)}
+  if(!free){const used=s0+c.out[i]+at(P,i)-t;hi=s0-at(low,i);lo=c.bench?hi:s0-Math.min(s0,used)}
   let best=-1e9,bs=hi;const base=i*10,pot=c.pot[i]+t;
   for(let s=hi;s>=lo;s--){const v=pot-s,x=F[(base+s)*32+(v>31?31:v)];if(x>best){best=x;bs=s}}
   fS[i]=bs;fV[i]=pot-bs;sum+=best
@@ -113,16 +114,16 @@ function search(c,limit){
  let tail=1,bestAt=0,best=-1e9;const lim=Math.min(limit||MAX,MAX);
  let clear=-1;for(let i=0;i<5;i++)if(c.book>>i&1)clear&=~FIELD[i];
  for(let h=0;h<tail;h++){
-  const T=qT[h],U=qU[h],P=qP[h],L=qLow[h];
+  const T=qT[h],U=qU[h],P=qP[h],L=qLow[h],B=c.bench?T-out0-P:T; // B: what the ingredients may be taken from
   let wild=0;for(let j=0;j<n;j++)if((U&~c.used)>>j&1)wild+=FACES[c.faces[j]].wild;
   const v=finish(c,T,P,L,wild);if(v>best){best=v;bestAt=h}
   if(tail>=lim)continue;
   for(let j=0;j<n;j++){
    if(U>>j&1)continue;const f=FACES[c.faces[j]];if(f.blank)continue;
    for(let a=0;a<f.ins.length;a++){
-    const need=f.ins[a]&clear;if((((T|GUARD)-need)&GUARD)!==GUARD)continue;
-    const left=T-need;let low=0;
-    for(let i=0;i<5;i++){const m=Math.max(at(L,i),clear&FIELD[i]?c.s[i]-at(left,i):0);low|=m<<SH[i]}
+    const need=f.ins[a]&clear;if((((B|GUARD)-need)&GUARD)!==GUARD)continue;
+    const left=T-need,rest=B-need;let low=0;
+    for(let i=0;i<5;i++){const m=Math.max(at(L,i),clear&FIELD[i]?c.s[i]-at(rest,i):0);low|=m<<SH[i]}
     for(let b=0;b<f.outs.length;b++){
      const o=f.outs[b],nT=left+o,nU=U|1<<j;if(nT&GUARD)continue;
      let k=(Math.imul(nT,0x9E3779B1)^Math.imul(nU+77,0x85EBCA6B)^Math.imul(low,0xC2B2AE35))>>>(32-HB),dup=false;const k2=nU*31+low|0;
@@ -165,17 +166,17 @@ function steps(c){
 const deckIds=Array.from({length:60},(_,i)=>i+1);
 let rnd=Math.random;
 function shuffle(a){for(let i=a.length-1;i>0;i--){const j=rnd()*(i+1)|0,t=a[i];a[i]=a[j];a[j]=t}return a}
-function newSim(n,witches){
- const S={n,round:1,deck:shuffle(deckIds.slice()),ps:[]};
+function newSim(n,witches,bench){
+ const S={n,bench:!!bench,round:1,deck:shuffle(deckIds.slice()),ps:[]};
  for(let i=0;i<n;i++){const k=witches?witches[i]:0;S.ps.push({k,s:Array.from(W.powers[k][1],Number),won:0,kinds:0,odd:k===3?4:0,cards:W.powers[k][3]?[122+k*2]:[],dead:false,hand:[]})}
  return S
 }
-const cloneSim=S=>({n:S.n,round:S.round,deck:S.deck.slice(),ps:S.ps.map(p=>({k:p.k,s:p.s.slice(),won:p.won,kinds:p.kinds,odd:p.odd,cards:p.cards.slice(),dead:p.dead,hand:p.hand.slice()}))});
+const cloneSim=S=>({n:S.n,bench:S.bench,round:S.round,deck:S.deck.slice(),ps:S.ps.map(p=>({k:p.k,s:p.s.slice(),won:p.won,kinds:p.kinds,odd:p.odd,cards:p.cards.slice(),dead:p.dead,hand:p.hand.slice()}))});
 const C0=[0,0,0,0,0];
 /* see: what each seat will probably hold back (s) and send (v) this round, or null when this CPU does not think about it */
 function context(S,i,st,see){
  const a=(i+1)%S.n,b=(i+S.n-1)%S.n,p=S.ps[i],q=S.ps[a],l=S.ps[b];
- return {s:p.s,faces:p.cards,used:p.dead?1:0,dead:p.dead,out:C0,pot:C0,book:0,q:see&&st.look?see[a].s:q.s,needQ:needs(q.cards,q.dead),inc:see&&st.look?see[b].v:null,won:p.won,wonL:l.won,potion:0,raven:0,brewer:0,trades:p.k===7,m:st.m(S.n,S.round)}
+ return {s:p.s,faces:p.cards,used:p.dead?1:0,dead:p.dead,out:C0,pot:C0,book:0,q:see&&st.look?see[a].s:q.s,needQ:needs(q.cards,q.dead),inc:see&&st.look?see[b].v:null,won:p.won,wonL:l.won,potion:0,raven:0,brewer:0,trades:p.k===7,bench:S.bench,m:st.m(S.n,S.round,S.bench)}
 }
 /* which ingredient would help most when it is free this round: the one the recipes ask for beyond what is there */
 function bookKind(c){
@@ -259,19 +260,22 @@ function simGame(S,styles,first){let r=null;for(let k=0;k<16&&!r;k++){r=simRound
    One logistic model per number of players and round (1, 2, 3, 4+): the chance to win, from every seat's bench, circle, icons and
    recipes. A seat's block: bench 50, usable 5, circle 5, icons 3, recipes 140, witch 13. Blocks: self, right, left, the others. */
 const BLOCK=216,roleOf=(n,d)=>d===0?0:d===1?1:d===n-1?2:3,phase=r=>r<4?r-1:3;
-let MODELS=null;const TABLES={};
-function useModels(raw){ // raw[n] = four weight lists
- MODELS=raw;
- for(const n in raw)TABLES[n]=raw[n].map(w=>{
+const MODELS=[null,null],TABLES=[{},{}]; // [the printed rules, only from the bench]
+function useModels(raw,bench=false){ // raw[n] = four weight lists
+ MODELS[+bench]=raw;
+ for(const n in raw)TABLES[+bench][n]=raw[n].map(w=>{
   const me=1,ri=1+BLOCK,le=+n===2?ri:1+2*BLOCK,cut=(o,k)=>Array.from({length:k},(_,i)=>w[o+i]),c=cut(me+55,5),l=cut(le+55,5);
   for(let i=1;i<5;i++){c[i]=Math.max(c[i],c[i-1]);l[i]=Math.min(l[i],l[i-1])}
   return {a:Float64Array.from(cut(me,50)),an:cut(me+50,5),b:Float64Array.from(cut(ri,50)),bn:cut(ri+50,5),c:[...c,c[4]+6],l:[...l,l[4]-4],o:cut(me+60,3),k:Float64Array.from(cut(me+63,140)),w:cut(me+203,13)}
  })
 }
-const tablesFor=(n,r)=>TABLES[n]?TABLES[n][phase(r)]:PLAIN;
+const tableSet=(n,bench)=>TABLES[+!!bench][n]||TABLES[0][n],modelSet=(n,bench)=>MODELS[+!!bench]&&MODELS[+!!bench][n]||MODELS[0]&&MODELS[0][n];
+const tablesFor=(n,r,bench)=>{const t=tableSet(n,bench);return t?t[phase(r)]:PLAIN};
+/* the file models.js: whole numbers, hundredths. A place left empty there is a nought. */
+function loadModels(file){const f=o=>Object.fromEntries(Object.entries(o).map(([n,m])=>[n,m.map(w=>Float64Array.from({length:w.length},(_,i)=>(w[i]||0)/100))])),{bench,...plain}=file;useModels(f(plain));if(bench)useModels(f(bench),true)}
 /* the chance that seat i wins from a table where nobody has five yet; round = the round just finished */
 function chance(S,i,round){
- const w=MODELS[S.n][phase(round)];let z=w[0];
+ const w=modelSet(S.n,S.bench)[phase(round)];let z=w[0];
  for(let d=0;d<S.n;d++){
   const p=S.ps[(i+d)%S.n],role=roleOf(S.n,d),o=1+BLOCK*role,need=needs(p.cards,p.dead);let x=0;
   for(let t=0;t<5;t++){const s=p.s[t];x+=w[o+t*10+s]+w[o+50+t]*(s<need[t]?s:need[t])}
@@ -306,7 +310,7 @@ function mask(g,i){
  return m
 }
 const bitsOf=(a,f)=>a.reduce((b,x,i)=>f(x)?b|1<<i:b,0);
-const toSim=m=>({n:m.n,round:m.round,deck:[],ps:m.ps.map(p=>({k:p.k===2&&p.spent?0:p.k,s:p.s.slice(),won:W.sum(p.circle),kinds:bitsOf(p.circle,x=>x),odd:bitsOf(p.count,x=>x&1),cards:p.cards.map(faceOf),dead:false,hand:p.hand.map(c=>c.id)}))});
+const toSim=m=>({n:m.n,bench:!!m.ps[0].bench,round:m.round,deck:[],ps:m.ps.map(p=>({k:p.k===2&&p.spent?0:p.k,s:p.s.slice(),won:W.sum(p.circle),kinds:bitsOf(p.circle,x=>x),odd:bitsOf(p.count,x=>x&1),cards:p.cards.map(faceOf),dead:false,hand:p.hand.map(c=>c.id)}))});
 function dealer(m){
  const seen=new Set(m.gone);for(const p of m.ps){for(const c of p.cards)seen.add(c.id);for(const c of p.hand)seen.add(c.id);if(p.picked)seen.add(p.picked.id)}
  const pool=deckIds.filter(x=>!seen.has(x));
@@ -316,7 +320,7 @@ function dealer(m){
 function liveContext(m,i,st,see){
  const n=m.n,a=(i+1)%n,b=(i+n-1)%n,p=m.ps[i],q=m.ps[a],l=m.ps[b];
  return {s:p.s,faces:p.cards.map(faceOf),used:bitsOf(p.cards,c=>c.used),dead:false,out:p.out,pot:p.pot,book:bitsOf(p.book,x=>x),q:see?see[a].s:q.s,needQ:needs(q.cards.map(faceOf),false),
-  inc:see?see[b].v:null,won:W.sum(p.circle),wonL:W.sum(l.circle),potion:p.pending[0],raven:p.pending[1]*2-(p.raven||0),brewer:p.brewer||0,trades:p.k===7,m:st.m(n,m.round)}
+  inc:see?see[b].v:null,won:W.sum(p.circle),wonL:W.sum(l.circle),potion:p.pending[0],raven:p.pending[1]*2-(p.raven||0),brewer:p.brewer||0,trades:p.k===7,bench:!!p.bench,m:st.m(n,m.round,!!p.bench)}
 }
 /* what seat j will most likely keep on its bench and have in its cauldron when it is done */
 function expect(m,j,st){
@@ -385,7 +389,7 @@ function thinkPick(m,i,level,o={}){
   const deal=dealer(m),t=W.copy(m);let sum=0;const N=level>3?14:6;for(let k=0;k<N;k++){const d=deal({...S,ps:S.ps.map(x=>({...x,hand:x.hand.slice()}))}).deck;t.ps[i].hand=d.slice(0,4).map(id=>({id}));sum+=scoreHand(t,i,{...st,deep:false,limit:160,noise:0,crowdNoise:0}).list[0].v}
   if(sum/N>list[0].v+(m.round>2?.05:.22))return {redraw:true}
  }
- if(level===5&&list.length>1&&MODELS&&MODELS[m.n]){
+ if(level===5&&list.length>1&&modelSet(m.n,S.bench)){
   const few=list.slice(0,o.width||6),r=lookahead(S,i,few.map(x=>x.f),FAST,{runs:o.runs||200,ms:o.ms||900,deep:o.deep===undefined?1:o.deep,deal:dealer(m)});
   let b=0,bx=-9;few.forEach((x,k)=>{if(!r.live.includes(k))return;const v=r.avg[k]+(x.v-few[0].v)*(o.prior===undefined?.02:o.prior);if(v>bx){bx=v;b=k}});list=[few[b],...list.filter(x=>x!==few[b])];o.report&&o.report(r)
  }
@@ -413,7 +417,7 @@ function thinkBrew(m,i,level){
 /* ---------------------------------------------------------------- one entry point. m = mask(g, i); level 1-5 */
 function decide(what,m,i,level,o){
  const p=m.ps[i],q=m.ps[(i+1)%m.n];
- if(what==='witch'){if(level<3||!TABLES[m.n])return pickOne(p.choice);const w=TABLES[m.n][0].w;return best(p.choice,k=>w[k]+rnd()*(level<4?.3:.05))}
+ if(what==='witch'){const t=tableSet(m.n,p.bench);if(level<3||!t)return pickOne(p.choice);const w=t[0].w;return best(p.choice,k=>w[k]+rnd()*(level<4?.3:.05))}
  if(what==='force'){
   if(level<3)return best(all,t=>(p.s[t]+3<=CAP[t]?CAP[t]-p.s[t]:-99)+rnd());
   const l=m.ps[(i+m.n-1)%m.n];return best(all,t=>{const x=W.copy(m),r=x.ps[i],over=Math.max(0,r.s[t]+3-CAP[t]);r.s[t]=Math.min(CAP[t],r.s[t]+3);x.ps[(i+m.n-1)%m.n].circle[t]+=over;return scoreHand(x,i,{...STYLE[level],deep:false,limit:200,noise:0,crowdNoise:0}).list[0].v-over*(1.1+.5*W.sum(l.circle))})
@@ -440,5 +444,5 @@ function doBrew(p,o){
  for(const v of o.steps){const c=cards[v.j];if(!c||!W.plans(p,c).some(x=>x.s.join()===v.s.join()&&x.out.join()===v.out.join()&&x.gain.join()===v.gain.join()))break;W.use(p,c,{s:v.s,out:v.out,stock:v.stock,gain:v.gain});done.push(v.j)}
  return done
 }
-return {LEVELS,mask,decide,outlook,doArcana,doBrew,STYLE,FAST,thinkPick,toSim,dealer,FACES,faceOf,PLAIN,CAP,needs,BLOCK,roleOf,phase,useModels,tablesFor,chance,lookahead,pack,open,at,table,search,finish,steps,freeMoves,newSim,cloneSim,context,tryFace,guess,bookKind,FLIP,simRound,simGame,pickFace,resolve,setRandom:f=>{rnd=f}}
+return {LEVELS,mask,decide,outlook,doArcana,doBrew,STYLE,FAST,thinkPick,toSim,dealer,FACES,faceOf,PLAIN,CAP,needs,BLOCK,roleOf,phase,useModels,loadModels,tablesFor,chance,lookahead,pack,open,at,table,search,finish,steps,freeMoves,newSim,cloneSim,context,tryFace,guess,bookKind,FLIP,simRound,simGame,pickFace,resolve,setRandom:f=>{rnd=f}}
 });

@@ -19,7 +19,7 @@
   ['制御不能のちから','00222','毎回、研究前に同じ種類を3個取ります。あふれると左隣の得点に。心臓1個をマンドレイクとキノコに変換できます。','B:WR'],
   ['よろず魔女','11555','調合後に鍋に全種類があれば、好きな1個を自分の魔法陣に移せます。'],
   ['風おこし','00555','レシピを出すとき、どのカードも反転できます。'],
-  ['魔術書学者','12333','各回1度、マンドレイク2個（作業台のものでも、カードの上のものでも）を使って、魔術書をもう1回使えます。'],
+  ['魔術書学者','12333','各回1度、マンドレイク2個を使って、魔術書をもう1回使えます。'],
   ['秘薬醸造家','02444','公開したカードの秘薬の記号1つにつき、作業台の好きな1個を鍋に移せます。'],
   ['千里眼','12444','最初の手札と毎回の補充上限が5枚になります。'],
   ['命知らず','01444','手札からランダムに1枚出すことを選べば、追加で好きなアルカナを1回使えます。']
@@ -68,12 +68,15 @@
   const r=[],w=v.slice(),go=i=>{if(i===str.length)return true;for(const t of options(str[i]))if(w[t]>0){w[t]--;r[i]=t;if(go(i+1))return true;w[t]++}return false};
   return go(0)?r:null
  }
+ /* Every legal way to make recipe c. The printed rules take the ingredients from the workbench or from what recipes used before have made.
+    p.bench = the simpler way to play that this page starts with: only from the workbench (and an open spellbook). */
  function plans(p,c){
   if(c.used||blank(c))return [];
+  const places=p.bench?['s','stock']:['s','out','stock'];
   let states=[{s:p.s.slice(),out:p.out.slice(),stock:zero()}];
   for(const ch of c.a){
    const map=new Map();
-   for(const v of states)for(const i of options(ch))for(const src of ['s','out','stock']){
+   for(const v of states)for(const i of options(ch))for(const src of places){
     if(src==='stock'?c.id===-9||!p.book[i]:v[src][i]===0)continue;
     const z={...v,[src]:v[src].slice()};z[src][i]+=src==='stock'?1:-1;
     map.set(z.s.join()+':'+z.out.join(),z)
@@ -98,7 +101,7 @@
   do shuffle(o);while(again&&o.every((x,i)=>o[(i+1)%n]===(x+1)%n));
   return o
  }
- function create(n,h,advanced,goal=1,prior=null,order=null){
+ function create(n,h,advanced,goal=1,prior=null,order=null,bench=false){
   const pool=shuffle(Array.from({length:12},(_,i)=>i+1));
   const ps=Array.from({length:n},(_,i)=>({name:i<h?(h===1?'あなた':'プレイヤー'+(i+1)):'CPU '+(i-h+1),cpu:i>=h,choice:advanced?pool.splice(0,2):[0],k:0,s:zero(),circle:zero(),hand:[],cards:[],count:[0,0,0],spent:false}));
   const game={n,h,advanced,ps,round:1,draw:shuffle(copy(deck)),discard:[],refill:0};
@@ -106,6 +109,7 @@
    const carry=prior?.win?.length&&!finished(prior)&&prior.n===n&&prior.series.goal===goal;
    game.series={goal,number:carry?prior.series.number+1:1,wins:Array.from({length:n},(_,i)=>carry?prior.series.wins[order?order[i]:i]:0)}
   }
+  ps.forEach(p=>{p.bench=!!bench});
   if(!advanced)ps.forEach(p=>setup(p,0));
   return game
  }

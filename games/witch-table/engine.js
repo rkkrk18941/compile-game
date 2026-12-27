@@ -63,6 +63,11 @@
   }
   return variants
  }
+ /* which ingredient lies on which space of a recipe, one type per letter of str; null if v does not fill it */
+ function lay(str,v){
+  const r=[],w=v.slice(),go=i=>{if(i===str.length)return true;for(const t of options(str[i]))if(w[t]>0){w[t]--;r[i]=t;if(go(i+1))return true;w[t]++}return false};
+  return go(0)?r:null
+ }
  function plans(p,c){
   if(c.used||blank(c))return [];
   let states=[{s:p.s.slice(),out:p.out.slice(),stock:zero()}];
@@ -147,6 +152,6 @@
   g.round++;fresh(g)
  }
  const spell=parse('WW:',-9),all=[0,1,2,3,4],target=(g,i)=>g.ps[(i+1)%g.n];
- return {types,letters,cap,arc,powers,list,deck,spell,all,zero,sum,diff,add,choose,copy,shuffle,parse,rotate,blank,canTurn,options,expand,plans,use,
+ return {types,letters,cap,arc,powers,list,deck,spell,all,zero,sum,diff,add,choose,copy,shuffle,parse,rotate,blank,canTurn,options,expand,lay,plans,use,
   seriesGoal,finished,create,setup,deal,fresh,insert,force,redraw,selectCard,reveal,power,collect,score,compare,settle,pass,target}
 });

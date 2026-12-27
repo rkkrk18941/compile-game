@@ -261,7 +261,7 @@ body.t3 footer{display:none}
 .looking .panel.paper{max-height:42vh}
 .panel .sectionhead{margin-bottom:4px}.panel h2{font-size:16.5px}.panel .sectionhead small{display:flex;align-items:center;flex-shrink:0;margin-left:8px}
 .panel .sectionhead .ico{width:20px;height:20px;margin-left:3px}
-.panel p{font-size:12.5px;margin:2px 0 6px;line-height:1.5}.panel .tip{font-size:11.5px;margin:3px 0 6px}
+.panel p{font-size:12.5px;margin:2px 0 6px;line-height:1.5}.panel .tip{font-size:11.5px;margin:3px 0 6px}.panel .again{line-height:21px;margin:3px 0 5px}.panel .again .ico{width:17px;height:17px;vertical-align:-4px}.panel .again .piece{margin-right:6px;font-weight:800}
 .ask{display:flex;align-items:center;justify-content:space-between}.ask p{margin:0}.ask .small{flex-shrink:0;margin-left:10px}
 .panel h3{font-size:13.5px;margin:9px 0 4px}
 .panel .actions{margin-top:6px;position:static;padding:0;background:none;flex-wrap:nowrap}

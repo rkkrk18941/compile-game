@@ -234,10 +234,21 @@ const GIVER='<em class="role in">くれる人</em>',TAKER='<em class="role out">
 /* ------------------------------------------------------------------ what the 3D table shows */
 function viewer(){if(N)return N.me;if(!g.ps[g.i].cpu&&g.phase!=='result')shown=g.i;return shown}
 const keyOf=(c,i)=>c.id<0?'w'+i:'c'+c.u;
+/* What lies on which recipe during a turn, worked out from its log: a recipe puts all it makes on its own spaces, and takes what it
+   needs of the products from where they have been lying longest. null = the log does not tell (the cauldron has them by now). */
+function laid(p,i){
+ const on=[];
+ for(const e of p.log||[]){
+  if(e.o)all.forEach(t=>{for(let k=e.o[t];k>0;k--){const j=on.findIndex(q=>q.t===t);if(j>=0)on.splice(j,1)}});
+  if(e.a!=='use')continue;const c=p.cards.find(c=>keyOf(c,i)===e.c),r=c&&WW.lay(c.b,e.g);
+  if(r)r.forEach((t,k)=>on.push({card:e.c,k,t}));else all.forEach(t=>{for(let k=e.g[t];k>0;k--)on.push({card:null,k:-1,t})}) // a recipe that is gone after one use
+ }
+ return all.every(t=>on.filter(q=>q.t===t).length===p.out[t])?on:null
+}
 function snapshot(){
  const v=viewer(),s=g.phase,res=s==='result',open=['pick','dare','arc','brew','gift'].includes(s),o=open?AI.outlook(g,v):null,me=g.ps[v],R=(v+1)%g.n,L=(v+g.n-1)%g.n,send=add(me.pot,me.out);
  return {n:g.n,me:v,counts:me.count,hot:s==='arc'&&g.i===v?me.pending:null,labels:res?null:[nick(g.ps[L])+' がくれる',nick(g.ps[R])+' にあげる'],seats:g.ps.map((p,i)=>({
-  name:p.name,short:nick(p),ok:!!N&&!res&&!N.todo.includes(i),who:p.who,mood:mood(i),bench:p.s,pot:res?zero():p.pot,out:p.out,circle:p.circle,use:o&&i===R?o.use:null,
+  name:p.name,short:nick(p),ok:!!N&&!res&&!N.todo.includes(i),who:p.who,mood:mood(i),bench:p.s,pot:res?zero():p.pot,out:p.out,laid:laid(p,i),circle:p.circle,use:o&&i===R?o.use:null,
   inc:o&&i===v?o.send:o&&i===R&&s!=='pick'&&sum(send)?send:null,
   cards:p.cards.map(c=>({key:keyOf(c,i),c,used:!!c.used,ready:s==='brew'&&i===v&&g.i===v&&!p.done&&plans(p,c).length>0}))}))}
 }
@@ -305,9 +316,9 @@ function render3(){
  else if(s==='pick')html=`<div class="ask"><div><h2>レシピを1枚選ぶ</h2><p>残り${p.hand.length-1}枚は${left().name}に渡ります。</p></div>${!p.k&&!p.spent?btn('askredraw','手札を全交換','small'):p.k===12?btn('risk','ランダムに出す','small'):''}</div>${g.round===1?'<p class="tip">どの台も、タップすると近づいて見られます。</p>':''}`;
  else if(s==='arc'||s==='dare')html=head(labels[s],s==='dare'?'命知らず':'この回だけ')+arcanaBody(p)+`<div class="actions">${btn('undo','戻す','',!undo.length)}${btn('endArc',s==='dare'?'公開へ　›':'調合へ　›','primary')}</div>`;
  else if(s==='brew'){
-  const ready=p.cards.some(c=>c.id!==-2&&plans(p,c).length),any=ready||p.cards.some(c=>plans(p,c).length),out=add(p.pot,p.out),pts=sum(out.map((n,i)=>Math.max(0,n+right().s[i]-cap[i])));
+  const ready=p.cards.some(c=>c.id!==-2&&plans(p,c).length),any=ready||p.cards.some(c=>plans(p,c).length),out=add(p.pot,p.out),pts=sum(out.map((n,i)=>Math.max(0,n+right().s[i]-cap[i]))),again=(p.log||[]).reduce((a,e)=>e.o?add(a,e.o):a,zero());
   html=`<div class="cargo"><span><small>送る素材</small>${pieces(out,any?'光るカードをタップ':'使えるレシピがありません')}</span><strong>${pts?'＋'+pts+'点'+(right().done?'':'？'):''}</strong></div>
-  ${pts&&!right().done?`<p class="tip">${right().name}はこのあと調合するので、台の数は変わります。</p>`:''}${sum(p.book)?'<div class="cargo"><span><small>魔術書で使い放題</small>'+p.book.map((n,i)=>n?sym(i):'').join('')+'</span></div>':''}
+  ${pts&&!right().done?`<p class="tip">${right().name}はこのあと調合するので、台の数は変わります。</p>`:''}${sum(again)?'<p class="tip again">ほかのレシピの材料にした分　'+pieces(again)+'</p>':p.cards.length>1&&(any||sum(p.out))?'<p class="tip again">作った素材は、ほかのレシピの材料にも使えます。</p>':''}${sum(p.book)?'<div class="cargo"><span><small>魔術書で使い放題</small>'+p.book.map((n,i)=>n?sym(i):'').join('')+'</span></div>':''}
   ${p.k===9&&!p.scholar?btn('scholar','マンドレイク2個で魔術書を使う','full',!plans(p,spell).length):''}
   <div class="actions">${btn('undo','戻す','',!undo.length)}${btn('bulk','一括配置','',!ready)}${btn('finish',nick(right())+'に渡す　›','primary')}</div>`
  }
@@ -488,7 +499,7 @@ function perform(j,k){
 /* 一括配置: every recipe that can be used, from left to right, over and over until nothing is left to do. It does not weigh anything
    up: where a recipe leaves a choice the person decides, and a second tap takes a recipe back. */
 async function bulkOn(pause){
- const r=run,b=bulk;busy=true;if(pause&&table){await wait(520);if(r!==run||!g||b!==bulk)return}
+ const r=run,b=bulk;busy=true;if(pause&&table){await wait(780);if(r!==run||!g||b!==bulk)return}
  const p=now(),j=p.cards.findIndex(c=>c.id!==-2&&!b.skip.includes(keyOf(c,g.i))&&plans(p,c).length);busy=false;
  if(j>=0){b.at=keyOf(p.cards[j],g.i);return planMenu(j)}
  bulk=null;if(!b.n)undo.pop();else notice(b.n+'枚使いました。もう一度タップすると取り消せます。');render()

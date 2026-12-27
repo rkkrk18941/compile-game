@@ -324,7 +324,12 @@ function takeSpot(seat,t,card){ // a free output space for a new ingredient
  for(const o of list){const sp=outOf(o),taken=cubes.filter(c=>c.zone==='out'&&c.seat===seat&&c.card===o.key).map(c=>c.spot.k);const k=sp.findIndex((s,i)=>fits(s.ch,t)&&!taken.includes(i));if(k>=0)return {card:o.key,spot:{...sp[k],k}}}
  const o=list[0]||own[0];return o?{card:o.key,spot:{x:(Math.random()-.5)*.4,y:-.35,k:-1},pile:1}:null
 }
-/* s = {n, me, seats:[{name, bench, pot, out, circle, cards:[{key,c,used,ready}], use, inc, bad}], names}
+function onSpace(seat,q){ // the space the page names. q = {card, k, t}; without a card the ingredient lies beside the spaces
+ const o=q.card!==null&&seats[seat].cards.find(o=>o.key===q.card);if(o)return {card:o.key,spot:{...outOf(o)[q.k],k:q.k},pile:0};
+ const f=seats[seat].cards.find(o=>o.used)||seats[seat].cards[0];return {card:f?f.key:null,spot:{x:(Math.random()-.5)*.4,y:-.35,k:-1},pile:1}
+}
+/* s = {n, me, seats:[{name, bench, pot, out, laid, circle, cards:[{key,c,used,ready}], use, inc, bad}], names}
+   out = how many products of each kind there are, laid = what lies on which recipe: [{card,k,t}], or null if only the numbers are known
    hint = {seat, card, kind:'brew'|'potion'|'raven'|'reveal'|'pour'|'deal', instant} */
 function sync(s,hint={}){
  if(!['collect','pour','reveal'].includes(hint.kind))rush=false;
@@ -354,25 +359,31 @@ function sync(s,hint={}){
  // 3. cubes: keep what is right, move what is left over to where something is missing, make or dissolve the rest
  const want=[];s.seats.forEach((d,i)=>{for(const z of ['bench','out','pot','circle'])d[z].forEach((k,t)=>{want.push({seat:i,zone:z,t,k})})});
  const spare=[[],[],[],[],[]],need=[[],[],[],[],[]],lost=c=>c.zone==='out'&&!c.pile&&seats[c.seat].cards.some(o=>o.key===c.card&&!o.used)?1:0; // lies on a recipe that was taken back
- for(const w of want){const have=cubes.filter(c=>c.seat===w.seat&&c.zone===w.zone&&c.t===w.t).sort((a,b)=>lost(a)-lost(b)||a.idx-b.idx);while(have.length>w.k)spare[w.t].push(have.pop());for(let k=have.length;k<w.k;k++)need[w.t].push({...w,idx:k})}
+ s.seats.forEach((d,i)=>{ // products: exactly the ones the page names stay where they are. Counting alone would mix up what a recipe takes and what it makes of the same kind
+  if(!d.laid)return;const have=cubes.filter(c=>c.seat===i&&c.zone==='out');
+  for(const q of d.laid){const j=have.findIndex(c=>c.t===q.t&&(q.card===null?c.pile:!c.pile&&c.card===q.card&&c.spot&&c.spot.k===q.k));if(j>=0)have.splice(j,1);else need[q.t].push({seat:i,zone:'out',t:q.t,k:1,idx:0,lay:q})}
+  for(const c of have)spare[c.t].push(c)
+ });
+ for(const w of want){if(w.zone==='out'&&s.seats[w.seat].laid)continue;const have=cubes.filter(c=>c.seat===w.seat&&c.zone===w.zone&&c.t===w.t).sort((a,b)=>lost(a)-lost(b)||a.idx-b.idx);while(have.length>w.k)spare[w.t].push(have.pop());for(let k=have.length;k<w.k;k++)need[w.t].push({...w,idx:k})}
  let order=0;const moved=new Set();
  for(let t=0;t<5;t++){
   for(const w of need[t]){
    // nearest story first: same seat, then the seat before it (poured), then anything
    const rank=c=>(c.seat===w.seat?0:(c.seat+1)%n===w.seat&&c.zone==='pot'?1:c.seat===(w.seat+1)%n&&w.zone==='circle'?2:9)+(c.zone==='out'&&w.zone==='pot'?-.5:0);
-   let b=-1,br=8;spare[t].forEach((c,k)=>{const x=rank(c);if(x<br){br=x;b=k}});
-   if(b>=0){const c=spare[t].splice(b,1)[0];c.from=c.zone;Object.assign(c,{seat:w.seat,zone:w.zone,idx:w.idx,card:null,spot:null,pile:0});if(w.zone==='out')Object.assign(c,takeSpot(w.seat,t,hint.card));moved.add(c)}
-   else{const c={t,seat:w.seat,zone:w.zone,idx:w.idx,x:0,y:0,z:0,s:.01,r:0,born:true};if(w.zone==='out')Object.assign(c,takeSpot(w.seat,t,hint.seat===w.seat?hint.card:undefined));cubes.push(c);moved.add(c)}
+   let b=-1,br=8;if(!(w.lay&&hint.kind==='brew'))spare[t].forEach((c,k)=>{const x=rank(c);if(x<br){br=x;b=k}}); // what a recipe takes is used up, what it makes is new
+   if(b>=0){const c=spare[t].splice(b,1)[0];c.from=c.zone;Object.assign(c,{seat:w.seat,zone:w.zone,idx:w.idx,card:null,spot:null,pile:0});if(w.zone==='out')Object.assign(c,w.lay?onSpace(w.seat,w.lay):takeSpot(w.seat,t,hint.card));moved.add(c)}
+   else{const c={t,seat:w.seat,zone:w.zone,idx:w.idx,x:0,y:0,z:0,s:.01,r:0,born:true};if(w.zone==='out')Object.assign(c,w.lay?onSpace(w.seat,w.lay):takeSpot(w.seat,t,hint.seat===w.seat?hint.card:undefined));cubes.push(c);moved.add(c)}
   }
  }
  for(const c of cubes)if(lost(c)&&!spare[c.t].includes(c)){const k=c.t;c.card=null;Object.assign(c,{spot:null,pile:0},takeSpot(c.seat,k));moved.add(c)}
  // numbering inside the circle and the cauldron runs over all kinds together
  s.seats.forEach((_,i)=>{for(const z of ['circle','pot']){const l=cubes.filter(c=>c.seat===i&&c.zone===z&&!spare[c.t].includes(c));l.sort((a,b)=>(a.pos??99)-(b.pos??99));l.forEach((c,k)=>{c.idx=k;c.pos=k})}for(let t=0;t<5;t++)cubes.filter(c=>c.seat===i&&c.zone==='bench'&&c.t===t&&!spare[t].includes(c)).sort((a,b)=>a.idx-b.idx).forEach((c,k)=>c.idx=k)});
  const gone=spare.flat();
- // cubes that a recipe uses up fly onto its spaces and burst
- const src=hint.card!==undefined&&seats[hint.seat]?seats[hint.seat].cards[hint.card]:null,ins=src?inSpots(src.c.a):[];
+ // cubes that a recipe uses up fly onto the spaces for their kind and burst
+ const src=hint.card!==undefined&&seats[hint.seat]?seats[hint.seat].cards[hint.card]:null,ins=src?inSpots(src.c.a):[],open=src?Array.from(src.c.a):[];
  gone.forEach((c,k)=>{
-  c.gone=true;const w=src?src.goal.w:1,q=ins[k%Math.max(1,ins.length)];
+  let j=open.indexOf(LET[c.t]);if(j<0)j=open.findIndex(ch=>ch&&fits(ch,c.t));if(j<0)j=k%Math.max(1,ins.length);open[j]=0;
+  c.gone=true;const w=src?src.goal.w:1,q=ins[j];
   const to=hint.kind==='raven'?{x:c.x+(Math.random()-.5)*2,y:5.5,z:c.z-3,s:.5}:src&&q?{x:src.goal.x+q.x*w,y:.24,z:src.goal.z-q.y*w,s:Math.min(1,w*.72)*.86}:{x:c.x,y:c.y+.9,z:c.z,s:.05};
   const end=()=>{const x=cubes.indexOf(c);if(x>=0)cubes.splice(x,1);cubesDirty=true};
   if(first){end();return}jobs.push(fly(c,to,{delay:k*36,ms:hint.kind==='raven'?620:360}).then(()=>{if(src)burst(c.x,.4,c.z,CUBE[c.t]==='#2c2538'?'#a678ff':CUBE[c.t],7,.7);return tween(130,e=>{c.s=to.s*(1-e);cubesDirty=true})}).then(end))
@@ -382,9 +393,9 @@ function sync(s,hint={}){
   if(c.gone)continue;const to=targetOf(c,counts),was=c.to;
   if(first){Object.assign(c,to);c.to=to;c.born=false;continue}
   if(c.born){c.born=false;const k=order++;
-   if(c.zone==='out'){Object.assign(c,to,{y:to.y-.12,s:.02});c.to=to;jobs.push(tween(300,e=>{c.s=to.s*e;c.y=to.y+Math.sin(Math.min(1,e)*Math.PI)*.5;c.r=(1-e)*3;cubesDirty=true},{delay:wait+k*55,ease:back}))}
+   if(c.zone==='out'){Object.assign(c,to,{y:to.y-.12,s:.02});c.to=to;jobs.push(tween(300,e=>{if(c.to!==to)return;c.s=to.s*e;c.y=to.y+Math.sin(Math.min(1,e)*Math.PI)*.5;c.r=(1-e)*3;cubesDirty=true},{delay:wait+k*55,ease:back}))}
    else if(c.zone==='pot'){Object.assign(c,{x:to.x,y:4.6,z:to.z,s:to.s});jobs.push(fly(c,to,{arc:0,ms:520,delay:k*70,ease:t=>t*t,spin:5}).then(()=>burst(to.x,to.y+.2,to.z,'#ffe07a',12)))}
-   else{Object.assign(c,to,{y:to.y+2.6,s:.05});c.to=to;const a=c.y;jobs.push(tween(420,e=>{c.y=lerp(a,to.y,e);c.s=to.s*Math.min(1,e*1.6);cubesDirty=true},{delay:k*34,ease:t=>t<.72?(t/.72)**2:1-Math.sin((t-.72)/.28*Math.PI)*.05}))}
+   else{Object.assign(c,to,{y:to.y+2.6,s:.05});c.to=to;const a=c.y;jobs.push(tween(420,e=>{if(c.to!==to)return;c.y=lerp(a,to.y,e);c.s=to.s*Math.min(1,e*1.6);cubesDirty=true},{delay:k*34,ease:t=>t<.72?(t/.72)**2:1-Math.sin((t-.72)/.28*Math.PI)*.05}))}
   }else if(!was||Math.abs(was.x-to.x)+Math.abs(was.y-to.y)+Math.abs(was.z-to.z)+Math.abs(was.s-to.s)>.012){if(!moved.has(c)){jobs.push(fly(c,to,{ms:480,arc:0,spin:0,ease:io}));continue}const near=Math.hypot(c.x-to.x,c.z-to.z)<.8;jobs.push(fly(c,to,{delay:near?0:(order++)*42,arc:near?.1:undefined,spin:near?0:undefined}))}
  }
  cubesDirty=true;setGhosts(s);setFlows(s);setCoins(s);setTags(s);if(hint.kind==='pour'&&!first)pause(900).then(()=>snap&&setDolls(snap));else setDolls(s,first);wake();return Promise.all(jobs)
@@ -623,7 +634,7 @@ new ResizeObserver(()=>{if(on)resize()}).observe(host);
 renderer.domElement.addEventListener('webglcontextrestored',()=>{cubesDirty=true;wake()});
 /* for the tests: how many cubes there are, and whether each lies where it belongs */
 function audit(){const c=snap.seats.map(p=>p.cards.length);let bad='';for(const q of cubes){const t=targetOf(q,c);if(!(Math.abs(t.x-q.x)+Math.abs(t.z-q.z)<.02)&&!bad)bad='cube '+q.t+' of seat '+q.seat+' ('+q.zone+' '+q.idx+') is off by '+(Math.abs(t.x-q.x)+Math.abs(t.z-q.z)).toFixed(2)}for(const q of seats)q.cards.forEach((o,j)=>{const t=cardAt(q.place,rel(q.i),j,q.cards.length),p=o.g.position;if(!bad&&Math.abs(t.x-p.x)+Math.abs(t.z-p.z)+Math.abs(t.w-o.g.scale.x)>.02)bad='recipe '+j+' of seat '+q.i+' is off'});for(const q of seats)if(!bad&&(Math.abs(q.g.position.x-q.place.x)+Math.abs(q.g.position.z-q.place.z)+Math.abs(q.pot.position.x-q.home.x)+Math.abs(q.pot.position.z-q.home.z)+Math.abs(q.pot.position.y))>.02)bad='seat '+q.i+' is off';
- return {cubes:cubes.length,cards:seats.map(s=>s.cards.length),hand:hand.length,held:held.size,bad}}
+ return {cubes:cubes.length,cards:seats.map(s=>s.cards.length),hand:hand.length,held:held.size,bad,lies:cubes.filter(c=>c.zone==='out'&&c.seat===me&&!c.gone).map(c=>[c.pile?null:c.card,c.spot?c.spot.k:-1,c.t])}}
 /* for the tests: the part of the screen that each seat takes up, workbench and recipes */
 function frameOf(){
  place3();const px=(x,z)=>{pv.set(x,0,z).project(camera);return [(pv.x+1)/2*size.w,(1-pv.y)/2*size.h]};

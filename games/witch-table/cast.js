@@ -7,7 +7,27 @@ const WWCAST=(()=>{
  const ready=new Map(),wait=new Map(),frames=new Map(),ears=new Set();
  const entry=k=>list[k]||{},own=(k,m)=>entry(k)[m]||entry(k).normal||'',stand=(k,m)=>`kari/${k%5+1}-${m}.svg`;
  const name=k=>String(entry(k).name||'').replace(/[<>&"'`]/g,'').slice(0,8);
- const movie=k=>entry(k).movie?new URL(entry(k).movie,here).href:'';
+ // Shuffle each witch and cue independently. Persist the remaining takes across matches.
+ const draws=new Map(),version='20261227trio';
+ function drawTake(key){
+  const id='playroom.ww.takes.1.'+key;
+  let saved=draws.get(id);
+  if(!saved)try{saved=JSON.parse(localStorage.getItem(id))}catch{}
+  const {last,rest}=saved||{};
+  let bag=Array.isArray(rest)&&rest.length&&rest.length<3&&new Set(rest).size===rest.length&&rest.every(v=>v!==last&&[1,2,3].includes(v))?rest.slice():[1,2,3];
+  const choices=bag.filter(v=>v!==last);
+  const pick=choices[Math.floor(Math.random()*choices.length)];
+  const state={last:pick,rest:bag.filter(v=>v!==pick)};
+  draws.set(id,state);try{localStorage.setItem(id,JSON.stringify(state))}catch{}
+  return pick
+ }
+ const voice=(key,take)=>new URL('voice/'+key+(take>1?'-'+take:'')+'.mp3?v='+version,here).href;
+ function movie(k,take=1){
+  const file=entry(k).movie;
+  if(!file)return '';
+  if(take>1&&file.split('?')[0]===(k+1)+'-win.mp4')return new URL((k+1)+'-win-'+take+'.mp4?v='+version,here).href;
+  return new URL(file,here).href
+ }
  const img=u=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>no(new Error('missing '+u));i.src=new URL(u,here)});
  /* where the character is inside a picture of its own: an empty margin is cut off, the same way for every mood */
  function frame(k){
@@ -55,5 +75,5 @@ const WWCAST=(()=>{
   return r.piece
  };
  const all=ks=>Promise.all(ks.flatMap(k=>MOODS.map(m=>load(k,m))));
- return {MOODS,count:Math.max(5,list.length),name,movie,own,load,tag,canvas,all,listen:f=>ears.add(f)}
+ return {MOODS,count:Math.max(5,list.length),name,movie,voice,drawTake,own,load,tag,canvas,all,listen:f=>ears.add(f)}
 })();

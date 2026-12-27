@@ -85,7 +85,7 @@ function home(){
  <div class="prompt">${cpus?'<b>CPU '+AI.LEVELS[cfg.level]+'</b>　'+LEVEL_NOTE[cfg.level]+'<br>':''}${cfg.advanced?'魔女は12種から各自2枚引き、1枚を選びます。':'全員が見習い。1度だけ手札を交換できます。'}</div>
  ${btn('start',(x?'新しく始める':'対戦開始')+'　›　'+cfg.h+'人'+(cpus?' ＋ CPU '+cpus+'人':''),x?'full':'primary full')}
  <div class="fine">${cfg.h>1?'同じ端末で交代します。':''}レシピは原作の60枚です。 ${btn('guide','詳細','text')}</div>`}
- </section></div><footer><nav><a href="${pdf}" target="_blank" rel="noopener">公式説明書 PDF ↗</a><a href="https://tabletopia.com/games/whirling-witchcraft" target="_blank" rel="noopener">Tabletopia ↗</a><a href="chara/?v=20261227rose">魔女の肖像画・ボイス・勝利ムービー ›</a><a href="stardust.html">星屑のまわし鍋 ›</a></nav>Game by Erik Andersson Sundén　·　Illustration by Weberson Santiago<br>© 2021 Alderac Entertainment Group</footer>`);
+ </section></div><footer><nav><a href="${pdf}" target="_blank" rel="noopener">公式説明書 PDF ↗</a><a href="https://tabletopia.com/games/whirling-witchcraft" target="_blank" rel="noopener">Tabletopia ↗</a><a href="chara/?v=20261227trio">魔女の肖像画・ボイス・勝利ムービー ›</a><a href="stardust.html">星屑のまわし鍋 ›</a></nav>Game by Erik Andersson Sundén　·　Illustration by Weberson Santiago<br>© 2021 Alderac Entertainment Group</footer>`);
  wantTable()
 }
 
@@ -180,7 +180,11 @@ async function finishRound(gone){
 
 /* ------------------------------------------------------------------ the winner's movie. chara/chara.js names the file; until there is one, a stand-in scene plays. */
 const film=new Map();let closing=null;
-function fetchMovie(k){const u=CAST.movie(k);if(!u||film.has(k))return;const v=document.createElement('video');v.playsInline=true;v.preload='auto';v.src=u;film.set(k,v)}
+function fetchMovie(k){
+ if(film.has(k)||!CAST.movie(k))return;
+ const v=document.createElement('video');v.playsInline=true;v.preload='auto';
+ v.src=CAST.movie(k,CAST.drawTake((k+1)+'-win'));film.set(k,v)
+}
 const filmed=()=>casting()||g.ps.some(p=>g.win.includes(p.name)&&CAST.movie(p.who));
 async function victory(asked){ // several winners with movies of their own are shown one after the other
  if(window.WW_STILL===true&&!asked||!g||!g.win||!g.win.length||closing)return;
@@ -201,7 +205,7 @@ function reel(ps,real){return new Promise(done=>{
  s.innerHTML=`<div class="screen"></div><div class="credit"><small>WINNER</small><b>${ps.map(p=>p.name).join('・')}<span>${g.series&&WW.finished(g)?'の総合優勝！':'の勝利！'}</span></b></div><div class="knobs">${real?btn('loud',sound?'消音':'音を出す'):''}${btn('skip','とばす　›')}</div>`;
  if(!real)return standIn();
  const k=ps[0].who,meta=window.WWCHARA?.[k]||{};
- fetchMovie(k);v=film.get(k);
+ fetchMovie(k);v=film.get(k);film.delete(k);
  if(meta.cover){
   const still=new URL('chara/'+meta.cover,location.href).href;
   s.style.setProperty('--still','url("'+still+'")');v.poster=still

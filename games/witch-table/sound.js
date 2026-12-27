@@ -14,7 +14,7 @@ const WWMusic=(()=>{
   const key=(who+1)+'-'+cue,now=performance.now();
   if(cue!=='select'&&(!line.paused||now-(lastCue.get(key)??-Infinity)<(cue==='brew'?22000:9000)))return;
   lastCue.set(key,now);
-  line.pause();line.src='chara/voice/'+key+'.mp3?v='+VER;
+  line.pause();line.src=WWCAST.voice(key,WWCAST.drawTake(key));
   line.play().catch(volume)
  }
  const current=()=>tracks.concat(old).find(t=>t[0]===cfgSound.id);

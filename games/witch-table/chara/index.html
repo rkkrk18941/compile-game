@@ -60,6 +60,11 @@ summary{cursor:pointer;color:#fff3dc;margin:22px 0 14px}
 .voices button[aria-pressed=true]:before{content:'■'}
 #voices{scroll-margin:12px}#voices small{font:normal 12px system-ui;color:#f5d7ab}
 @media(max-width:360px){.voices button{font-size:12px}.voices{gap:4px}}
+.takes{display:flex;align-items:center;gap:5px;margin-top:14px;border-top:1px solid #edd3b9;padding-top:11px}
+.takes small{margin-right:auto;font-size:12px;font-weight:700;color:#75425b}
+.takes button{font-size:13px;padding:5px 10px;min-width:35px;min-height:35px;border-radius:18px;color:#652946;background:#fffaf0;border:1px solid #dbbda4}
+.takes button[aria-pressed=true]{background:#642345;color:#ffedc9;border-color:#642345}
+@media(max-width:365px){.takes{gap:3px}.takes button{padding:4px 7px;min-width:32px}.takes small{font-size:11px}}
 </style></head>
 <body>
 <header><a href="../">‹　ゲームへ</a></header>
@@ -68,9 +73,9 @@ summary{cursor:pointer;color:#fff3dc;margin:22px 0 14px}
 <div id="covers"></div></div>
 <dialog id="player" aria-labelledby="spell"><div class="headline"><b id="spell"></b><button id="dismiss" aria-label="閉じる">×</button></div>
 <video id="clip" playsinline controls preload="none"></video><p id="fault" hidden>再生できませんでした。<a href="#">動画を開く</a></p>
-<div id="selector"><button id="prev">‹　前へ</button><button id="again">もう一度</button><button id="next">次へ　›</button></div></dialog>
+<div id="selector"><button id="prev">‹　前へ</button><button id="again">再生し直す</button><button id="next">次へ　›</button></div></dialog>
 <h1 id="voices">魔女の肖像画とボイス <small>Fish Audio</small></h1>
-<p>絵をタップすると拡大します。下のボタンで場面ごとのセリフを試聴できます。</p>
+<p>各場面に3種類のセリフがあります。番号を選ぶと、対戦ボイスと勝利ムービーを指定して聴けます。</p>
 <div id="slots"></div>
 <dialog id="zoom" aria-label="肖像画"><form method="dialog"><button aria-label="閉じる">×</button></form><div></div><b></b></dialog>
 <details><summary>画像・動画の登録状況と差し替え方法</summary>
@@ -102,13 +107,14 @@ summary{cursor:pointer;color:#fff3dc;margin:22px 0 14px}
 <p style="margin:11px 0 0">1人だけ、表情が1枚だけでも入れられます。足りない分は、ふつうの絵か仮の絵で動きます。</p></section>
 </details></main>
 <script src="chara.js?v=20261227rose"></script>
-<script src="../cast.js?v=witches1"></script>
+<script src="../cast.js?v=20261227trio"></script>
 <script>
 'use strict';
 const COLOR=['青緑','赤紫','緑','オレンジ','紫'],LABEL={normal:['ふつう',''],panic:['焦り','パンクしそう'],sleepy:['眠い','スカスカ'],happy:['勝ち','得点・勝利']};
 const list=window.WWCHARA||[],exists=u=>new Promise(r=>{const i=new Image();i.onload=()=>r(true);i.onerror=()=>r(false);i.src=u});
 document.getElementById('slots').innerHTML=Array.from({length:WWCAST.count},(_,k)=>{const e=list[k]||{};
  return `<section id="witch-${k+1}" class="c${k%5}"><h2>${k+1}　${WWCAST.name(k)||COLOR[k%5]}<small>${WWCAST.name(k)?COLOR[k%5]:'名前は未定'}</small></h2><div class="four">${WWCAST.MOODS.map(m=>`<div><button class="pic" type="button" aria-label="${WWCAST.name(k)||COLOR[k%5]}の${LABEL[m][0]}を拡大">${WWCAST.tag(k,m)}</button><b>${LABEL[m][0]}</b><span>${LABEL[m][1]||'　'}</span><em class="${e[m]?'ok':'kari'}" data-file="${e[m]||''}">${e[m]?'入っています':e.normal?'ふつうで代用':'仮'}</em></div>`).join('')}</div>
+ <div class="takes" role="group" aria-label="${e.name}のボイス選択"><small>ボイス</small>${['ランダム','1','2','3'].map((label,i)=>`<button data-take="${i}" aria-pressed="${!i}">${label}</button>`).join('')}</div>
  <div class="voices">${['選択','調合','得点','ピンチ'].map((label,j)=>`<button data-voice="${k+1}-${['select','brew','point','panic'][j]}" aria-pressed="false" aria-label="${e.name}の${label}ボイス">${label}</button>`).join('')}</div>
  <div class="film">${WWCAST.movie(k)?`<button data-reel="${k}"><b>▶　${e.spell||"勝利ムービー"}</b>勝利ムービー　›</button>`:'<span>勝利ムービー</span><em class="kari">空き（仮の演出）</em>'}</div></section>`}).join('');
 const sample=new Audio();
@@ -119,10 +125,15 @@ function stopSample(){
  active=null
 }
 sample.onended=stopSample;
+const takeFor=(k,key)=>Number(document.querySelector('#witch-'+(k+1)+' [data-take][aria-pressed=true]').dataset.take)||WWCAST.drawTake('preview.'+key);
+document.querySelectorAll('[data-take]').forEach(b=>b.onclick=()=>{
+ stopSample();
+ b.parentElement.querySelectorAll('button').forEach(el=>el.setAttribute('aria-pressed',String(el===b)))
+});
 document.querySelectorAll('[data-voice]').forEach(b=>b.onclick=()=>{
  const same=b===active;stopSample();if(same)return;
  active=b;b.setAttribute('aria-pressed','true');
- sample.src='voice/'+b.dataset.voice+'.mp3?v=20261227rose';
+ const key=b.dataset.voice;sample.src=WWCAST.voice(key,takeFor(parseInt(key)-1,key));
  sample.play().catch(()=>{if(active===b)stopSample()})
 });
 document.addEventListener('visibilitychange',()=>{if(document.hidden)stopSample()});
@@ -146,7 +157,7 @@ function playReel(i,auto=false){
  current=(i+reels.length)%reels.length;chain=auto;
  const k=reels[current],entry=list[k];fault.hidden=true;
  document.getElementById('spell').textContent=WWCAST.name(k)+'　✦　'+(entry.spell||'勝利ムービー');
- clip.poster=entry.cover||entry.normal;clip.src=WWCAST.movie(k);fault.querySelector('a').href=clip.src;
+ clip.poster=entry.cover||entry.normal;clip.src=WWCAST.movie(k,takeFor(k,(k+1)+'-win'));fault.querySelector('a').href=clip.src;
  if(!player.open)player.showModal();clip.play().catch(()=>{ /* Native controls remain available when autoplay is restricted. */ })
 }
 document.querySelectorAll('[data-reel]').forEach(b=>b.onclick=()=>playReel(reels.indexOf(Number(b.dataset.reel))));
@@ -154,7 +165,7 @@ document.getElementById('watchAll').onclick=()=>playReel(0,true);
 document.getElementById('dismiss').onclick=()=>player.close();
 document.getElementById('prev').onclick=()=>playReel(current-1);
 document.getElementById('next').onclick=()=>playReel(current+1);
-document.getElementById('again').onclick=()=>{clip.currentTime=0;clip.play().catch(()=>{})};
+document.getElementById('again').onclick=()=>playReel(current,chain);
 clip.onended=()=>{if(chain&&current+1<reels.length&&player.open)playReel(current+1,true)};
 clip.onerror=()=>{if(player.open&&clip.hasAttribute('src'))fault.hidden=false};
 player.onclose=()=>{chain=false;clip.pause();clip.removeAttribute('src');clip.load()};

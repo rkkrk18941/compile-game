@@ -214,7 +214,8 @@ const inPot=i=>{const a=i*2.399,r=i<1?0:Math.min(.44,.17*Math.sqrt(i));return {x
 
 /* ------------------------------------------------------------------ seats */
 let seats=[],n=0,me=0,wide=false,short=0;         // short: 0 on a tall phone screen, 1 on a low one
-let gap=2.4,spread=-1;                            // see across(); spread: the far seat that is being looked at
+let spread=-1;                                   // the seat across that is being looked at, see place()
+const trio=()=>n===4&&!wide;let row=.6;           // on an upright phone the three others sit side by side, all the same size: row, see share()
 const benchArt=[];                               // painted once per seat colour and kept
 /* give back what belongs to one game only */
 function leave(q){scene.remove(q.g,q.pot);q.cards.forEach(o=>drop(o.g));for(const o of [q.g,q.pot])o.traverse(m=>{if(m.geometry&&m.geometry!==potBody&&m.geometry!==cGeo)m.geometry.dispose()});q.t.dispose();q.info.material.dispose();scene.remove(q.doll.g);const n=q.doll.plate.material;if(n.map)n.map.dispose();n.dispose();[q.doll.body,...q.doll.fx].forEach(m=>m.material.dispose())}
@@ -226,33 +227,36 @@ function newSeat(i,tone){
  scene.add(g);return {i,tone,g,info,k,x:k.getContext('2d'),t,hit,pot:newPot(tone),doll:newDoll(i),cards:[],place:null,sig:''}
 }
 const rel=i=>(i-me+n)%n;
-const DOLL=1.62;                                 // the room of the character beside the recipes, in units of the seat
+let DOLL=opt.cast?1.62:0,STRIP=DOLL?0:.6;         // the room of the character beside the recipes, in units of the seat. Without characters the name gets a strip behind the bench.
 const edge=r=>r===n-1?-1:1;                      // on which side of the recipes: outside for the neighbours, right for the person at this screen
 function cardRow(r,m){ // width of a card, cards per row, rows, for m recipes in play
+ if(!DOLL){const l=m>5?2:1,per=l>1?Math.ceil(m/2):Math.max(m,3),w=Math.min(l>1?1.22:m>4?1.2:m>3?1.45-.12*short:r===0?1.6-.18*short:1.8-.25*short,(BW-.05)/per-.07);return {w,h:w*CR,lines:l,per}}
  const lines=m>4?2:1,per=lines>1?Math.ceil(m/2):Math.max(m,3),w=Math.min(m>3?1.2:r===0?1.5-.1*short:1.72-.2*short,(BW-DOLL-.05)/per-.07);return {w,h:w*CR,lines,per}
 }
-function depth(r,m){const c=cardRow(r,m);return Math.max(1.66+DOLL*1.02/.9,1.62+c.lines*(c.h+.1))} // from the middle of the bench to behind the recipes and the character
+function depth(r,m){const c=cardRow(r,m);return Math.max(DOLL?1.66+DOLL*1.02/.9:3.1,1.62+STRIP+c.lines*(c.h+.1))} // from the middle of the bench to behind the recipes and the character
 /* Where a seat's bench stands. Everybody is always in the picture: the person at this screen in front, the two neighbours next to
-   each other, and whoever is left in a row of their own across the table. */
+   each other, and whoever is left between them or, where there is no room for that, in a row of their own right behind them. */
+const lane=counts=>depth(0,counts[me])+1.32-.32*short+(trio()?.18*(1-short):0);  // how far away the line is on which the cauldrons stand
 function place(i,counts){
  const r=rel(i);if(!r)return {x:0,z:0,s:1};
- const mid=depth(0,counts[me])+1.32-.32*short;            // the line the cauldrons stand on
+ const mid=lane(counts);
  if(n===2)return wide?{x:7.1,z:-1.4,s:.98}:{x:0,z:-(mid+1.25+1.5*.88),s:.88};       // on a wide screen two players sit side by side
- const s=wide?.92:.668,x=wide?6.95:2.2,z=wide?-2.1:-(mid+1.3-.22*short+1.5*s);
- if(r===1)return {x,z,s};if(r===n-1)return {x:-x,z,s};
+ const s=wide?.92:trio()?row:.668,x=wide?6.95:trio()?6.62*row:2.2,z=wide?-2.1:-(mid+1.3-.22*short+1.5*s);
+ if(r===1)return {x,z,s};if(r===n-1)return {x:-x,z,s};if(trio())return {x:0,z,s};
  const a=across(counts),c=n-2-r;return {x:a.x+c*a.cell+a.col+BW/2*a.s,z:a.front-BD/2*a.s,s:a.s,...(spread===i?{}:a.above?{zone:a.zone}:{side:(a.cell-a.col-.12)/a.s-BW})}
 }
 /* The row across the table, from left to right for each seat: name and cauldron, workbench, recipes. At its right end stands the
-   cauldron of the right neighbour, which will be poured into this row. On an upright phone the page lays its two boxes over the
-   strip in front of the row, gap units deep. With five players the recipes go behind the benches there, there is no room beside them. */
+   cauldron of the right neighbour, which will be poured into this row. Five players on an upright phone: the recipes go behind the
+   benches, there is no room beside them. */
 function across(counts){
- const mid=depth(0,counts[me])+1.32-.32*short,s=wide?.92:.668,back=(wide?-2.1:-(mid+1.3-.22*short+1.5*s))-depth(1,Math.max(1,counts[(me+1)%n],counts[(me+n-1)%n]))*s;
+ const mid=lane(counts),s=wide?.92:.668,back=(wide?-2.1:-(mid+1.3-.22*short+1.5*s))-depth(1,Math.max(1,counts[(me+1)%n],counts[(me+n-1)%n]))*s;
  const a=wide?(n===4?{s:.8,x:-6.5,cell:11.5,col:2.4,pot:.6,pz:.62,doll:1.8,dz:.95,tag:3.1,tz:.18}:{s:.68,x:-9.85,cell:9.2,col:2,pot:.5,pz:.52,doll:1.5,dz:.8,tag:2.6,tz:.14})
-  :n===4?{s:.58,x:-4.75,cell:8.45,col:2.05,pot:.42,pz:.46,doll:1.3,dz:.68,tag:2.75,tz:.12}:{s:.5,x:-4.75,cell:4.24,col:1.03,above:.96,zone:4.15,pot:.36,pz:.34,doll:1.04,dz:.5,tag:2.75,tz:2};
- a.back=back;a.front=wide?Math.min(back,-(mid+.78))-.15:back-gap;a.top=a.front-Math.max(BD*a.s+(a.above||0),a.dz+a.doll/.92)-.04;a.end=a.x+(n-3)*a.cell+1.05;return a
+  :{s:.5,x:-4.75,cell:4.24,col:1.03,above:.96,zone:4.15,pot:.36,pz:.34,doll:1.04,dz:.5,tag:2.75,tz:2};
+ a.back=back;a.front=(wide?Math.min(back,-(mid+.78)):back)-.15;a.top=a.front-Math.max(BD*a.s+(a.above||0),a.dz+a.doll/.92)-.04;a.end=a.x+(n-3)*a.cell+1.05;return a
 }
 function potPlace(i,counts){ // between its owner and the bench it will be poured on
- const r=rel(i),mid=-(depth(0,counts[me])+1.27-.32*short);
+ const r=rel(i),mid=.05-lane(counts);
+ if(trio())return {x:[3.05,1.88,-1.88,-3.05][r],z:mid-(r%3?.3:0),s:r%3?.46:.84}; // from left to right: the left neighbour's (for this person), the one across, the right neighbour's, the own
  if(r===0)return {x:2.42,z:mid,s:.9};if(r===n-1)return {x:-2.42,z:mid,s:.9};
  if(n===3){const p=place(i,counts);return wide?{x:p.x+.6,z:p.z-(depth(r,counts[i])+.9)*p.s,s:.8}:{x:p.x+1.75,z:p.z-(depth(r,counts[i])+.75)*p.s,s:.66}}
  const a=across(counts);return r===1?{x:a.x+(n-3)*a.cell+.53,z:a.front-BD/2*a.s+.2*a.s,s:a.pot}:{x:a.x+(n-2-r)*a.cell+a.col/2,z:a.front-a.pz,s:a.pot}
@@ -266,19 +270,19 @@ function cardAt(p,r,j,m){
   return {...at(p,BW/2+.17+(j-b*per+.5)*(w+.08),.03,l?(b-.5)*(w*CR+.08):0),w:w*p.s,yaw:0,turn:1}
  }
  if(p.zone){const w=Math.min(1.3,p.zone/m-.08);return {...at(p,BW/2-p.zone/2+(j-(m-1)/2)*(w+.08),.03,-(1.6+w*CR/2)),w:w*p.s,yaw:0,turn:1}}
- const c=cardRow(r,m),line=c.lines>1?Math.floor(j/c.per):0,k=j-line*c.per,here=c.lines>1?(line?m-c.per:c.per):m;return {...at(p,(k-(here-1)/2)*(c.w+.07)-edge(r)*DOLL/2,.03,-(1.6+c.h/2+line*(c.h+.1))),w:c.w*p.s,yaw:0,turn:1}}
+ const c=cardRow(r,m),line=c.lines>1?Math.floor(j/c.per):0,k=j-line*c.per,here=c.lines>1?(line?m-c.per:c.per):m;return {...at(p,(k-(here-1)/2)*(c.w+.07)-edge(r)*DOLL/2,.03,-(1.6+STRIP+c.h/2+line*(c.h+.1))),w:c.w*p.s,yaw:0,turn:1}}
 
 /* own arcana icons: three coins, lit when one more icon sets them off */
 const coins=[0,1,2].map(i=>{const k=cv(160,160),t=tex(k),m=new T.Mesh(new T.CylinderGeometry(.44,.47,.1,40),[brass,new T.MeshStandardMaterial({map:t,roughness:.5,emissiveMap:t,emissive:'#ffffff',emissiveIntensity:.25}),brass]);m.rotation.y=Math.PI/2;m.castShadow=m.receiveShadow=true;m.visible=false;m.userData.tap={type:'coin',i};scene.add(m);return {m,k,x:k.getContext('2d'),t,v:-1}});
 function setCoins(s){
- const z=seats[me].home.z,gap=.97;
+ const z=seats[me].home.z,gap=trio()?.9:.97;
  coins.forEach((c,i)=>{c.m.visible=!!s.counts;if(!s.counts)return;c.m.position.set((i-1)*gap,.05,z);const v=s.counts[i],h=!!(s.hot&&s.hot[i]);if(c.v===v+(h?100:0))return;const x=c.x;
   if(c.v>=0&&v>c.v%100)burst(c.m.position.x,.3,z,['#ff8ac0','#c9b6ff','#8ff0d8'][i],14,.8);c.v=v+(h?100:0);x.clearRect(0,0,160,160);x.fillStyle=v%2||h?'#ffd34d':'#b79a6a';x.fillRect(0,0,160,160);sigil(x,i,80,80,134);
   x.font='900 78px Georgia,serif';x.textAlign='center';x.textBaseline='middle';x.lineWidth=17;x.lineJoin='round';x.strokeStyle='#1b0a26';x.strokeText(v,80,108);x.fillStyle=h?'#ffe45c':'#fff';x.fillText(v,80,108);c.t.needsUpdate=true})
 }
 const tags=[0,1].map(()=>{const m=new T.Mesh(new T.PlaneGeometry(3,.75),new T.MeshBasicMaterial({transparent:true,depthWrite:false,toneMapped:false}));m.rotation.x=-Math.PI/2;m.renderOrder=2;m.visible=false;scene.add(m);return {m,s:''}});
 function setTags(s){
- [[(me+n-1)%n,s.labels&&s.labels[0],'#8a3b14e0','#ffc48f'],[me,s.labels&&s.labels[1],'#0f5a52e0','#8ff5e0']].forEach(([i,text,pill,edge],k)=>{const t=tags[k];if(short>.5)text='';t.m.visible=!!text;if(!text)return;const h=seats[i].home;t.m.position.set(h.x+(k?-.05:.05),.03,h.z+1.02);if(t.s!==text){t.s=text;if(t.m.material.map)t.m.material.map.dispose();t.m.material.map=tex(word(text,{pill,edge,size:50}));t.m.material.needsUpdate=true}})
+ [[(me+n-1)%n,s.labels&&s.labels[0],'#8a3b14e0','#ffc48f'],[me,s.labels&&s.labels[1],'#0f5a52e0','#8ff5e0']].forEach(([i,text,pill,edge],k)=>{const t=tags[k];if(short>.5)text='';t.m.visible=!!text;if(!text)return;const h=seats[i].home;t.m.position.set(trio()?k?2.42:-2.42:h.x+(k?-.05:.05),.03,h.z+1.02);if(t.s!==text){t.s=text;if(t.m.material.map)t.m.material.map.dispose();t.m.material.map=tex(word(text,{pill,edge,size:50}));t.m.material.needsUpdate=true}})
 }
 /* ------------------------------------------------------------------ motion */
 let clock=0,rush=false;const tweens=[];
@@ -325,7 +329,7 @@ function takeSpot(seat,t,card){ // a free output space for a new ingredient
 function sync(s,hint={}){
  if(!['collect','pour','reveal'].includes(hint.kind))rush=false;
  if(!seats.length||n!==s.n)build(s);
- const first=!snap||hint.instant,jobs=[];me=s.me;const counts=s.seats.map(p=>p.cards.length);snap=s;if(Math.abs(lowness()-short)>.02)short=lowness();strip(counts);
+ const first=!snap||hint.instant,jobs=[];me=s.me;const counts=s.seats.map(p=>p.cards.length);snap=s;if(Math.abs(lowness()-short)>.02)short=lowness();share(counts);
  // 1. benches, cauldrons and the camera's idea of the table
  for(const q of seats){
   const p=place(q.i,counts),o=q.place;q.place=p;q.g.position.set(p.x,0,p.z);q.g.scale.setScalar(p.s);if(o&&!first&&Math.hypot(o.x-p.x,o.z-p.z)>.02){const g=q.g,a={...o};jobs.push(tween(480,e=>{g.position.set(lerp(a.x,p.x,e),0,lerp(a.z,p.z,e));g.scale.setScalar(lerp(a.s,p.s,e))}))}
@@ -340,7 +344,7 @@ function sync(s,hint={}){
    let o=old.find(y=>y.key===x.key),fresh=!o;const goal=cardAt(q.place,r,j,d.cards.length);
    if(fresh){let g=held.get(x.key);if(g){held.delete(x.key)}else{g=newCard(x.c);const f=q.i===me?{x:0,y:.6,z:3}:{...at(q.place,0,1.4,-1)};pose(g,{x:f.x,y:f.y,z:f.z,w:goal.w*.8,turn:0,tilt:0,yaw:0})}o={key:x.key,g}}
    setFace(o.g,x.c);o.c=x.c;const moved=!o.goal||Math.abs(o.goal.x-goal.x)+Math.abs(o.goal.z-goal.z)+Math.abs(o.goal.w-goal.w)>.01||o.g.userData.pose.turn!==1;o.goal=goal;o.used=x.used;o.ready=x.ready;
-   if(first)pose(o.g,goal);else if(fresh)jobs.push(glide(o.g,{...goal,turn:0},{ms:430,lift:.6}).then(()=>pause(hint.kind==='reveal'?260:60)).then(()=>glide(o.g,goal,{ms:360,lift:.7})).then(()=>{if(hint.kind==='reveal')burst(goal.x,.3,goal.z,'#ffd98f',9,.8)}));
+   if(first)pose(o.g,goal);else if(fresh)jobs.push(glide(o.g,{...goal,turn:0},{ms:430,lift:.6}).then(()=>pause(hint.kind==='reveal'?260:60)).then(()=>glide(o.g,o.goal,{ms:360,lift:.7})).then(()=>{if(hint.kind==='reveal')burst(o.goal.x,.3,o.goal.z,'#ffd98f',9,.8)}));
    else if(moved)jobs.push(glide(o.g,goal,{ms:430}));
    const m=o.g.userData.face.material;m.color.set(x.used?(q.i===me?'#94869c':'#c4bac9'):'#ffffff');m.emissiveIntensity=x.used?(q.i===me?.05:.16):LIT;o.g.userData.halo.visible=!!x.ready;o.g.userData.tap={type:'card',seat:q.i,j};return o
   });
@@ -348,8 +352,8 @@ function sync(s,hint={}){
  }
  // 3. cubes: keep what is right, move what is left over to where something is missing, make or dissolve the rest
  const want=[];s.seats.forEach((d,i)=>{for(const z of ['bench','out','pot','circle'])d[z].forEach((k,t)=>{want.push({seat:i,zone:z,t,k})})});
- const spare=[[],[],[],[],[]],need=[[],[],[],[],[]];
- for(const w of want){const have=cubes.filter(c=>c.seat===w.seat&&c.zone===w.zone&&c.t===w.t).sort((a,b)=>a.idx-b.idx);while(have.length>w.k)spare[w.t].push(have.pop());for(let k=have.length;k<w.k;k++)need[w.t].push({...w,idx:k})}
+ const spare=[[],[],[],[],[]],need=[[],[],[],[],[]],lost=c=>c.zone==='out'&&!c.pile&&seats[c.seat].cards.some(o=>o.key===c.card&&!o.used)?1:0; // lies on a recipe that was taken back
+ for(const w of want){const have=cubes.filter(c=>c.seat===w.seat&&c.zone===w.zone&&c.t===w.t).sort((a,b)=>lost(a)-lost(b)||a.idx-b.idx);while(have.length>w.k)spare[w.t].push(have.pop());for(let k=have.length;k<w.k;k++)need[w.t].push({...w,idx:k})}
  let order=0;const moved=new Set();
  for(let t=0;t<5;t++){
   for(const w of need[t]){
@@ -360,6 +364,7 @@ function sync(s,hint={}){
    else{const c={t,seat:w.seat,zone:w.zone,idx:w.idx,x:0,y:0,z:0,s:.01,r:0,born:true};if(w.zone==='out')Object.assign(c,takeSpot(w.seat,t,hint.seat===w.seat?hint.card:undefined));cubes.push(c);moved.add(c)}
   }
  }
+ for(const c of cubes)if(lost(c)&&!spare[c.t].includes(c)){const k=c.t;c.card=null;Object.assign(c,{spot:null,pile:0},takeSpot(c.seat,k));moved.add(c)}
  // numbering inside the circle and the cauldron runs over all kinds together
  s.seats.forEach((_,i)=>{for(const z of ['circle','pot']){const l=cubes.filter(c=>c.seat===i&&c.zone===z&&!spare[c.t].includes(c));l.sort((a,b)=>(a.pos??99)-(b.pos??99));l.forEach((c,k)=>{c.idx=k;c.pos=k})}for(let t=0;t<5;t++)cubes.filter(c=>c.seat===i&&c.zone==='bench'&&c.t===t&&!spare[t].includes(c)).sort((a,b)=>a.idx-b.idx).forEach((c,k)=>c.idx=k)});
  const gone=spare.flat();
@@ -394,17 +399,21 @@ function newDoll(i){
 function dollAt(q,counts){
  const r=rel(q.i),p=q.place;
  if(p.side||p.zone){const a=across(counts),x=a.x+(n-2-r)*a.cell+a.col/2;return {x,z:a.front-a.dz,h:a.doll,tag:a.tag,tx:a.above?.56:0,tz:a.dz-a.tz}}
+ if(!DOLL)return {x:p.x,z:p.z-(1.5+STRIP/2)*p.s,h:.01,tag:(r?3.3:2.9)*p.s,tx:0,tz:0};
  const e=edge(r);return {x:p.x+e*(BW/2-DOLL/2+.03)*p.s,z:p.z-1.66*p.s,h:DOLL*1.02*p.s,tag:2.5*p.s,tx:0,tz:.06*p.s}
 }
 function dress(d){ // the picture for its mood, once the page has it
- const c=opt.face&&opt.face(d.who,d.mood);if(!c)return;const k=d.who+d.mood;let t=dolls.get(k);if(!t){t=tex(c);dolls.set(k,t)}if(d.body.material.map!==t){d.body.material.map=t;d.body.material.needsUpdate=true}d.body.visible=true
+ if(!DOLL){d.body.visible=false;return}const c=opt.face&&opt.face(d.who,d.mood);if(!c)return;const k=d.who+d.mood;let t=dolls.get(k);if(!t){t=tex(c);dolls.set(k,t)}if(d.body.material.map!==t){d.body.material.map=t;d.body.material.needsUpdate=true}d.body.visible=true
 }
 function faces(){seats.forEach(q=>dress(q.doll));wake()}
+function cast(v){ // show the characters or leave them out
+ if(!!v===!!DOLL)return;DOLL=v?1.62:0;STRIP=v?0:.6;rowFor='';if(!snap)return;seats.forEach(q=>{q.doll.mood=''});sync(snap,{instant:true});aim({instant:true})
+}
 function setDolls(s,still){
  const c=s.seats.map(p=>p.cards.length);
  for(const q of seats){
   const d=q.doll,x=s.seats[q.i],r=rel(q.i),far=r>1&&r<n-1,to=dollAt(q,c),text=(x.short||x.name)+(far&&spread!==q.i?' ✧'+x.circle.reduce((a,b)=>a+b,0):'');
-  if(d.who!==x.who||d.mood!==x.mood){if(d.mood&&!still)d.pop=1;d.who=x.who;d.mood=x.mood||'normal';dress(d);d.fx.forEach(f=>{const t=FX[d.mood];f.visible=!!t;if(t&&f.material.map!==t){f.material.map=t;f.material.needsUpdate=true}})}
+  if(d.who!==x.who||d.mood!==x.mood){if(d.mood&&!still)d.pop=1;d.who=x.who;d.mood=x.mood||'normal';dress(d);d.fx.forEach(f=>{const t=DOLL?FX[d.mood]:null;f.visible=!!t;if(t&&f.material.map!==t){f.material.map=t;f.material.needsUpdate=true}})}
   if(d.text!==text){d.text=text;const m=d.plate.material;if(m.map)m.map.dispose();m.map=tex(word(text,{pill:SEAT[q.tone%5][1]+'f0',edge:SEAT[q.tone%5][2],size:74,max:far?380:292}));m.needsUpdate=true}
   d.to=to;if(still||!d.at||calm||opt.still===true)d.at={...to}
  }
@@ -475,7 +484,7 @@ let veilTo=0;function fade(v){if(veilTo===v&&(v||!veil.visible))return;veilTo=v;
 
 /* ------------------------------------------------------------------ cauldrons on the move */
 async function pour(after,ship){ // every cauldron whirls to the bench on its right, empties, and goes home
- const back=i=>rel(i)>1&&rel(i)<n-1,spot=i=>{const t=(i+1)%n,p=seats[t].place;return back(t)?{x:p.x+1.15*p.s,y:.6,z:p.z+.3*p.s,s:.8*p.s}:{x:p.x+(rel(t)===0?1.9:1.2)*p.s,y:1.5,z:p.z-1.1*p.s,s:.8*p.s+.08}}; // the row across lies close to the edge of the screen: stay low there
+ const back=i=>rel(i)>1&&rel(i)<n-1&&!trio(),spot=i=>{const t=(i+1)%n,p=seats[t].place;return back(t)?{x:p.x+1.15*p.s,y:.6,z:p.z+.3*p.s,s:.8*p.s}:{x:p.x+(rel(t)===0?1.9:1.2)*p.s,y:1.5,z:p.z-1.1*p.s,s:.8*p.s+.08}}; // the row across lies close to the edge of the screen: stay low there
  const mv=(i,to,ms,turn)=>{const g=seats[i].pot,a={x:g.position.x,y:g.position.y,z:g.position.z,s:g.scale.x,r:g.rotation.y},own=cubes.filter(c=>c.zone==='pot'&&c.seat===i&&!c.gone),up=back((i+1)%n)?.35:1.1;
   return tween(ms,e=>{const w=Math.sin(e*Math.PI);g.position.set(lerp(a.x,to.x,e)+w*(to.x>a.x?-.5:.5),lerp(a.y,to.y,e)+w*up,lerp(a.z,to.z,e));g.scale.setScalar(lerp(a.s,to.s,e));g.rotation.y=a.r+turn*e;for(const c of own){const q=inPot(c.idx),s=g.scale.x,r=g.rotation.y;c.x=g.position.x+(q.x*Math.cos(r)+q.z*Math.sin(r))*s;c.y=g.position.y+q.y*s;c.z=g.position.z+(q.z*Math.cos(r)-q.x*Math.sin(r))*s;c.s=q.s*s;c.r=q.r+r}cubesDirty=true})};
  await Promise.all(seats.map((q,i)=>mv(i,spot(i),1150,Math.PI*2)));
@@ -491,52 +500,67 @@ async function cheer(list){for(let k=0;k<5;k++){for(const i of list){const p=sea
 /* ------------------------------------------------------------------ camera: frame a part of the table inside the free part of the screen */
 const size={w:1,h:1},inset={t:0,b:0,l:0,r:0};let cam={p:new T.Vector3(0,14,12),t:new T.Vector3()},view={name:'home'};
 const free=()=>({t:inset.t,b:inset.b,l:inset.l,r:inset.r});
+/* how the person has moved the view, on top of what aim() works out: turned and tilted, zoomed in, and shifted while zoomed in */
+const own={yaw:0,tilt:0,zoom:1,x:0,z:0},still0={yaw:0,tilt:0},ray2=new T.Vector3(),floorPlane=new T.Plane(new T.Vector3(0,1,0),0);
+function place3(){ // put the camera where the table's own framing and the person's changes say
+ ray2.copy(cam.p).sub(cam.t).divideScalar(own.zoom);camera.position.set(cam.t.x+own.x,0,cam.t.z+own.z).add(ray2);camera.lookAt(cam.t.x+own.x,0,cam.t.z+own.z);camera.updateMatrixWorld()
+}
+const turned=()=>own.zoom>1.02||Math.abs(own.yaw)>.03||Math.abs(own.tilt)>.03;
+function told(){opt.onView&&opt.onView(turned());wake()}
+function keepIn(){ // zoomed in, the table can be shifted, but not out of the picture
+ const {pts}=region(view),k=1-1/own.zoom;let a=1e9,b=-1e9,c=1e9,d=-1e9;for(const p of pts){a=Math.min(a,p[0]);b=Math.max(b,p[0]);c=Math.min(c,p[2]);d=Math.max(d,p[2])}
+ own.x=clamp(own.x,(a-cam.t.x)*k,(b-cam.t.x)*k);own.z=clamp(own.z,(c-cam.t.z)*k,(d-cam.t.z)*k)
+}
+function under(cx,cy){const b=renderer.domElement.getBoundingClientRect(),v=new T.Vector3();mouse.set((cx-b.left)/b.width*2-1,1-(cy-b.top)/b.height*2);ray.setFromCamera(mouse,camera);return ray.ray.intersectPlane(floorPlane,v)}
+function zoomAt(f,cx,cy){const a=under(cx,cy);own.zoom=clamp(own.zoom*f,1,4);place3();const b=under(cx,cy);if(a&&b){own.x+=a.x-b.x;own.z+=a.z-b.z}keepIn();place3();told()}
+function shift(x0,y0,x1,y1){const a=under(x0,y0),b=under(x1,y1);if(!a||!b)return;own.x+=a.x-b.x;own.z+=a.z-b.z;keepIn();place3();told()}
+function orbit(dx,dy){own.yaw=clamp(own.yaw-dx*.005,-1.2,1.2);own.tilt=clamp(own.tilt+dy*.0035,-.55,.3);aim({instant:true});told()}
+function level(all){ // back to the whole table; without all, only the zoom is taken back
+ const o={...own};if(!turned()){return}return tween(320,e=>{own.zoom=lerp(o.zoom,1,e);own.x=lerp(o.x,0,e);own.z=lerp(o.z,0,e);if(all){own.yaw=lerp(o.yaw,0,e);own.tilt=lerp(o.tilt,0,e);const g=solve(view);cam.p.copy(g.p);cam.t.copy(g.t)}place3()}).then(told)
+}
 function region(v,P=i=>seats[i].place){ // corner points that must be visible, and how steeply to look
  const c=snap?snap.seats.map(p=>p.cards.length):[],box=(x0,x1,z0,z1,h=.3)=>[[x0,0,z0],[x1,0,z0],[x0,0,z1],[x1,0,z1],[x0,h,z0],[x1,h,z0]];
  if(v.name==='seat'){const p=seats[v.seat].place,r=rel(v.seat),d=depth(r,Math.max(1,c[v.seat]));return {pts:box(p.x-3.25*p.s,p.x+3.25*p.s,p.z-d*p.s,p.z+1.55*p.s),pitch:1.2}}
- const row=n>3?across(c):null;
- if(v.name==='all'){let a=1e9,b=-1e9,y=1e9;for(const q of seats){const p=q.place,r=rel(q.i);a=Math.min(a,p.x-3.25*p.s,q.home.x-.8);b=Math.max(b,p.x+3.25*p.s,q.home.x+.8);y=Math.min(y,r>1&&r<n-1?row.top:p.z-depth(r,Math.max(1,c[q.i]))*p.s,row?1e9:q.home.z-.8)}return {pts:box(a,b,y,1.55),pitch:1.16}}
- const L=P((me+n-1)%n),R=P((me+1)%n),dl=depth(1,Math.max(1,c[(me+n-1)%n])),dr=depth(1,Math.max(1,c[(me+1)%n]));
- const z0=Math.min(L.z-dl*L.s,R.z-dr*R.s),hw=handAt(3,Math.max(4,hand.length)),z1=v.hand?hw.z+hw.w*.66:1.55,far=n===2?Math.abs(R.x)+3.22*R.s:Math.max(Math.abs(L.x-3.22*L.s),Math.abs(R.x+3.22*R.s)),near=wide&&n===2?-3.3:-far;
- const wx=v.hand&&!wide?Math.max(3.24,(hw.w+.04)*Math.max(4,hand.length)/2):3.24,pts=[...box(-3.24,3.24,-2,1.55),...box(-wx,wx,z1-.4,z1),[near,0,z0],[far,0,z0],[near,0,L.z+1.5*L.s],[far,0,R.z+1.5*R.s]];if(wide)pts.push([0,.5,seats[me].home.z-.9]);if(row)pts.push([row.x,0,row.top],[row.end,0,row.top],[row.x,0,row.front],[row.end,0,row.front]);return {pts,pitch:wide?1.08:1.19}
+ const row=n>3&&!trio()?across(c):null;
+ if(v.name==='all'){let a=1e9,b=-1e9,y=1e9;for(const q of seats){const p=q.place,r=rel(q.i);a=Math.min(a,p.x-3.25*p.s,q.home.x-.8);b=Math.max(b,p.x+3.25*p.s,q.home.x+.8);y=Math.min(y,row&&r>1&&r<n-1?row.top:p.z-depth(r,Math.max(1,c[q.i]))*p.s,row?1e9:q.home.z-.8)}return {pts:box(a,b,y,1.55),pitch:1.16}}
+ const L=P((me+n-1)%n),R=P((me+1)%n),deep=i=>depth(1,Math.max(1,c[i])),M=trio()?(me+2)%n:-1;
+ const z0=Math.min(L.z-deep((me+n-1)%n)*L.s,R.z-deep((me+1)%n)*R.s,M<0?0:P(M).z-deep(M)*P(M).s),hw=handAt(3,Math.max(4,hand.length)),z1=v.hand?hw.z+hw.w*.66:1.55,far=n===2?Math.abs(R.x)+3.22*R.s:Math.max(Math.abs(L.x-3.22*L.s),Math.abs(R.x+3.22*R.s)),near=wide&&n===2?-3.3:-far;
+ const wx=v.hand&&!wide?Math.max(3.24,(hw.w+.04)*Math.max(4,hand.length)/2):3.24,pts=[...box(-3.24,3.24,-2,1.55),...box(-wx,wx,z1-.4,z1),[near,0,z0,1],[far,0,z0,1],[near,0,L.z+1.5*L.s,1],[far,0,R.z+1.5*R.s,1]];if(wide)pts.push([0,.5,seats[me].home.z-.9]);if(trio()){const z=potPlace(me,c).z;pts.push([-3.95,.5,z],[3.95,.5,z])}if(row)pts.push([row.x,0,row.top],[row.end,0,row.top],[row.x,0,row.front],[row.end,0,row.front]);return {pts,pitch:wide?1.08:1.19}
 }
 const probe=new T.PerspectiveCamera(),pv=new T.Vector3();
-function solve(v,P,r=free()){
- const {pts,pitch}=region(v,P),w=Math.max(60,size.w-r.l-r.r),h=Math.max(60,size.h-r.t-r.b);probe.fov=camera.fov;probe.aspect=camera.aspect;probe.near=.1;probe.far=200;probe.updateProjectionMatrix();
- let tx=0,tz=0,d=16;for(const p of pts){tx+=p[0]/pts.length;tz+=p[2]/pts.length}
+function solve(v,P,r=free(),o=own){
+ const reg=region(v,P),pts=reg.pts,pitch=clamp(reg.pitch+o.tilt,.6,1.5),w=Math.max(60,size.w-r.l-r.r),h=Math.max(60,size.h-r.t-r.b);probe.fov=camera.fov;probe.aspect=camera.aspect;probe.near=.1;probe.far=200;probe.updateProjectionMatrix();
+ const sy=Math.sin(o.yaw),cy=Math.cos(o.yaw);let tx=0,tz=0,d=16,by=0;for(const p of pts){tx+=p[0]/pts.length;tz+=p[2]/pts.length}
  for(let k=0;k<14;k++){
-  probe.position.set(tx,Math.sin(pitch)*d,tz+Math.cos(pitch)*d);probe.lookAt(tx,0,tz);probe.updateMatrixWorld();
-  let a=9,b=-9,c=9,e=-9;for(const p of pts){pv.set(p[0],p[1],p[2]).project(probe);a=Math.min(a,pv.x);b=Math.max(b,pv.x);c=Math.min(c,pv.y);e=Math.max(e,pv.y)}
-  const pw=(b-a)/2*size.w,ph=(e-c)/2*size.h,s=Math.max(pw/w,ph/h);d*=lerp(1,s,.9);d=clamp(d,4,70);
-  const mx=((a+b)/2*.5+.5)*size.w,my=(.5-(c+e)/2*.5)*size.h,wx=r.l+w/2,wy=r.t+h/2,ppu=size.h/(2*d*Math.tan(camera.fov*Math.PI/360));tx+=(mx-wx)/ppu;tz+=(my-wy)/ppu/Math.sin(pitch)*.95
+  probe.position.set(tx+sy*Math.cos(pitch)*d,Math.sin(pitch)*d,tz+cy*Math.cos(pitch)*d);probe.lookAt(tx,0,tz);probe.updateMatrixWorld();
+  let a=9,b=-9,c=9,e=-9,u=0,x=0;for(const p of pts){pv.set(p[0],p[1],p[2]).project(probe);a=Math.min(a,pv.x);b=Math.max(b,pv.x);c=Math.min(c,pv.y);e=Math.max(e,pv.y);if(p[3])u=Math.max(u,Math.abs(pv.x));else x=Math.max(x,Math.abs(pv.x))}
+  const pw=(b-a)/2*size.w,ph=(e-c)/2*size.h,s=Math.max(pw/w,ph/h);by=u*size.w/w-Math.max(x*size.w/w,ph/h);d*=lerp(1,s,.9);d=clamp(d,4,70);
+  const mx=((a+b)/2*.5+.5)*size.w,my=(.5-(c+e)/2*.5)*size.h,wx=r.l+w/2,wy=r.t+h/2,ppu=size.h/(2*d*Math.tan(camera.fov*Math.PI/360));const qx=(mx-wx)/ppu,qz=(my-wy)/ppu/Math.sin(pitch)*.95;tx+=qx*cy+qz*sy;tz+=qz*cy-qx*sy
  }
- return {p:new T.Vector3(tx,Math.sin(pitch)*d,tz+Math.cos(pitch)*d),t:new T.Vector3(tx,0,tz)}
+ return {p:new T.Vector3(tx+sy*Math.cos(pitch)*d,Math.sin(pitch)*d,tz+cy*Math.cos(pitch)*d),t:new T.Vector3(tx,0,tz),by} // by > 0: the seats at the back are what fills the screen first, see share()
 }
-/* the strip between the row across and the neighbours, in screen pixels for camera g */
-function band(g,counts){const a=across(counts);probe.position.copy(g.p);probe.lookAt(g.t);probe.updateMatrixWorld();const y=z=>(.5-pv.set(0,0,z).project(probe).y/2)*size.h;return {t:y(a.front),b:y(a.back)}}
-/* how deep that strip has to be for the page's boxes. Worked out for the moment with the least room, choosing a recipe, and then kept. */
-let gapFor='';const boxes=()=>!wide&&n>3;
-function strip(counts){
- if(!boxes()||!seats.length)return;const key=[size.w,size.h,n,short,inset.t,need,depth(0,counts[me]),across(counts).back].join();if(key===gapFor)return;gapFor=key;gap=2.4;
- const P=i=>place(i,counts),r={t:inset.t,b:66,l:6,r:inset.r};for(let k=0;k<8;k++){const y=band(solve({name:'home',hand:true},P,r),counts);gap=clamp(gap*(need+13)/Math.max(6,y.b-y.t),.6,6)}
+/* The three others always fill the width. What the height leaves over goes to the own seat: they shrink against it until the hand or
+   the height fills the screen as well. Worked out for the moment with the least room, choosing a recipe, and then kept. */
+let rowFor='';
+function share(counts){
+ if(!trio()||!seats.length)return;const key=[size.w,size.h,short,inset.t,inset.r,...counts.map((c,i)=>depth(rel(i),Math.max(1,c)))].join();if(key===rowFor)return;rowFor=key;
+ let a=.43,b=.64;const P=i=>place(i,counts),r={t:inset.t,b:72,l:6,r:inset.r};for(let k=0;k<6;k++){row=(a+b)/2;if(solve({name:'home',hand:true},P,r,still0).by>0)b=row;else a=row}
 }
-let need=74,goalCam=null,camRun=0;
+let camRun=0;
 function aim(o={}){
- if(!seats.length)return Promise.resolve();const g=goalCam=solve(view),a={p:cam.p.clone(),t:cam.t.clone()},id=++camRun;
+ if(!seats.length)return Promise.resolve();const g=solve(view),a={p:cam.p.clone(),t:cam.t.clone()},id=++camRun;
  sun.position.set(g.t.x-5,15,g.t.z+3);sun.target.position.set(g.t.x,0,g.t.z);const q=sun.shadow.camera,R=clamp(g.p.distanceTo(g.t)*.62,7,16);if(Math.abs(q.right-R)>.5){q.left=-R;q.right=R;q.top=R;q.bottom=-R;q.near=1;q.far=40;q.updateProjectionMatrix()}
- return tween(o.instant?0:(o.ms||620),e=>{if(id!==camRun)return;cam.p.lerpVectors(a.p,g.p,e);cam.t.lerpVectors(a.t,g.t,e);camera.position.copy(cam.p);camera.lookAt(cam.t)})
+ return tween(o.instant?0:(o.ms||620),e=>{if(id!==camRun)return;cam.p.lerpVectors(a.p,g.p,e);cam.t.lerpVectors(a.t,g.t,e);place3()})
 }
 function show(name,o={}){
- view={name,...o};const r=name==='seat'?rel(o.seat):0,f=r>1&&r<n-1?o.seat:-1;if(f!==spread){spread=f;if(snap)sync(snap)}return aim(o)
+ const same=view.name===name&&view.seat===o.seat&&!view.hand===!o.hand;view={name,...o};if(!same&&own.zoom>1.02)level(false);const r=name==='seat'?rel(o.seat):0,f=r>1&&r<n-1&&!trio()?o.seat:-1;if(f!==spread){spread=f;if(snap)sync(snap)}return aim(o)
 }
-function insets(v){let ch=false;const {box,...w}=v;if(box&&Math.abs(box-need)>2){need=box;ch=true}for(const k in w)if(Math.abs(inset[k]-w[k])>3){inset[k]=w[k];ch=true}if(ch)measure();return ch}
-/* where the page's two boxes go: the middle of the strip and how high it is, or nothing when they belong at the top */
-const boxAt=()=>{if(!boxes()||!goalCam||!snap||view.name!=='home')return null;const y=band(goalCam,snap.seats.map(p=>p.cards.length));return {y:(y.t+y.b)/2,h:y.b-y.t}};
+function insets(v){let ch=false;for(const k in v)if(Math.abs(inset[k]-v[k])>3){inset[k]=v[k];ch=true}if(ch)measure();return ch}
 /* how low the free part of the screen is, taken once per screen size so that the table does not shift from phase to phase */
-const lowness=()=>wide?0:clamp((1.72-(size.h-(n>3?340:190))/size.w)/.34,0,1);
+const lowness=()=>wide?0:clamp((1.72-(size.h-(n>4?265:190))/size.w)/.34,0,1);
 function measure(){
- const s=lowness(),was=gap;let ch=false;if(Math.abs(s-short)>.02){short=s;ch=true}
- if(!snap)return;strip(snap.seats.map(p=>p.cards.length));if(ch||Math.abs(was-gap)>.05)sync(snap,{instant:true})
+ const s=lowness(),was=row;let ch=false;if(Math.abs(s-short)>.02){short=s;ch=true}
+ if(!snap)return;share(snap.seats.map(p=>p.cards.length));if(ch||Math.abs(was-row)>.004)sync(snap,{instant:true})
 }
 function resize(){
  const w=host.clientWidth||innerWidth,h=host.clientHeight||innerHeight;if(!w||!h)return;size.w=w;size.h=h;renderer.setSize(w,h,false);renderer.domElement.style.width=w+'px';renderer.domElement.style.height=h+'px';camera.aspect=w/h;camera.fov=w<h?46:38;camera.updateProjectionMatrix();
@@ -544,7 +568,7 @@ function resize(){
 }
 
 /* ------------------------------------------------------------------ tapping */
-const ray=new T.Raycaster(),mouse=new T.Vector2();let down=null;
+const ray=new T.Raycaster(),mouse=new T.Vector2();
 function hitAt(cx,cy){
  scene.updateMatrixWorld();const b=renderer.domElement.getBoundingClientRect();mouse.set((cx-b.left)/b.width*2-1,1-(cy-b.top)/b.height*2);ray.setFromCamera(mouse,camera);
  const list=[];hand.forEach(h=>list.push(h.g.userData.face));if(chosen<0)coins.forEach(c=>c.m.visible&&list.push(c.m));if(chosen<0)seats.forEach(q=>{q.cards.forEach(o=>list.push(o.g.userData.face));list.push(q.hit,q.pot.children[0]);list.push(q.doll.plate);if(q.doll.body.visible)list.push(q.doll.body)});
@@ -554,8 +578,18 @@ function hitAt(cx,cy){
  }
  return {type:'none',chosen}
 }
-renderer.domElement.addEventListener('pointerdown',e=>{down={x:e.clientX,y:e.clientY,t:performance.now()}});
-renderer.domElement.addEventListener('pointerup',e=>{if(!down||Math.hypot(e.clientX-down.x,e.clientY-down.y)>16||performance.now()-down.t>900){down=null;return}down=null;opt.onTap&&opt.onTap(hitAt(e.clientX,e.clientY))});
+/* one finger turns and tilts the table, or moves it while zoomed in; two fingers zoom and move; a short touch is a tap */
+const skin=renderer.domElement,fingers=new Map();let from=null,moved=false;skin.style.touchAction='none';
+skin.addEventListener('pointerdown',e=>{if(e.button>0)return;try{skin.setPointerCapture(e.pointerId)}catch{}fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});if(fingers.size===1){from={x:e.clientX,y:e.clientY,t:performance.now()};moved=false}else moved=true});
+skin.addEventListener('pointermove',e=>{
+ const p=fingers.get(e.pointerId);if(!p)return;const x=p.x,y=p.y;if(chosen>=0){p.x=e.clientX;p.y=e.clientY;if(from&&Math.hypot(p.x-from.x,p.y-from.y)>16)moved=true;return}
+ if(fingers.size===2){const q=[...fingers.values()].find(k=>k!==p),d0=Math.hypot(x-q.x,y-q.y),m0=[(x+q.x)/2,(y+q.y)/2];p.x=e.clientX;p.y=e.clientY;const m1=[(p.x+q.x)/2,(p.y+q.y)/2];if(d0>12)zoomAt(Math.hypot(p.x-q.x,p.y-q.y)/d0,m1[0],m1[1]);shift(m0[0],m0[1],m1[0],m1[1]);return}
+ p.x=e.clientX;p.y=e.clientY;if(!moved){if(from&&Math.hypot(p.x-from.x,p.y-from.y)>10)moved=true;else return}
+ if(own.zoom>1.02)shift(x,y,p.x,p.y);else orbit(p.x-x,p.y-y)
+});
+const lifted=e=>{const tap=fingers.size===1&&fingers.has(e.pointerId)&&!moved&&from&&performance.now()-from.t<900;fingers.delete(e.pointerId);if(!fingers.size)from=null;if(tap&&e.type==='pointerup'&&opt.onTap)opt.onTap(hitAt(e.clientX,e.clientY))};
+skin.addEventListener('pointerup',lifted);skin.addEventListener('pointercancel',lifted);
+skin.addEventListener('wheel',e=>{e.preventDefault();if(chosen<0)zoomAt(e.deltaY>0?.9:1.11,e.clientX,e.clientY)},{passive:false});
 /* screen position of a bench row or a card, for the tests and for the little score labels */
 function where(o){const p=o.type==='hand'?hand[o.j].g.position.clone():o.type==='card'?new T.Vector3(seats[o.seat].cards[o.j].goal.x,.05,seats[o.seat].cards[o.j].goal.z):o.type==='circle'?new T.Vector3(...Object.values(at(seats[o.seat].place,1.62,.3,-.81))):new T.Vector3(...Object.values(at(seats[o.seat].place,o.type==='row'?-1.5:0,BH,o.type==='row'?(o.t-2)*PZ:0)));camera.updateMatrixWorld();p.project(camera);const b=renderer.domElement.getBoundingClientRect();return {x:b.left+(p.x+1)/2*b.width,y:b.top+(1-p.y)/2*b.height}}
 
@@ -563,7 +597,7 @@ function where(o){const p=o.type==='hand'?hand[o.j].g.position.clone():o.type===
 function build(s){
  seats.forEach(leave);hand.forEach(h=>drop(h.g));held.forEach(drop);held.clear();hand=[];cubes.length=0;tweens.length=0;snap=null;n=s.n;me=s.me;seats=Array.from({length:n},(_,i)=>newSeat(i,(s.seats[i].who??i)%5))
 }
-function reset(){seats.forEach(leave);hand.forEach(h=>drop(h.g));held.forEach(drop);held.clear();hand=[];seats=[];cubes.length=0;ghosts=[];tweens.length=0;snap=null;n=0;gapFor='';spread=-1;goalCam=null;chosen=-1;veilTo=0;veil.visible=false;veil.material.opacity=0;rush=false;coins.forEach(c=>{c.m.visible=false;c.v=-1});tags.forEach(t=>{t.m.visible=false});cubesDirty=true}
+function reset(){seats.forEach(leave);hand.forEach(h=>drop(h.g));held.forEach(drop);held.clear();hand=[];seats=[];cubes.length=0;ghosts=[];tweens.length=0;snap=null;n=0;rowFor='';spread=-1;chosen=-1;Object.assign(own,{yaw:0,tilt:0,zoom:1,x:0,z:0});if(opt.onView)opt.onView(false);veilTo=0;veil.visible=false;veil.material.opacity=0;rush=false;coins.forEach(c=>{c.m.visible=false;c.v=-1});tags.forEach(t=>{t.m.visible=false});cubesDirty=true}
 let on=false,raf=0,last=0,slow=0,odd=0,busy=0;
 function wake(){busy=2;if(on&&!raf&&!opt.still)raf=requestAnimationFrame(frame)}
 let seen=0;
@@ -589,12 +623,12 @@ function audit(){const c=snap.seats.map(p=>p.cards.length);let bad='';for(const 
  return {cubes:cubes.length,cards:seats.map(s=>s.cards.length),hand:hand.length,bad}}
 /* for the tests: the part of the screen that each seat takes up, workbench and recipes */
 function frameOf(){
- camera.position.copy(cam.p);camera.lookAt(cam.t);camera.updateMatrixWorld();const px=(x,z)=>{pv.set(x,0,z).project(camera);return [(pv.x+1)/2*size.w,(1-pv.y)/2*size.h]};
+ place3();const px=(x,z)=>{pv.set(x,0,z).project(camera);return [(pv.x+1)/2*size.w,(1-pv.y)/2*size.h]};
  return seats.map(q=>{const p=q.place,P=[px(p.x-3.2*p.s,p.z-1.5*p.s),px(p.x+3.2*p.s,p.z-1.5*p.s),px(p.x-3.2*p.s,p.z+1.5*p.s),px(p.x+3.2*p.s,p.z+1.5*p.s)];const bench=P[3][0]-P[2][0];for(const o of q.cards){const w=o.goal.w/2,h=w*CR;P.push(px(o.goal.x-w,o.goal.z-h),px(o.goal.x+w,o.goal.z+h))}
   const X=P.map(a=>a[0]),Y=P.map(a=>a[1]);const up=new T.Vector3(0,1,0).applyQuaternion(camera.quaternion).multiplyScalar(q.doll.to.h),b=[q.doll.to.x,q.doll.to.z],P2=(x,y,z)=>{pv.set(x,y,z).project(camera);return [(pv.x+1)/2*size.w,(1-pv.y)/2*size.h]},lo=P2(b[0],.07,b[1]),hi=P2(b[0]+up.x,.07+up.y,b[1]+up.z),hh=lo[1]-hi[1];
   return {rel:rel(q.i),bench,mood:q.doll.mood,face:{l:lo[0]-hh/2,r:lo[0]+hh/2,t:hi[1],b:lo[1]},box:{l:Math.min(...X),r:Math.max(...X),t:Math.min(...Y),b:Math.max(...Y)}}})
 }
 function spotsOf(i){const q=seats[i],o={bench:where({type:'row',seat:i,t:2}),pot:null,name:null},v=(x,y,z)=>{pv.set(x,y,z);pv.project(camera);const b=renderer.domElement.getBoundingClientRect();return {x:b.left+(pv.x+1)/2*b.width,y:b.top+(1-pv.y)/2*b.height}};o.pot=v(q.home.x,.35*q.home.s,q.home.z+.2);q.doll.plate.getWorldPosition(P3);o.name=v(P3.x,P3.y,P3.z);const up=new T.Vector3(0,1,0).applyQuaternion(camera.quaternion).multiplyScalar(q.doll.at.h*.6),dp=q.doll.g.position;o.face=v(dp.x+up.x,.07+up.y,dp.z+up.z);q.cards.forEach((c,j)=>{o['recipe'+j]=where({type:'card',seat:i,j})});return o}
-return {audit,frameOf,spotsOf,boxAt,get boxed(){return boxes()},start,stop,skip,sync,setHand,choose,pour,cheer,show,insets,hurry,reset,burst,where,hitAt,faces,resize,busy:()=>tweens.length>0,still:(t=0)=>{hurry();cubesDirty=true;draw(t)},step:(ms,show)=>{clock+=ms;runTweens();runSparks(ms/1000);if(show){cubesDirty=true;draw(clock)}}, // the last two are for the tests
+return {audit,frameOf,spotsOf,cast,level:()=>level(true),turned,own,start,stop,skip,sync,setHand,choose,pour,cheer,show,insets,hurry,reset,burst,where,hitAt,faces,resize,busy:()=>tweens.length>0,still:(t=0)=>{hurry();cubesDirty=true;draw(t)},step:(ms,show)=>{clock+=ms;runTweens();runSparks(ms/1000);if(show){cubesDirty=true;draw(clock)}}, // the last two are for the tests
  get view(){return view},info:()=>({...renderer.info.render,...renderer.info.memory})}
 }

@@ -143,7 +143,7 @@ summary{cursor:pointer;font-size:14px;font-weight:700;margin-bottom:10px}
  body{font-size:14px}header,main{padding:0 11px}header{height:53px;font-size:13px}header span{font-size:11px;letter-spacing:1px;padding-left:12px}
  header button,.bar button{padding:6px 9px;min-height:34px;font-size:12px;margin-left:4px}
  .landing{display:block;margin:0 auto;max-width:450px;border-radius:19px}
- .jacket{justify-content:center}.jacket img{width:100%;max-width:375px;max-height:clamp(170px,calc(100vh - 512px),310px);max-height:clamp(170px,calc(100svh - 512px),310px);object-fit:cover;object-position:50% 0}
+ .jacket{justify-content:center}.jacket img{width:100%;max-width:375px;max-height:clamp(170px,calc(100vh - 556px),310px);max-height:clamp(170px,calc(100svh - 556px),310px);object-fit:cover;object-position:50% 0}
  .setup{padding:17px 19px}.setup>small{display:none}h1{font-size:clamp(19px,5.7vw,25px);margin:0 0 4px}
  .setup p{font-size:13px;margin:3px 0 9px}.setup p br{display:none}
  .seg button{min-height:31px}.field{margin:3px 0;font-size:13px}
@@ -232,9 +232,11 @@ summary{cursor:pointer;font-size:14px;font-weight:700;margin-bottom:10px}
 /* ---- the 3D table: the canvas fills the screen, everything else floats over it */
 #stage{position:fixed;top:0;left:0;width:100%;height:100%;overflow:hidden;z-index:0;background:#1a0b22}
 #stage canvas{display:block}
-body.t3{overflow:hidden;overscroll-behavior:none}
+body.t3{overflow:hidden;overscroll-behavior:none;min-height:0}
 body.t3 #everyone{display:inline-block}
-body.t3 header{position:relative;z-index:3;height:46px;padding:0 10px;font-size:13px;pointer-events:none;text-shadow:0 1px 5px #000}
+#level{position:fixed;z-index:3;top:var(--under,130px);right:8px;display:none;align-items:center;min-height:36px;padding:0 13px 0 9px;border-radius:99px;border:1px solid #ffd98f99;background:#2a0f33e6;color:#ffecd1;font-size:13px;font-weight:700}#level svg{width:17px;height:17px;margin-right:4px;fill:none;stroke:#ffd98f;stroke-width:2.3;stroke-linecap:round;stroke-linejoin:round}body.t3 #level:not([hidden]){display:inline-flex}
+body.t3 #toast{bottom:var(--floor,20px)}
+body.t3 header{position:fixed;top:0;left:0;right:0;z-index:3;height:46px;padding:0 10px;font-size:13px;pointer-events:none;text-shadow:0 1px 5px #000}
 body.t3 header>*{pointer-events:auto}
 body.t3 header button{min-height:32px;padding:4px 9px;font-size:12px;background:#2a0f33c9;border-color:#ffd98f66;margin-left:5px}
 body.t3 header span{padding-left:11px;letter-spacing:1px;font-size:13px}
@@ -245,12 +247,11 @@ body.t3 footer{display:none}
 .hud .panel{margin-top:auto}
 #stage:after{content:"";position:absolute;top:0;left:0;right:0;height:var(--dim,150px);pointer-events:none;background:linear-gradient(#1a0b22 20%,#1a0b22cc 62%,#1a0b2200)}
 /* four or five at the table: the boxes lie between the neighbours and the row across, placed by the page */
-.over .chips{position:absolute;left:6px;right:6px;width:auto;max-width:none}
 .chips{display:grid;grid-template-columns:1fr 1fr;grid-gap:6px;width:100%;max-width:760px}
 .chip{display:block;text-align:left;padding:5px 8px 6px;border-radius:12px;color:#fff3dc;background:#1f0d2ad9;border:1.5px solid var(--h,#ffd98f);min-height:0;line-height:1.25;font-size:12px;font-weight:700;overflow:hidden}
 .c0{--h:#7fe3dc}.c1{--h:#ffa3d0}.c2{--h:#b6ef8e}.c3{--h:#ffc48f}.c4{--h:#b9b1ff}
 .chip span{display:flex;align-items:center;white-space:nowrap}
-.chip .who b{color:var(--h);font-size:13px;overflow:hidden;text-overflow:ellipsis;min-width:0}.chip .who .face{width:21px;height:21px;margin:-1px 3px 0 4px}.chip u{text-decoration:none;font-size:10px;line-height:1.35;margin-right:5px;padding:0 3px;border:1px solid var(--h);border-radius:5px;flex-shrink:0}.chip u.sure{background:var(--h);color:#1f0d2a}.chip .more{color:#ffe58f}.chip .who i{margin-left:auto;padding-left:4px;font:900 14px Georgia,serif;color:#ffe58f}
+.chip .who b{margin-left:6px;color:var(--h);font-size:13px;overflow:hidden;text-overflow:ellipsis;min-width:0}.chip .who .face{width:21px;height:21px;margin:-1px -2px 0 4px}.chip u{text-decoration:none;font-size:10px;line-height:1.35;margin-right:5px;padding:0 3px;border:1px solid var(--h);border-radius:5px;flex-shrink:0}.chip u.sure{background:var(--h);color:#1f0d2a}.chip .more{color:#ffe58f}.chip .who i{margin-left:auto;padding-left:4px;font:900 14px Georgia,serif;color:#ffe58f}
 .chip small{font-size:10px;color:#e9cfe0;margin-right:5px;flex-shrink:0}
 .chip .line2{margin-top:3px;height:19px}.chip .line3{margin-top:2px;height:17px;font-size:11px;color:#dcc6d6}.chip .line3 b{margin-right:5px}
 .chip .ico{width:16px;height:16px;margin-right:1px}.chip .piece{margin:0 4px 0 0;font-size:13px}.chip .piece i{margin-right:1px}
@@ -285,9 +286,10 @@ body.t3 footer{display:none}
 @keyframes plus{0%{opacity:0;transform:translate(-50%,0) scale(.4)}25%{opacity:1;transform:translate(-50%,-60%) scale(1.25)}100%{opacity:0;transform:translate(-50%,-190%) scale(1)}}
 body.t3 .pass{position:fixed;z-index:4;top:50%;left:50%;transform:translate(-50%,-50%);width:calc(100% - 26px);margin:0}
 /* the boxes get tighter with the room they have, whatever the screen; the page sets the class */
+.bare .who .face{display:none}
 .slim .chip{padding:5px 6px 6px}.slim .piece{margin-right:3px;font-size:12.5px}.slim .ico{width:15px;height:15px;margin-right:0}.slim u{margin-right:3px;padding:0 2px}
 .thin .piece{margin-right:2px;font-size:12px}.thin .ico{width:14px;height:14px}.thin .chip{padding:5px 5px 6px}.thin .who .role{font-size:10.5px;padding:0 4px}
-.chips .dense .piece{margin-right:1px;font-size:12px;letter-spacing:-.3px}.chips .dense .ico{width:14px;height:14px;margin-right:0}
+.chips .dense .piece{margin-right:1px;font-size:12px;letter-spacing:-.3px}.chips .dense .ico{width:14px;height:14px;margin-right:0}.slim .many .piece{margin-right:1px;font-size:12px;letter-spacing:-.3px}.slim .many .ico{width:14px;height:14px;margin-right:0}
 .tiny .piece{margin-right:1px;font-size:11.5px;letter-spacing:-.3px}.tiny .ico{width:13px;height:13px}.tiny .who .role{font-size:10px;padding:0 3px}.tiny .who .face{width:17px;height:17px;margin:0 2px}.tiny u{padding:0 1px;font-size:9px}.tiny .dense .piece{margin-right:0;font-size:11px}.tiny .dense .ico{width:11.5px;height:11.5px}.tiny .dense .more{letter-spacing:-1.5px}
 @media(max-width:374px){.panel .actions button{padding:8px 9px;font-size:12.5px}.arcrow b{width:66px;font-size:12px}}
 @media(max-width:344px){.panel .actions button{padding:7px 6px;font-size:12px;margin-left:5px}.arcrow>.ico{margin-right:4px}.arcrow b{width:56px;font-size:11.5px}.mini5{grid-gap:2px}.mini5 .ico{width:26px;height:26px}}

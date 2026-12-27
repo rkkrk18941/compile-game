@@ -6,11 +6,11 @@
 <meta name="theme-color" content="#301334">
 <title>ワーリング・ウィッチクラフト｜PLAYROOM</title>
 <link rel="preload" as="image" href="jacket.webp">
-<link rel="stylesheet" href="witch.css?v=witches1">
+<link rel="stylesheet" href="witch.css?v=20261227d">
 </head>
 <body>
 <header><a href="../">‹　一覧</a><span id="brand">✦　PLAYROOM　✦</span><button data-a="all" id="everyone">全員</button><button data-a="audio" id="audio">音 OFF</button><button data-a="guide">遊び方</button></header>
-<div id="stage" hidden></div>
+<div id="stage" hidden></div><button id="level" data-a="level" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>全体</button>
 <main id="main"></main>
 <div id="shroud" hidden><section id="dialog" role="dialog" aria-modal="true" aria-label="選択画面"></section></div>
 <div id="show" hidden></div>
@@ -40,8 +40,10 @@
 <a href="https://www.alderac.com/whirling-witchcraft/" target="_blank" rel="noopener">出版社の作品ページ ↗</a>
 </article>
 <h3>卓の見方</h3>
-<p>手前があなたです。左隣が<b>くれる人</b>（あなたに鍋を渡す人）、右隣が<b>あげる人</b>（あなたが鍋を渡す人）です。4〜5人のときは、残りの人がその奥に並びます。どの台も、タップすると近づいて見られます。</p>
-<p><b>キャラの顔</b>　台がパンクしそうだと焦り、素材がスカスカだと眠くなります。得点すると喜びます。</p>
+<p>手前があなたです。左隣が<b>くれる人</b>（あなたに鍋を渡す人）、右隣が<b>あげる人</b>（あなたが鍋を渡す人）です。残りの人は、その間か奥に並びます。どの台も、タップすると近づいて見られます。</p>
+<p><b>動かして見る</b>　1本指でなぞるとテーブルが回り、2本指で広げると近づきます。近づいた状態では、1本指で見る場所を動かせます。「全体」で元に戻ります。</p>
+<p><b>一括配置</b>　左のカードから順に、使えるものを全部使います。良い手を選ぶわけではないので、並べたあとに直してください。素材を選ぶカードでは、どれにするか聞きます。使ったカードは、もう一度タップすると取り消せます。</p>
+<p><b>キャラ</b>　タイトル画面で「あり」にすると、席に魔女が座ります。台がパンクしそうだと焦り、素材がスカスカだと眠くなり、得点すると喜びます。</p>
 <p><b>透けた素材</b>　これから届きそうな数です。赤い枠は入りきらない分。<br><b>金の丸の数字</b>　右隣が場のレシピで使える数です。<b>×</b>は使わない素材で、台に残りやすい種類です。<br><b>光るカード</b>　今すぐ調合できます。</p>
 <p>「予想」は、見えている作業台とレシピから計算したものです。「＋？」は相手がこの回に出すカードの分で、公開されるまで分かりません。相手の手札は、あなたが前に渡したカードだけ見られます。</p>
 <h3>CPUの強さ</h3>
@@ -53,10 +55,10 @@
 <p>友人とは、1台の端末を回して遊びます。名前とキャラはタイトル画面で決められます。研究は伏せて選択し、公開後の選択は今回の番号の小さい順に処理。鍋と得点は全員の確定後にまとめて処理します。山札が尽きた場合のみ捨て札、さらに足りなければ同じ構成の山札を補います。</p>
 <a href="https://whatsericplaying.com/2021/11/29/whirling-witchcraft/" target="_blank" rel="noopener">参照したレシピの写真（英語）↗</a><br>
 <a href="https://tsuru-boardgame.com/whirling-witchcraft-kosatsu/" target="_blank" rel="noopener">参照した魔女カードの紹介 ↗</a></template>
-<script src="chara/chara.js?v=witches1"></script>
-<script src="cast.js?v=witches1"></script>
-<script src="engine.js?v=20261227c"></script>
-<script src="models.js?v=20261227c"></script>
-<script src="ai.js?v=20261227c"></script>
-<script src="witch.js?v=witches1"></script>
+<script src="chara/chara.js?v=20261227d"></script>
+<script src="cast.js?v=20261227d"></script>
+<script src="engine.js?v=20261227d"></script>
+<script src="models.js?v=20261227d"></script>
+<script src="ai.js?v=20261227d"></script>
+<script src="witch.js?v=20261227d"></script>
 </body></html>

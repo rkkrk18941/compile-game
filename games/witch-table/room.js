@@ -40,12 +40,12 @@
       brew   the whole turn, arcana first
     Nobody waits for the arcana of somebody else, and nobody has to say that the next round may begin. */
  function Room(opt){
-  this.opt=opt;this.goal=W.seriesGoal(opt.saved?.goal??opt.goal);this.no=0;this.step=0;this.todo=[];this.games=0;
-  if(opt.saved){const o=opt.saved;Object.assign(this,{G:o.G,no:o.no,step:o.step,todo:o.todo,seats:o.seats,advanced:o.advanced,bench:o.bench===undefined||!!o.bench,level:o.level,games:o.games})}
+  this.opt=opt;this.goal=W.seriesGoal(opt.saved?.goal??opt.goal);this.no=0;this.step=0;this.todo=[];this.before={};this.games=0; // before: each player as they were before their decision, for back()
+  if(opt.saved){const o=opt.saved;Object.assign(this,{G:o.G,no:o.no,step:o.step,todo:o.todo,before:o.before||{},seats:o.seats,advanced:o.advanced,bench:o.bench===undefined||!!o.bench,level:o.level,games:o.games})}
   else{this.seats=opt.seats.map((s,i)=>({id:i,name:s.name,who:s.who,cpu:!!s.cpu,cid:s.cid||null,away:false}));this.advanced=!!opt.advanced;this.bench=!!opt.bench;this.level=opt.level||2;this.G=null}
  }
  const R=Room.prototype;
- R.save=function(){return copy({goal:this.goal,G:this.G,no:this.no,step:this.step,todo:this.todo,seats:this.seats,advanced:this.advanced,bench:this.bench,level:this.level,games:this.games})};
+ R.save=function(){return copy({goal:this.goal,G:this.G,no:this.no,step:this.step,todo:this.todo,before:this.before,seats:this.seats,advanced:this.advanced,bench:this.bench,level:this.level,games:this.games})};
  R.start=function(){ // every game has its own seating
   const n=this.seats.length,o=W.seating(n,!!this.G);this.seats=o.map(i=>this.seats[i]);
   const G=this.G=W.create(n,n,this.advanced,this.goal,this.G,o,this.bench);G.level=this.level;G.field=this.opt.field?this.opt.field():null;G.next=this.opt.ahead?this.opt.ahead():null;this.games++;
@@ -55,7 +55,7 @@
  R.absent=function(i){return this.seats[i].cpu||this.seats[i].away};
  R.tell=function(){this.no++;this.opt.changed&&this.opt.changed(this)};
  R.enter=function(name){
-  const G=this.G;G.phase=name;this.step++;this.todo=name==='result'?[]:all(G);
+  const G=this.G;G.phase=name;this.step++;this.todo=name==='result'?[]:all(G);this.before={};
   if(name==='pick')G.ps.forEach((p,i)=>{if(this.absent(i))this.force(i)}); // before anybody chooses
   const step=this.step;for(const i of this.todo.slice())if(this.step===step&&this.absent(i))this.stand(i,true);
   if(this.step===step)this.tell()
@@ -68,7 +68,7 @@
  };
  /* a game that was loaded again: a CPU may have been thinking when it was saved, and earlier versions had more questions than these */
  R.renew=function(){
-  const G=this.G;if(!G)return;const s=G.phase,go=name=>{G.phase=name;this.step++;this.todo=all(G)};
+  const G=this.G;if(!G)return;const s=G.phase,go=name=>{G.phase=name;this.step++;this.todo=all(G);this.before={}};
   this.seats.forEach((x,i)=>{if(x.id===undefined)x.id=i;if(G.ps[i].id===undefined)G.ps[i].id=x.id});
   if(s==='force')go('pick');else if(s==='dare'){G.ps.forEach(p=>{p.extra=false;W.reveal(p)});go('brew')}else if(s==='arc')go('brew');else if(s==='result'&&!G.win.length){W.pass(G);go('pick')}
   const step=this.step;for(const i of this.todo.slice())if(this.step===step&&this.absent(i))this.stand(i,true)
@@ -77,7 +77,7 @@
  R.force=function(i){const p=this.G.ps[i];if(p.k===6&&p.forced<0)W.force(this.G,i,this.opt.ask('force',i,{},this.G))};
  /* a CPU, or a CPU standing in for somebody whose connection is gone */
  R.stand=function(i,quiet){
-  const G=this.G,p=G.ps[i],s=G.phase,ask=(w,o)=>this.opt.ask(w,i,o||{},G),step=this.step;
+  const G=this.G,p=G.ps[i],s=G.phase,ask=(w,o)=>this.opt.ask(w,i,o||{},G),step=this.step;if(!this.seats[i].cpu&&s!=='pick')this.before[i]=copy(p);
   if(s==='witch')W.setup(p,ask('witch'));
   else if(s==='brew'){
    if(p.brewer||sum(p.pending)){this.opt.doArcana(p,ask('arc'));spent(p)}
@@ -98,8 +98,8 @@
  };
  /* a decision from a person. step says which question it answers: a late or repeated answer changes nothing */
  R.act=function(i,step,a){
-  if(step!==this.step||!this.todo.includes(i)||!a||typeof a!=='object')return false;
-  const G=this.G,p=G.ps[i],s=G.phase,log=Array.isArray(a.log)?a.log:[];
+  if(step!==this.step||!a||typeof a!=='object')return false;if(a.back)return this.back(i);if(!this.todo.includes(i))return false;
+  const G=this.G,p=G.ps[i],s=G.phase,log=Array.isArray(a.log)?a.log:[];if(s!=='pick')this.before[i]=copy(p);
   if(s==='witch'){W.setup(p,p.choice.includes(a.k)?a.k:p.choice[0])}
   else if(s==='pick'){
    if(p.k===6&&p.forced<0){if(!(a.t>=0&&a.t<5))return false;W.force(G,i,a.t);this.tell();return true} // the others see it at once
@@ -111,20 +111,29 @@
   else return false;
   this.ok(i);return true
  };
+ /* Whoever has decided may still think again, as long as somebody else is deciding: the recipe goes back from the table into the hand, a
+    turn begins anew. A recipe drawn at random stays where it is, or one could go on drawing until it fits. */
+ R.back=function(i){
+  const G=this.G,p=G&&G.ps[i],x=this.before[i];if(!G||!this.todo.length||this.todo.includes(i)||this.absent(i))return false;
+  if(G.phase==='pick'){if(p.random||!W.takeBack(p))return false} // not the whole player: a neighbour's three ingredients may have scored meanwhile
+  else if(['witch','brew'].includes(G.phase)&&x){G.ps[i]={...copy(x),name:p.name,who:p.who,cpu:p.cpu};delete this.before[i]}else return false;
+  this.todo=this.todo.concat(i).sort((a,b)=>a-b);this.tell();return true
+ };
  R.away=function(i,v){ // the connection to a seat is gone, or back
   if(this.seats[i].away===!!v)return;this.seats[i].away=!!v;
   if(v&&this.G&&this.todo.includes(i))return this.stand(i);
   this.tell()
  };
  /* somebody takes over the seat of a CPU, or a seat whose owner is gone */
- R.seat=function(i,s){const x=this.seats[i],p=this.G&&this.G.ps[i];Object.assign(x,{name:s.name,cid:s.cid,cpu:false,away:false});if(p){p.name=s.name;p.cpu=false}this.tell()};
+ R.seat=function(i,s){const x=this.seats[i],p=this.G&&this.G.ps[i];Object.assign(x,{name:s.name,cid:s.cid,cpu:false,away:false});delete this.before[i];if(p){p.name=s.name;p.cpu=false}this.tell()};
 
- /* ---- what seat i may see: its own hand, and of the others only cards it has held itself; what lies face down stays hidden */
+ /* ---- what seat i may see: its own hand, and of the others only cards it has held itself; what lies face down stays hidden, and so does
+    which of the known cards that is: the others' hands come in an order of their own */
  R.view=function(i){
-  const G=this.G,dark=DARK.includes(G.phase),knows=c=>c.seen>>i&1?card(c):0;
+  const G=this.G,dark=DARK.includes(G.phase),knows=c=>c.seen>>i&1?card(c):0,mix=l=>l.map(knows).sort((a,b)=>(b?b[1]:0)-(a?a[1]:0));
   return {no:this.no,step:this.step,games:this.games,todo:this.todo.slice(),me:i,boss:Math.max(0,this.seats.findIndex(s=>s.cid&&s.cid===this.opt.host)),on:this.seats.map(s=>s.cpu?2:s.away?1:0),
    g:{n:G.n,series:G.series&&copy(G.series),advanced:G.advanced,round:G.round,level:G.level,field:G.field,next:G.next,phase:G.phase,ranking:G.ranking&&copy(G.ranking),win:G.win||[],ship:G.phase==='result'?G.ship:null,last:G.phase==='pick'&&G.last||null,gone:G.discard.filter(c=>c.seen>>i&1).map(card),
-    ps:G.ps.map((p,j)=>{const {hand,cards,picked,log,choice,...rest}=p,mine=i===j;return {...rest,cards:cards.map(card),hand:hand.map(c=>mine?card(c):knows(c)).concat(!mine&&dark&&picked?[knows(picked)]:[]),picked:picked&&(mine||!dark)?card(picked):null,choice:mine?choice:[]}})}}
+    ps:G.ps.map((p,j)=>{const {hand,cards,picked,log,choice,...rest}=p,mine=i===j;return {...rest,cards:cards.map(card),hand:mine?hand.map(card):mix(dark&&picked?hand.concat(picked):hand),picked:picked&&(mine||!dark)?card(picked):null,choice:mine?choice:[]}})}}
  };
  /* cards travel as numbers: id, own number, turned / used, who has seen it */
  const card=c=>[c.id,c.u||0,(c.flip?1:0)|(c.used?2:0),c.seen||0];

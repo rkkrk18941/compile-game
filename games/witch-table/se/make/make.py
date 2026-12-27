@@ -122,9 +122,45 @@ def arrive_ice():
     return wet(y,ROOM,.2,S)+wet(pan(g,.2),HALL,.55,S)
 def arrive_sea():
     y=lp(noise(S),240,2)*line(S,*FADE)*.8;put(y,liquid(2.9,60,170,780,[(0,.3),(.5,1),(1.4,.4),(2.9,.1)],1,1.6),.1,.9);t=T(2.2);f=line(2.2,(0,118),(.7,205),(1.4,168),(2.2,136));ph=2*np.pi*np.cumsum(f*(1+.006*np.sin(2*np.pi*5.2*t)))/SR;w=(np.sin(ph)+.35*np.sin(2*ph)+.15*np.sin(3*ph))*line(2.2,(0,0),(.4,1),(1.5,.8),(2.2,0));put(y,w,.75,.34);return wet(lp(y,2600),HALL,.4,S)
+def bamboo(s=.5):return modes(s,P(398,1010,1720,2620)*R.uniform(.98,1.02),P(.13,.07,.045,.03),P(1,.55,.3,.18))+bp(noise(s),350,2400)*env(s,.0006,.010)*.9
+def bell(f,s,g=(1,.6,.35,.2,.1),d=(1.8,1.2,.8,.5,.3)):return modes(s,P(1,2.0,2.76,4.07,5.4)*f,P(*d),P(*g))*line(s,(0,0),(.004,1),(s*.9,1),(s,0))
+def arrive_sakura():
+    y=wind(S,230,560,FADE,1.7,.35)*.26;t=T(S);cr=np.sin(2*np.pi*3950*t)*np.clip(np.sin(2*np.pi*19*t),0,1)**2*np.clip(np.sin(2*np.pi*.62*t+.4),0,1);y=pan(y)+pan(cr*line(S,*FADE)*.030,.75);k=zero(S)
+    for q,(tt,m,g) in enumerate(((.42,50,.8),(.42,62,.7),(.74,69,.62),(.92,70,.60),(1.10,74,.66),(1.44,70,.5),(1.60,69,.55),(1.78,67,.5),(1.96,63,.55),(2.14,62,.7))):put(k,pluck(N(m)*(1+.004*(q%2)),min(1.7,S-tt),t60=1.5*(220/N(m))**.25,bright=.72,pos=.11),tt,g)
+    b=zero(S);put(b,bamboo(),2.52);return wet(y,SMALL,.1,S)+wet(pan(k,-.15),ROOM,.30,S)*.62+wet(pan(b,.55),HALL,.55,S)*.85
+def arrive_candy():
+    y=zero(S)
+    for q,(m,b) in enumerate(((72,0),(76,1),(79,2),(84,3),(83,4),(79,5),(81,6),(84,7),(88,9),(91,9.0),(84,9))):put(y,modes(1.5,P(1,3.98,9.1)*N(m)*R.uniform(.999,1.001),P(1.25,.42,.12),P(1,.20,.05))*line(1.5,(0,0),(.003,1),(1.3,1),(1.5,0)),.34+b*.165,.5)
+    pop=zero(S)
+    for k in range(9):put(pop,liquid(.12,2,600+k*60,1500,None,1,3.4),.18+k*.27+R.uniform(-.05,.05),1.1)
+    g=zero(S)
+    for _ in range(130):put(g,hp(noise(.0035),3800,1)*np.exp(-np.arange(int(.0035*SR))/30),.10+R.random()**1.4*1.5,R.uniform(.05,.28))
+    c=zero(S)
+    for k in range(3):x=paper(.05,700,5200,grain=260)*1.2;put(x,thud(.05,(260,410,600,820),.25),0);put(c,x,1.98+k*.055,.35)
+    return wet(pan(y,.05),HALL,.30,S)+wet(pan(pop,-.35),SMALL,.25,S)*.8+wet(pan(g,.4),SMALL,.2,S)*.7+wet(pan(c,.3),SMALL,.2,S)*.5
+def arrive_cloud():
+    y=wind(S,360,1000,FADE,1.3,.28)*.30;c=zero(S);put(c,choir(3.05,[N(60),N(67),N(72),N(76),N(79)],6,((560,.11),(980,.11),(2600,.1),(3300,.1)),(1,.45,.10,.05))*line(3.05,(0,0),(1.15,1),(2.0,.8),(3.05,0)),.05,.75);h=zero(S)
+    for k,m in enumerate((60,64,67,69,72,76,79,81,84,88)):put(h,harp(N(m),1.5,.34),.62+k*.078,.30)
+    put(h,bell(N(91),1.2),1.62,.10);put(h,bell(N(96),1.0),1.86,.07);return wet(pan(y),SMALL,.1,S)+wet(c+h,HALL,.44,S)
+def arrive_desert():
+    y=wind(S,150,430,FADE,2.0,.42)*.55+hp(bp(noise(S),2600,7800,1)*(.5+.5*np.clip(lp(noise(S),1.6)*90,-1,1)),2200)*line(S,*FADE)*.085;d=zero(S)
+    for t,k,g in ((.40,0,1),(.78,1,.5),(.97,1,.62),(1.18,0,.9),(1.58,1,.6),(1.96,0,1),(2.15,1,.45),(2.34,1,.55)):put(d,boom(.55,118,76,.11)*.9 if k==0 else modes(.18,P(420,690,1130,1730),P(.09,.07,.05,.03),P(.6,.6,.4,.25))+bp(noise(.18),900,4200)*env(.18,.0008,.014)*.7,t,g)
+    o=zero(S)
+    for t,m,g in ((.58,50,.7),(.58,57,.5),(1.0,62,.75),(1.18,63,.6),(1.38,66,.75),(1.62,67,.6),(1.80,66,.7),(1.96,63,.6),(2.14,62,.85)):put(o,pluck(N(m),1.0,t60=.62,bright=.62,pos=.17),t,g)
+    z=zero(S);put(z,modes(1.0,P(2870,4380,6120,7350),P(.9,.7,.5,.35),P(.5,.4,.3,.2)),1.96,.10);return wet(pan(y),ROOM,.15,S)+wet(pan(d,-.2),ROOM,.25,S)*.8+wet(pan(o,.15),ROOM,.30,S)*.62+wet(pan(z,.6),HALL,.5,S)*.5
+def arrive_clock():
+    y=zero(S)
+    for k in range(9):put(y,tick(1180 if k%2 else 900,.16,.5,.7),.16+k*.33,.75 if k<7 else .5)
+    r=zero(S)
+    for k in range(int(2.7*15)):put(r,tick(2350+R.uniform(-200,200),.04,.1,.8),.12+k/15+R.uniform(-.004,.004),.10+.05*np.sin(k*.4))
+    g=lp(noise(S),180,3)*line(S,*FADE)*.5;b=zero(S);put(b,church(262,2.0),1.02,.30)
+    def cu(f,d,g):t=T(d);ff=f*(1+.012*np.sin(np.pi*t/d));ph=2*np.pi*np.cumsum(ff)/SR;return (np.sin(ph)+.10*np.sin(2*ph)+.16*np.sin(3*ph)*np.exp(-t/.03)+bp(noise(d),f*.8,f*2.4)*.07)*line(d,(0,0),(.02,1),(d*.6,.8),(d,0))*g
+    c=zero(S)
+    for k in range(2):put(c,cu(N(79),.17,.9),1.42+k*.72);put(c,cu(N(75),.26,1.0),1.42+k*.72+.215)
+    return wet(pan(y,-.1),SMALL,.22,S)+wet(pan(r,.35),SMALL,.2,S)+pan(g)*.7+wet(pan(b,-.3),HALL,.5,S)*.6+wet(pan(c,.2),ROOM,.30,S)*.42
 LIST=[ # name, variants, loudness
  ('tok',tok,3,-31),('card',card,2,-31),('flip',flip,2,-28),('lay',lay,1,-22),('reveal',reveal,1,-19),('brew',brew,3,-22),('swap',swap,2,-26),('back',back,1,-25),('potion',potion,1,-22),('raven',raven,1,-22),('book',book,1,-22),('drop',drop,1,-24),('hands',hands,1,-28),('pour',pour,1,-19),('score',score,1,-19),('win',win,1,-16),('knock',knock,1,-20),('hello',hello,1,-22)]
-AREAS=[('arrive-'+k,globals()['arrive_'+k],1,-22) for k in ('atelier','forest','tower','grave','lava','ice','sea')]
+AREAS=[('arrive-'+k,globals()['arrive_'+k],1,-22) for k in ('atelier','forest','tower','grave','lava','ice','sea','sakura','candy','cloud','desert','clock')]
 def sprite(items,name,gap=.09):
     out=[np.zeros((int(.05*SR),2))];pos=.05;table={}
     for n,f,v,db in items:

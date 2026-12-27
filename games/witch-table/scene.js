@@ -289,10 +289,10 @@ function fly(c,to,o={}){
  const a={x:c.x,y:c.y,z:c.z,s:c.s,r:c.r||0},far=Math.hypot(to.x-a.x,to.z-a.z),arc=o.arc===undefined?.35+Math.min(1.7,far*.22):o.arc,spin=o.spin===undefined?(far>.6?Math.PI*2:0):o.spin;c.to=to;
  return tween(o.ms||Math.min(760,340+far*70),(e)=>{c.x=lerp(a.x,to.x,e);c.z=lerp(a.z,to.z,e);c.y=lerp(a.y,to.y,e)+arc*4*e*(1-e);c.s=lerp(a.s,to.s,e);c.r=lerp(a.r,to.r||0,e)+spin*e;c.rx=e<1?spin*.7*e*(1-e)*2:0;cubesDirty=true},{delay:o.delay,ease:o.ease||(t=>t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2)})
 }
-function glide(g,to,o={}){
- const a=g.userData.pose||{x:to.x,y:to.y,z:to.z,w:to.w,tilt:0,turn:to.turn,yaw:0};if(o.instant){pose(g,to);return Promise.resolve()}
+function glide(g,to,o={}){ // sent somewhere else on the way, a card goes there from where it is
+ const a=g.userData.pose||{x:to.x,y:to.y,z:to.z,w:to.w,tilt:0,turn:to.turn,yaw:0},way=g.userData.way=(g.userData.way||0)+1;if(o.instant){pose(g,to);return Promise.resolve()}
  const qs=g.quaternion.clone();pose(g,to);const qe=g.quaternion.clone(),pe=to;pose(g,a);const lift=o.lift||0;
- return tween(o.ms||420,e=>{g.position.set(lerp(a.x,to.x,e),lerp(a.y,to.y,e)+lift*4*e*(1-e),lerp(a.z,to.z,e));g.scale.setScalar(lerp(a.w,to.w,e));g.quaternion.slerpQuaternions(qs,qe,e);g.userData.pose=e<1?{...pe,x:g.position.x,y:g.position.y,z:g.position.z,w:g.scale.x,q:g.quaternion.clone()}:to},{delay:o.delay,ease:o.ease})
+ return tween(o.ms||420,e=>{if(g.userData.way!==way)return;g.position.set(lerp(a.x,to.x,e),lerp(a.y,to.y,e)+lift*4*e*(1-e),lerp(a.z,to.z,e));g.scale.setScalar(lerp(a.w,to.w,e));g.quaternion.slerpQuaternions(qs,qe,e);g.userData.pose=e<1?{...pe,x:g.position.x,y:g.position.y,z:g.position.z,w:g.scale.x,q:g.quaternion.clone()}:to},{delay:o.delay,ease:o.ease})
 }
 // sparks: a small pool of additive points
 const SN=low?170:320,spk={p:new Float32Array(SN*3),v:new Float32Array(SN*3),c:new Float32Array(SN*3),l:new Float32Array(SN),i:0},sg=new T.BufferGeometry();sg.setAttribute('position',new T.BufferAttribute(spk.p,3));sg.setAttribute('color',new T.BufferAttribute(spk.c,3));
@@ -340,8 +340,8 @@ function sync(s,hint={}){
   const d=s.seats[q.i],old=q.cards,r=rel(q.i);q.cards=d.cards.map((x,j)=>{
    let o=old.find(y=>y.key===x.key),fresh=!o;const goal=cardAt(q.place,r,j,d.cards.length);
    if(fresh){let g=held.get(x.key);if(g){held.delete(x.key)}else{g=newCard(x.c);const f=q.i===me?{x:0,y:.6,z:3}:{...at(q.place,0,1.4,-1)};pose(g,{x:f.x,y:f.y,z:f.z,w:goal.w*.8,turn:0,tilt:0,yaw:0})}o={key:x.key,g}}
-   setFace(o.g,x.c);o.c=x.c;const moved=!o.goal||Math.abs(o.goal.x-goal.x)+Math.abs(o.goal.z-goal.z)+Math.abs(o.goal.w-goal.w)>.01||o.g.userData.pose.turn!==1;o.goal=goal;o.used=x.used;o.ready=x.ready;
-   if(first)pose(o.g,goal);else if(fresh)jobs.push(glide(o.g,{...goal,turn:0},{ms:430,lift:.6}).then(()=>pause(hint.kind==='reveal'?260:60)).then(()=>glide(o.g,o.goal,{ms:360,lift:.7})).then(()=>{if(hint.kind==='reveal')burst(o.goal.x,.3,o.goal.z,'#ffd98f',9,.8)}));
+   setFace(o.g,x.c);o.c=x.c;const moved=!o.goal||Math.abs(o.goal.x-goal.x)+Math.abs(o.goal.z-goal.z)+Math.abs(o.goal.w-goal.w)>.01||o.g.userData.pose.turn!==1,up=aloft&&aloft.g===o.g;o.goal=goal;o.used=x.used;o.ready=x.ready;
+   if(up);else if(first)pose(o.g,goal);else if(fresh)jobs.push(glide(o.g,{...goal,turn:0},{ms:430,lift:.6}).then(()=>pause(hint.kind==='reveal'?260:60)).then(()=>glide(o.g,o.goal,{ms:360,lift:.7})).then(()=>{if(hint.kind==='reveal')burst(o.goal.x,.3,o.goal.z,'#ffd98f',9,.8)}));
    else if(moved)jobs.push(glide(o.g,goal,{ms:430}));
    const m=o.g.userData.face.material;const off=x.idle&&!x.ready&&!x.open;m.color.set(x.used?(x.open?'#e6dbea':q.i===me?'#a597ad':'#c4bac9'):off?'#cfc4d4':'#ffffff');m.emissiveIntensity=x.used?(x.open?.24:q.i===me?.09:.16):off?.17:LIT;o.g.userData.halo.visible=!!x.ready||!!x.open;o.g.userData.halo.material=x.open?openMat:haloMat;o.g.userData.tap={type:'card',seat:q.i,j};return o
   });
@@ -460,22 +460,32 @@ function setFlows(s){
 }
 
 /* ------------------------------------------------------------------ the hand and the card being looked at */
-const held=new Map();let hand=[],chosen=-1,look=null;
+const held=new Map();let hand=[],chosen=-1,aloft=null; // aloft = the recipe from the table that is held up, see peek()
 const veil=new T.Mesh(new T.PlaneGeometry(60,60),new T.MeshBasicMaterial({color:'#12051a',transparent:true,opacity:0,depthTest:false,depthWrite:false}));veil.renderOrder=20;veil.visible=false;camera.add(veil);veil.position.z=-7.2;
 function handAt(j,m){const w=wide?1.6:Math.min(1.62+.36*short,(6.6+1.5*short)/Math.max(m,4)-.04),t=.42,h=w*CR;return {x:(j-(m-1)/2)*(w+.04),y:.1+Math.sin(t)*h/2,z:1.98-.1*short+Math.cos(t)*h/2,w,tilt:t,turn:1}}
 function onTop(g,v){g.userData.top=v;g.traverse(o=>{if(o.isMesh&&o!==g.userData.halo){o.renderOrder=v?30:0;const m=o.material;if(v&&!m.userData.own&&o!==g.userData.face){o.userData.keep=m;o.material=m.clone();o.material.userData.own=1}else if(!v&&o.userData.keep){o.material=o.userData.keep;o.userData.keep=null}o.material.depthTest=!v;o.material.transparent=!!v}})}
 function drop(g){scene.remove(g);g.userData.face.material.dispose()}
 /* list = [{key,c}] or null */
 function setHand(list,o={}){
- const old=new Map(hand.map(h=>[h.key,h])),stay=chosen>=0&&list&&list[chosen]&&hand[chosen]&&list[chosen].key===hand[chosen].key&&o.sel===chosen?chosen:-1;if(stay<0){chosen=-1;fade(0)}
+ const old=new Map(hand.map(h=>[h.key,h])),stay=chosen>=0&&list&&list[chosen]&&hand[chosen]&&list[chosen].key===hand[chosen].key&&o.sel===chosen?chosen:-1;if(stay<0){chosen=-1;fade(aloft?.62:0)}
  const next=(list||[]).map((x,j)=>{const h=old.get(x.key)||{key:x.key,g:held.get(x.key)||null};old.delete(x.key);held.delete(x.key);const to=handAt(j,list.length);if(j===stay)return h;
   if(!h.g){h.g=newCard(x.c);pose(h.g,{x:4.5,y:1.6,z:-1.5,w:to.w*.7,turn:0,tilt:.4,yaw:0});if(!o.instant)glide(h.g,to,{ms:470,delay:60+j*85,lift:.6})}else if(!o.instant){const back=h.g.userData.top;glide(h.g,to,{ms:260}).then(()=>{if(back&&chosen!==j)onTop(h.g,false)})}else onTop(h.g,false)
   setFace(h.g,x.c);h.c=x.c;h.g.userData.tap={type:'hand',j};if(o.instant)pose(h.g,to);return h});
  for(const h of old.values()){if(o.keep&&o.keep===h.key){onTop(h.g,false);held.set(h.key,h.g);h.g.userData.tap=null}else if(o.instant)drop(h.g);else{const a=h.g.userData.pose,b={...a,q:null,z:a.z+2.6,y:.05,tilt:.42};glide(h.g,b,{ms:240}).then(()=>drop(h.g))}}
  hand=next;wake()
 }
-/* the chosen recipe waits face down next to the own ones until everybody has chosen */
-function lay(key){const g=held.get(key);if(!g)return;onTop(g,false);glide(g,{x:3.66,y:.06,z:-(2.75+STRIP),w:1.05,turn:0,tilt:0,yaw:-.14},{ms:420,lift:.5})}
+/* the chosen recipe waits face down next to the own ones until everybody has chosen. c = the card, for a page that has just been loaded */
+const resting=()=>({x:3.66,y:.06,z:-(2.75+STRIP),w:1.05,turn:0,tilt:0,yaw:-.14});
+function lay(key,c){
+ let g=held.get(key);const late=!g;if(late){if(!c)return;held.set(key,g=newCard(c));pose(g,resting());wake()}else{if(c)setFace(g,c);if(g.userData.tap&&g.userData.tap.type==='laid')return}
+ g.userData.tap={type:'laid'};if(!late){onTop(g,false);glide(g,resting(),{ms:420,lift:.5})}
+}
+/* a recipe from the table, held up to the eyes of the person at this screen: {key} the one lying face down, {seat,j} one in play, null = put it back */
+function peek(o){
+ const c=o&&!o.key&&seats[o.seat]&&seats[o.seat].cards[o.j],g=!o?null:o.key?held.get(o.key):c&&c.g;if((aloft?aloft.g:null)===(g||null))return;
+ if(aloft){const q=aloft;aloft=null;if(q.c?seats.some(s=>s.cards.includes(q.c)):held.get(q.key)===q.g)glide(q.g,q.c?q.c.goal:resting(),{ms:260,lift:.25}).then(()=>{if(!aloft||aloft.g!==q.g)onTop(q.g,false)});else onTop(q.g,false);if(!g)fade(0)}
+ if(!g)return;aloft={g,c,key:o.key};onTop(g,true);fade(.62);camera.updateMatrixWorld();glide(g,front(.56),{ms:330})
+}
 function front(w){ // a pose right in front of the camera, w = share of the free width
  const r=free(),d=6.4,H=2*d*Math.tan(camera.fov*Math.PI/360),Wd=H*camera.aspect,px=H/size.h,cx=((r.l+size.w-r.r)/2-size.w/2)*px,cy=(size.h/2-(r.t+size.h-r.b)/2)*px,wd=Math.min(Wd*(size.w-r.l-r.r)/size.w*w,H*(size.h-r.t-r.b)/size.h*.8/CR);
  const p=new T.Vector3(cx,cy,-d).applyMatrix4(camera.matrixWorld);return {x:p.x,y:p.y,z:p.z,w:wd,q:camera.quaternion.clone()}
@@ -486,7 +496,7 @@ function choose(j,c){
  const h=hand[j],same=chosen===j;if(!h||same&&faceKey(h.g.userData.c)===faceKey(c))return;if(chosen>=0&&!same)choose(-1);chosen=j;onTop(h.g,true);fade(.62);camera.updateMatrixWorld();
  if(!same){setFace(h.g,c);glide(h.g,front(.56),{ms:330});return}
  // turning: spin around the long side and swap the picture half way
- const p=front(.56),q0=p.q,k=new T.Quaternion();let done=false;tween(460,e=>{if(e>.5&&!done){done=true;setFace(h.g,c)}h.g.quaternion.copy(q0).multiply(k.setFromAxisAngle(ax,e<.5?e*Math.PI:(e-1)*Math.PI));h.g.position.set(p.x,p.y,p.z);h.g.scale.setScalar(p.w)}).then(()=>pose(h.g,p))
+ const p=front(.56),q0=p.q,k=new T.Quaternion(),way=h.g.userData.way=(h.g.userData.way||0)+1;let done=false;tween(460,e=>{if(h.g.userData.way!==way)return;if(e>.5&&!done){done=true;setFace(h.g,c)}h.g.quaternion.copy(q0).multiply(k.setFromAxisAngle(ax,e<.5?e*Math.PI:(e-1)*Math.PI));h.g.position.set(p.x,p.y,p.z);h.g.scale.setScalar(p.w)}).then(()=>{if(h.g.userData.way===way)pose(h.g,p)})
 }
 let veilTo=0;function fade(v){if(veilTo===v&&(v||!veil.visible))return;veilTo=v;veil.visible=true;const a=veil.material.opacity;tween(240,e=>{if(veilTo!==v)return;veil.material.opacity=lerp(a,v,e);if(e>=1&&!v)veil.visible=false})}
 
@@ -579,14 +589,14 @@ function measure(){
 }
 function resize(){
  const w=host.clientWidth||innerWidth,h=host.clientHeight||innerHeight;if(!w||!h)return;size.w=w;size.h=h;renderer.setSize(w,h,false);renderer.domElement.style.width=w+'px';renderer.domElement.style.height=h+'px';camera.aspect=w/h;camera.fov=w<h?46:38;camera.updateProjectionMatrix();
- const was=wide;wide=w/h>1.12;measure();if(snap&&was!==wide)sync(snap,{instant:true});if(hand.length&&chosen<0)hand.forEach((h,j)=>pose(h.g,handAt(j,hand.length)));aim({instant:true});wake()
+ const was=wide;wide=w/h>1.12;measure();if(snap&&was!==wide)sync(snap,{instant:true});hand.forEach((h,j)=>{if(j!==chosen)pose(h.g,handAt(j,hand.length))});aim({instant:true});const up=aloft?aloft.g:chosen>=0&&hand[chosen]?hand[chosen].g:null;if(up)pose(up,front(.56));wake()
 }
 
 /* ------------------------------------------------------------------ tapping */
 const ray=new T.Raycaster(),mouse=new T.Vector2();
 function hitAt(cx,cy){
  scene.updateMatrixWorld();const b=renderer.domElement.getBoundingClientRect();mouse.set((cx-b.left)/b.width*2-1,1-(cy-b.top)/b.height*2);ray.setFromCamera(mouse,camera);
- const list=[];hand.forEach(h=>list.push(h.g.userData.face));if(chosen<0)coins.forEach(c=>c.m.visible&&list.push(c.m));if(chosen<0)seats.forEach(q=>{q.cards.forEach(o=>list.push(o.g.userData.face));list.push(q.hit,q.pot.children[0]);list.push(q.doll.plate);if(q.doll.body.visible)list.push(q.doll.body)});
+ const list=[];hand.forEach(h=>list.push(h.g.userData.face));if(chosen<0)coins.forEach(c=>c.m.visible&&list.push(c.m));if(chosen<0)held.forEach(g=>g.userData.tap&&list.push(g.children[2]));if(chosen<0)seats.forEach(q=>{q.cards.forEach(o=>list.push(o.g.userData.face));list.push(q.hit,q.pot.children[0]);list.push(q.doll.plate);if(q.doll.body.visible)list.push(q.doll.body)});
  for(const h of ray.intersectObjects(list,false)){
   if(h.object.userData.tap)return {...h.object.userData.tap,chosen};const g=h.object.parent;if(g.userData.tap)return {...g.userData.tap,chosen};
   const s=seats.find(q=>q.hit===h.object||q.pot===g);if(s){if(s.pot===g)return {type:'pot',seat:s.i};const p=s.place;return {type:'row',seat:s.i,t:clamp(Math.round((h.point.z-p.z)/p.s/PZ)+2,0,4)}}
@@ -597,22 +607,22 @@ function hitAt(cx,cy){
 const skin=renderer.domElement,fingers=new Map();let from=null,moved=false;skin.style.touchAction='none';
 skin.addEventListener('pointerdown',e=>{if(e.button>0)return;try{skin.setPointerCapture(e.pointerId)}catch{}fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});if(fingers.size===1){from={x:e.clientX,y:e.clientY,t:performance.now()};moved=false}else moved=true});
 skin.addEventListener('pointermove',e=>{
- const p=fingers.get(e.pointerId);if(!p)return;const x=p.x,y=p.y;if(chosen>=0){p.x=e.clientX;p.y=e.clientY;if(from&&Math.hypot(p.x-from.x,p.y-from.y)>16)moved=true;return}
+ const p=fingers.get(e.pointerId);if(!p)return;const x=p.x,y=p.y;if(chosen>=0||aloft){p.x=e.clientX;p.y=e.clientY;if(from&&Math.hypot(p.x-from.x,p.y-from.y)>16)moved=true;return}
  if(fingers.size===2){const q=[...fingers.values()].find(k=>k!==p),d0=Math.hypot(x-q.x,y-q.y),m0=[(x+q.x)/2,(y+q.y)/2];p.x=e.clientX;p.y=e.clientY;const m1=[(p.x+q.x)/2,(p.y+q.y)/2];if(d0>12)zoomAt(Math.hypot(p.x-q.x,p.y-q.y)/d0,m1[0],m1[1]);shift(m0[0],m0[1],m1[0],m1[1]);return}
  p.x=e.clientX;p.y=e.clientY;if(!moved){if(from&&Math.hypot(p.x-from.x,p.y-from.y)>10)moved=true;else return}
  if(own.zoom>1.02)shift(x,y,p.x,p.y);else orbit(p.x-x,p.y-y)
 });
 const lifted=e=>{const tap=fingers.size===1&&fingers.has(e.pointerId)&&!moved&&from&&performance.now()-from.t<900;fingers.delete(e.pointerId);if(!fingers.size)from=null;if(tap&&e.type==='pointerup'&&opt.onTap)opt.onTap(hitAt(e.clientX,e.clientY))};
 skin.addEventListener('pointerup',lifted);skin.addEventListener('pointercancel',lifted);
-skin.addEventListener('wheel',e=>{e.preventDefault();if(chosen<0)zoomAt(e.deltaY>0?.9:1.11,e.clientX,e.clientY)},{passive:false});
+skin.addEventListener('wheel',e=>{e.preventDefault();if(chosen<0&&!aloft)zoomAt(e.deltaY>0?.9:1.11,e.clientX,e.clientY)},{passive:false});
 /* screen position of a bench row or a card, for the tests and for the little score labels */
-function where(o){const p=o.type==='hand'?hand[o.j].g.position.clone():o.type==='card'?new T.Vector3(seats[o.seat].cards[o.j].goal.x,.05,seats[o.seat].cards[o.j].goal.z):o.type==='circle'?new T.Vector3(...Object.values(at(seats[o.seat].place,1.62,.3,-.81))):new T.Vector3(...Object.values(at(seats[o.seat].place,o.type==='row'?-1.5:0,BH,o.type==='row'?(o.t-2)*PZ:0)));camera.updateMatrixWorld();p.project(camera);const b=renderer.domElement.getBoundingClientRect();return {x:b.left+(p.x+1)/2*b.width,y:b.top+(1-p.y)/2*b.height}}
+function where(o){const p=o.type==='hand'?hand[o.j].g.position.clone():o.type==='laid'?[...held.values()].find(g=>g.userData.tap).position.clone():o.type==='card'?new T.Vector3(seats[o.seat].cards[o.j].goal.x,.05,seats[o.seat].cards[o.j].goal.z):o.type==='circle'?new T.Vector3(...Object.values(at(seats[o.seat].place,1.62,.3,-.81))):new T.Vector3(...Object.values(at(seats[o.seat].place,o.type==='row'?-1.5:0,BH,o.type==='row'?(o.t-2)*PZ:0)));camera.updateMatrixWorld();p.project(camera);const b=renderer.domElement.getBoundingClientRect();return {x:b.left+(p.x+1)/2*b.width,y:b.top+(1-p.y)/2*b.height}}
 
 /* ------------------------------------------------------------------ building and drawing */
 function build(s){
- seats.forEach(leave);hand.forEach(h=>drop(h.g));held.forEach(drop);held.clear();hand=[];cubes.length=0;tweens.length=0;snap=null;n=s.n;me=s.me;seats=Array.from({length:n},(_,i)=>newSeat(i,(s.seats[i].who??i)%5))
+ seats.forEach(leave);hand.forEach(h=>drop(h.g));held.forEach(drop);held.clear();hand=[];aloft=null;cubes.length=0;tweens.length=0;snap=null;n=s.n;me=s.me;seats=Array.from({length:n},(_,i)=>newSeat(i,(s.seats[i].who??i)%5))
 }
-function reset(){faceTex.forEach(t=>t.dispose());faceTex.clear();seats.forEach(leave);hand.forEach(h=>drop(h.g));held.forEach(drop);held.clear();hand=[];seats=[];cubes.length=0;ghosts=[];tweens.length=0;snap=null;n=0;rowFor='';spread=-1;chosen=-1;Object.assign(own,{yaw:0,tilt:0,zoom:1,x:0,z:0});if(opt.onView)opt.onView(false);veilTo=0;veil.visible=false;veil.material.opacity=0;rush=false;coins.forEach(c=>{c.m.visible=false;c.v=-1});tags.forEach(t=>{t.m.visible=false});cubesDirty=true}
+function reset(){faceTex.forEach(t=>t.dispose());faceTex.clear();seats.forEach(leave);hand.forEach(h=>drop(h.g));held.forEach(drop);held.clear();hand=[];aloft=null;seats=[];cubes.length=0;ghosts=[];tweens.length=0;snap=null;n=0;rowFor='';spread=-1;chosen=-1;Object.assign(own,{yaw:0,tilt:0,zoom:1,x:0,z:0});if(opt.onView)opt.onView(false);veilTo=0;veil.visible=false;veil.material.opacity=0;rush=false;coins.forEach(c=>{c.m.visible=false;c.v=-1});tags.forEach(t=>{t.m.visible=false});cubesDirty=true}
 let on=false,raf=0,last=0,slow=0,odd=0,busy=0;
 function wake(){busy=2;if(on&&!raf&&!opt.still)raf=requestAnimationFrame(frame)}
 let seen=0;
@@ -633,7 +643,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden){cancelAnim
 new ResizeObserver(()=>{if(on&&(host.clientWidth!==size.w||host.clientHeight!==size.h))resize()}).observe(host);
 renderer.domElement.addEventListener('webglcontextrestored',()=>{cubesDirty=true;wake()});
 /* for the tests: how many cubes there are, and whether each lies where it belongs */
-function audit(){const c=snap.seats.map(p=>p.cards.length);let bad='';for(const q of cubes){const t=targetOf(q,c);if(!(Math.abs(t.x-q.x)+Math.abs(t.z-q.z)<.02)&&!bad)bad='cube '+q.t+' of seat '+q.seat+' ('+q.zone+' '+q.idx+') is off by '+(Math.abs(t.x-q.x)+Math.abs(t.z-q.z)).toFixed(2)}for(const q of seats)q.cards.forEach((o,j)=>{const t=cardAt(q.place,rel(q.i),j,q.cards.length),p=o.g.position;if(!bad&&Math.abs(t.x-p.x)+Math.abs(t.z-p.z)+Math.abs(t.w-o.g.scale.x)>.02)bad='recipe '+j+' of seat '+q.i+' is off'});for(const q of seats)if(!bad&&(Math.abs(q.g.position.x-q.place.x)+Math.abs(q.g.position.z-q.place.z)+Math.abs(q.pot.position.x-q.home.x)+Math.abs(q.pot.position.z-q.home.z)+Math.abs(q.pot.position.y))>.02)bad='seat '+q.i+' is off';
+function audit(){const c=snap.seats.map(p=>p.cards.length);let bad='';for(const q of cubes){const t=targetOf(q,c);if(!(Math.abs(t.x-q.x)+Math.abs(t.z-q.z)<.02)&&!bad)bad='cube '+q.t+' of seat '+q.seat+' ('+q.zone+' '+q.idx+') is off by '+(Math.abs(t.x-q.x)+Math.abs(t.z-q.z)).toFixed(2)}for(const q of seats)q.cards.forEach((o,j)=>{const t=cardAt(q.place,rel(q.i),j,q.cards.length),p=o.g.position;if(!bad&&!(aloft&&aloft.g===o.g)&&Math.abs(t.x-p.x)+Math.abs(t.z-p.z)+Math.abs(t.w-o.g.scale.x)>.02)bad='recipe '+j+' of seat '+q.i+' is off'});const off=(g,t)=>Math.abs(t.x-g.position.x)+Math.abs(t.y-g.position.y)+Math.abs(t.z-g.position.z)+Math.abs(t.w-g.scale.x)>.03||g.userData.top;if(chosen<0)hand.forEach((h,j)=>{if(!bad&&off(h.g,handAt(j,hand.length)))bad='card '+j+' of the hand is off'});held.forEach(g=>{if(!bad&&g.userData.tap&&!(aloft&&aloft.g===g)&&off(g,resting()))bad='the recipe lying face down is off'});for(const q of seats)if(!bad&&(Math.abs(q.g.position.x-q.place.x)+Math.abs(q.g.position.z-q.place.z)+Math.abs(q.pot.position.x-q.home.x)+Math.abs(q.pot.position.z-q.home.z)+Math.abs(q.pot.position.y))>.02)bad='seat '+q.i+' is off';
  return {cubes:cubes.length,cards:seats.map(s=>s.cards.length),hand:hand.length,held:held.size,bad,up:cubes.filter(c=>c.up&&!c.gone).length,lies:cubes.filter(c=>c.zone==='out'&&c.seat===me&&!c.gone).map(c=>[c.pile?null:c.card,c.spot?c.spot.k:-1,c.t])}}
 /* for the tests: the part of the screen that each seat takes up, workbench and recipes */
 function frameOf(){
@@ -643,6 +653,6 @@ function frameOf(){
   return {rel:rel(q.i),bench,mood:q.doll.mood,face:{l:lo[0]-hh/2,r:lo[0]+hh/2,t:hi[1],b:lo[1]},box:{l:Math.min(...X),r:Math.max(...X),t:Math.min(...Y),b:Math.max(...Y)}}})
 }
 function spotsOf(i){const q=seats[i],o={bench:where({type:'row',seat:i,t:2}),pot:null,name:null},v=(x,y,z)=>{pv.set(x,y,z);pv.project(camera);const b=renderer.domElement.getBoundingClientRect();return {x:b.left+(pv.x+1)/2*b.width,y:b.top+(1-pv.y)/2*b.height}};o.pot=v(q.home.x,.35*q.home.s,q.home.z+.2);q.doll.plate.getWorldPosition(P3);o.name=v(P3.x,P3.y,P3.z);const up=new T.Vector3(0,1,0).applyQuaternion(camera.quaternion).multiplyScalar(q.doll.at.h*.6),dp=q.doll.g.position;o.face=v(dp.x+up.x,.07+up.y,dp.z+up.z);q.cards.forEach((c,j)=>{o['recipe'+j]=where({type:'card',seat:i,j})});return o}
-return {bare:v=>{seats.forEach(q=>[q.g,q.pot,q.doll.g,...q.cards.map(o=>o.g)].forEach(o=>{o.visible=!v}));coins.forEach(c=>{c.m.visible=!v});hand.forEach(h=>{h.g.visible=!v});arrows.forEach(r=>{r.m.visible=!v});tags.forEach(t=>{t.m.visible=!v&&!!t.s});solid.forEach(m=>{m.visible=!v});ghostMesh.visible=ghostEdge.visible=!v;rune.visible=!v},field:k=>field.set(k).then(()=>{host.style.setProperty('--dusk',field.fog);wake()}),ahead:k=>field.load(k),intro,swing:(yaw,pitch,k,lift)=>{const g=solve(view);swing(g,yaw,pitch,g.p.distanceTo(g.t)*k,lift)},audit,frameOf,spotsOf,cast,level:()=>level(true),turned,own,start,stop,skip,sync,setHand,lay,choose,pour,cheer,show,insets,hurry,reset,burst,where,hitAt,faces,resize,busy:()=>tweens.length>0,still:(t=0)=>{hurry();cubesDirty=true;draw(t)},step:(ms,show)=>{clock+=ms;runTweens();runSparks(ms/1000);if(show){cubesDirty=true;draw(clock)}}, // the last two are for the tests
+return {bare:v=>{seats.forEach(q=>[q.g,q.pot,q.doll.g,...q.cards.map(o=>o.g)].forEach(o=>{o.visible=!v}));coins.forEach(c=>{c.m.visible=!v});hand.forEach(h=>{h.g.visible=!v});arrows.forEach(r=>{r.m.visible=!v});tags.forEach(t=>{t.m.visible=!v&&!!t.s});solid.forEach(m=>{m.visible=!v});ghostMesh.visible=ghostEdge.visible=!v;rune.visible=!v},field:k=>field.set(k).then(()=>{host.style.setProperty('--dusk',field.fog);wake()}),ahead:k=>field.load(k),intro,swing:(yaw,pitch,k,lift)=>{const g=solve(view);swing(g,yaw,pitch,g.p.distanceTo(g.t)*k,lift)},audit,frameOf,spotsOf,peek,get aloft(){return !!aloft},cast,level:()=>level(true),turned,own,start,stop,skip,sync,setHand,lay,choose,pour,cheer,show,insets,hurry,reset,burst,where,hitAt,faces,resize,busy:()=>tweens.length>0,still:(t=0)=>{hurry();cubesDirty=true;draw(t)},step:(ms,show)=>{clock+=ms;runTweens();runSparks(ms/1000);if(show){cubesDirty=true;draw(clock)}}, // the last two are for the tests
  get view(){return view},info:()=>({...renderer.info.render,...renderer.info.memory})}
 }

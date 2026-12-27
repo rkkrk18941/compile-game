@@ -31,7 +31,7 @@ function recipe(c,action,sub='',disabled=false){
 const short=c=>`<span class="lc"><b>${String(c.id).padStart(2,'0')}</b>${blank(c)?'アルカナだけ':translated(c.a,'無料')+'<u>→</u>'+translated(c.b,'なし')}<span>${mark(c)}</span></span>`;
 const readSave=()=>{try{const o=JSON.parse(localStorage.getItem(saveKey));return o&&o.ps&&o.n===o.ps.length?o:null}catch{return null}};
 function storeGame(){if(N)return;try{localStorage.setItem(saveKey,JSON.stringify(g))}catch{if(!warned){warned=true;notice('この端末では自動保存できません')}}}
-function main(html,reset=false){$('main').innerHTML=html;$('brand').textContent=g?(g.series?'第'+g.series.number+'戦 · '+g.series.goal+'勝先取　R'+g.round:'第 '+g.round+' ラウンド'):'✦　PLAYROOM　✦';if(reset)window.scrollTo(0,0);
+function main(html,reset=false){$('main').innerHTML=html;$('brand').innerHTML=g?g.series?'第'+g.series.number+'戦　R'+g.round+'<i>'+g.series.goal+'勝先取</i>':'第 '+g.round+' ラウンド':'✦ PLAYROOM ✦';if(reset)window.scrollTo(0,0);
  const t=document.querySelector('.hud .tally');if(t&&getComputedStyle(t).position==='absolute'){t.style.left=Math.round($('brand').getBoundingClientRect().right)+12+'px';t.style.right=Math.round(innerWidth-$('everyone').getBoundingClientRect().left)+12+'px'} // on a flat screen the wins stand in the line of the header
  const w=document.querySelector('.tally');if(w&&[...w.querySelectorAll('b')].some(b=>b.scrollWidth>b.clientWidth))w.classList.add('tight')} // a long name needs the room of the stars: ★2 instead of ★★☆
 function modal(html,wide=false){
@@ -60,19 +60,36 @@ function tally(){
  const s=g&&g.series;if(!s)return '';const v=N?N.me:shown,stars=g.n<3||g.n<4&&s.goal<6||g.n<5&&s.goal<4,id=i=>g.ps[i].id??i;
  return '<div class="tally" role="status" aria-label="勝利数">'+g.ps.map((_,i)=>i).sort((a,b)=>id(a)-id(b)).map(i=>{const p=g.ps[i],w=s.wins[i];return `<span class="c${tone(p)}${i===v?' me':''}${w>=s.goal?' gold':w===s.goal-1?' near':''}"><b>${nick(p)}</b><i title="${w}勝" data-n="★${w}">${stars?'★'.repeat(Math.min(w,s.goal))+'<s>'+'★'.repeat(Math.max(0,s.goal-w))+'</s>':'★'+w}</i></span>`}).join('')+'</div>'
 }
-/* the places, see fields.js. 'auto' = another one for every game; each comes up once before one comes back */
-const PLACES=[['atelier','魔女の工房'],['forest','月夜の森'],['tower','星見の塔'],['grave','かぼちゃの墓場'],['lava','溶岩の洞窟'],['ice','氷の湖'],['sea','海の底']],placeKey='playroom.ww.places';
+/* The places, see fields.js. cfg.field is what this person wants: a place, or 'auto' = another one for every game, where each comes up once
+   before one comes back. Everybody chooses for their own screen; with friends, all who leave it at 'auto' see the same one. */
+const PLACES=[['sakura','夜桜の庭'],['candy','お菓子の家'],['cloud','雲の上'],['desert','砂漠の遺跡'],['clock','からくり時計塔'],['atelier','魔女の工房'],['forest','月夜の森'],['tower','星見の塔'],['grave','かぼちゃの墓場'],['lava','溶岩の洞窟'],['ice','氷の湖'],['sea','海の底']],NEWER=5,placeKey='playroom.ww.places.2',hereKey='playroom.ww.here';
 const isPlace=id=>PLACES.some(p=>p[0]===id),placeName=id=>(PLACES.find(p=>p[0]===id)||['','一戦ごとに変わる'])[1];
-function placeBag(){let b=[];try{b=JSON.parse(localStorage.getItem(placeKey))}catch{}b=(Array.isArray(b)?b:[]).filter(isPlace);if(b.length<2)b=b.concat(shuffle(PLACES.map(p=>p[0]).filter(x=>x!==b[0])));try{localStorage.setItem(placeKey,JSON.stringify(b))}catch{}return b}
+const stored=(k,v)=>{try{if(v===undefined)return JSON.parse(localStorage.getItem(k));localStorage.setItem(k,JSON.stringify(v))}catch{}return null};
+function placeBag(){const ids=PLACES.map(p=>p[0]);let b=stored(placeKey);b=Array.isArray(b)?b.filter(isPlace):shuffle(ids.slice(0,NEWER)).concat(shuffle(ids.slice(NEWER)));if(b.length<2)b=b.concat(shuffle(ids.filter(x=>x!==b[0])));stored(placeKey,b);return b}
 const nextPlace=want=>isPlace(want)?want:placeBag()[0];
-function takePlace(want){if(isPlace(want))return want;const b=placeBag(),id=b.shift();try{localStorage.setItem(placeKey,JSON.stringify(b))}catch{}return id}
-const placeField=value=>`<div class="field"><b>フィールド</b>${btn('places',placeName(value)+'　›','where')}</div>`;
+function takePlace(want){if(isPlace(want))return want;const b=placeBag(),id=b.shift();stored(placeKey,b);return id}
+let here='';                                     // the place that is up on this screen
+/* where a game is shown on this screen: the place this person always wants, the one picked during this very game, or the game's own.
+   no = which game of the room it is */
+function placeFor(id,no){const h=N&&stored(hereKey);return isPlace(cfg.field)?cfg.field:h&&h.game===N.code+':'+no&&isPlace(h.id)?h.id:id}
+function movePlace(id){ // during a game
+ if(isPlace(cfg.field)){cfg.field=id;keep()}stored(placeKey,placeBag().filter(x=>x!==id));if(N)stored(hereKey,{game:N.code+':'+N.games,id});else g.field=id;
+ if(id!==here){goTo(id);cue('arrive-'+id)}
+}
+const placeField=value=>`<div class="field"><b>背景</b>${btn('places',placeName(value)+'　›','where')}</div>`;
 /* whether what a recipe has made may go into the next recipe, as the printed rules have it. The page starts without that: see plans() in engine.js */
 const chainField=(key,value)=>`<div class="field"><b>できた素材</b><div class="seg">${[[0,'渡すだけ'],[1,'材料にも使う']].map(([k,t])=>btn(key+':'+k,t,+!!value===k?'sel':'')).join('')}</div></div>`;
 const chainNote=value=>value?'次のカードの材料にも使えます。原作のルールです。':'次のカードの材料には使えません（原作では使えます）。';
-const placeMenu=(value,auto)=>modal('<h2>フィールドを選ぶ</h2><div class="placelist">'+(auto?btn('place:auto','<span class="any">'+PLACES.slice(0,4).map(([id])=>'<i style="background-image:url(field/'+id+'-view.webp)"></i>').join('')+'</span><b>一戦ごとに変わる</b>',isPlace(value)?'':'sel'):'')+PLACES.map(([id,t])=>btn('place:'+id,'<img src="field/'+id+'-view.webp" alt="" width="320" height="200"><b>'+t+'</b>',id===value?'sel':'')).join('')+'</div>',true);
+function placeMenu(){
+ const fixed=isPlace(cfg.field),value=g?here:cfg.field,view=id=>'field/'+id+'-view.webp';
+ modal('<h2>背景を選ぶ</h2>'+(N||g?'<p class="prompt">自分の画面だけ変わります。</p>':'')
+ +(g?`<div class="field stay"><b>次の対戦では</b><div class="seg">${btn('placestay:0','また変わる',fixed?'':'sel')}${btn('placestay:1','このまま',fixed?'sel':'')}</div></div>`:'')
+ +'<div class="placelist">'+(g?'':btn('place:auto','<span class="any">'+PLACES.slice(0,4).map(([id])=>'<i style="background-image:url('+view(id)+')"></i>').join('')+'</span><b>一戦ごとに変わる</b>',fixed?'':'sel'))
+ +PLACES.map(([id,t])=>btn('place:'+id,'<img src="'+view(id)+'" alt="" width="320" height="200" loading="lazy"><b>'+t+'</b>',id===value?'sel':'')).join('')+'</div>',true)
+}
 /* put the table there. The pictures may take a moment on a slow line: then it starts without them */
 function goTo(id){
+ here=nextPlace(id);
  document.body.style.setProperty('--place','url('+new URL('field/'+nextPlace(id)+'-view.webp',location.href)+')');
  return table&&id?Promise.race([table.field(id),new Promise(r=>setTimeout(r,2500))]).catch(()=>{}):null
 }
@@ -131,7 +148,7 @@ function castMenu(i){modal('<h2>'+(cfg.names[i]||(cfg.h>1?(i+1)+'人目':'あな
 let table=null,flat=false,loading=null;
 function wantTable(){
  if(table||flat||loading)return loading;
- return loading=import('./scene.js?v='+VER).then(m=>m.createTable($('stage'),{onTap:tapped,onScore:scored,face:CAST.canvas,cast:casting(),onView:v=>{$('level').hidden=!v},still:window.WW_STILL})).then(t=>{table=t;loading=null;goTo(g?g.field:nextPlace(cfg.field))},e=>{console.warn('3D table not available',e);flat=true;loading=null})
+ return loading=import('./scene.js?v='+VER).then(m=>m.createTable($('stage'),{onTap:tapped,onScore:scored,face:CAST.canvas,cast:casting(),onView:v=>{$('level').hidden=!v},still:window.WW_STILL})).then(t=>{table=t;loading=null;goTo(g?placeFor(g.field):nextPlace(cfg.field))},e=>{console.warn('3D table not available',e);flat=true;loading=null})
 }
 CAST.listen(()=>{if(table)table.faces()});
 function stage(on){if(on&&table&&!document.body.classList.contains('t3'))window.scrollTo(0,0);document.body.classList.toggle('t3',!!(on&&table));$('stage').hidden=!(on&&table);if(!table)return;if(on)table.start();else{table.stop();table.reset()}}
@@ -152,6 +169,7 @@ function ask(what,i,o={},G=g){
 const now=()=>g.ps[g.i],right=()=>target(g,g.i),left=()=>g.ps[(g.i+g.n-1)%g.n],arcane=p=>!!(p.extra||p.brewer||sum(p.pending));
 const labels={dare:'公開前の追加効果',witch:'魔女を選ぶ',force:'作業台に3個追加',pick:'レシピを1枚選ぶ',arc:'アルカナを使う',brew:'素材を調合する',gift:'魔法陣へ移す',result:'鍋の受け渡し'};
 let run=0,busy=false,hint=null,sel=null,look=null,shown=0,pickup=null,armed=0;
+let raised=null;                                 // the recipe on the table that is held up for a closer look: 'laid' = the one lying face down, a number = one in play
 const calm=()=>!!window.WW_STILL||matchMedia('(prefers-reduced-motion: reduce)').matches,wait=ms=>new Promise(r=>setTimeout(r,calm()?0:ms));
 /* time to read something. A tap goes on at once */
 let hasten=null;const read=ms=>new Promise(r=>{const go=()=>{clearTimeout(t);if(hasten===go)hasten=null;r()},t=setTimeout(go,window.WW_STILL?0:ms);hasten=go});
@@ -159,8 +177,8 @@ function begin(){closeDialog();g=create(cfg.n,cfg.h,cfg.advanced,cfg.goal,null,n
 async function enter(){ // from the title screen into a game
  g.ps.forEach((p,i)=>{if(p.who===undefined)p.who=i});if(casting())CAST.all(g.ps.map(p=>p.who));if(table)table.cast(casting());
  if(loading){const r=++run;main('<div class="pass paper"><h2>卓を用意しています…</h2></div>',true);await loading;if(r!==run||!g)return}
- {const r=++run,t=setTimeout(()=>{if(r===run)main('<div class="pass paper"><h2>卓を用意しています…</h2></div>',true)},400);await goTo(g.field||(g.field=takePlace(cfg.field)));clearTimeout(t);if(r!==run||!g)return}
- stage(true);hint={instant:true};undo=[];sel=look=pickup=null;busy=false;bulk=null;
+ {const r=++run,t=setTimeout(()=>{if(r===run)main('<div class="pass paper"><h2>卓を用意しています…</h2></div>',true)},400);await goTo(placeFor(g.field||(g.field=takePlace(cfg.field))));clearTimeout(t);if(r!==run||!g)return}
+ stage(true);hint={instant:true};undo=[];sel=look=pickup=raised=null;busy=false;bulk=null;
  if(g.phase){
   if(g.phase==='result'&&!g.win.length)return nextRound(); // the page was closed while the cauldrons were on their way
   if(['arc','brew','gift'].includes(g.phase))g.queue=byNumber().filter(i=>i!==g.i&&!g.ps[i].done);
@@ -171,7 +189,7 @@ async function enter(){ // from the title screen into a game
 }
 const byNumber=()=>g.ps.map((_,i)=>i).sort((i,j)=>g.ps[i].picked.id-g.ps[j].picked.id||i-j);
 function phase(name){
- g.phase=name;g.queue=name==='brew'?byNumber():g.ps.map((_,i)=>i).sort((i,j)=>g.ps[i].cpu-g.ps[j].cpu||i-j);sel=look=pickup=null; // nobody waits for a CPU to choose
+ g.phase=name;g.queue=name==='brew'?byNumber():g.ps.map((_,i)=>i).sort((i,j)=>g.ps[i].cpu-g.ps[j].cpu||i-j);sel=look=pickup=raised=null; // nobody waits for a CPU to choose
  if(name==='pick')prepare();
  return advance()
 }
@@ -190,7 +208,7 @@ async function advance(){
   if(s==='pick'){
    let a=think[i]||ask('pick',i);
    if(a.then){busy=true;const t=setTimeout(()=>{if(!gone())thinking()},180);a=await a;clearTimeout(t);if(gone())return}
-   if(a.redraw){redraw(g,p);a=await ask('pick',i,{noRedraw:true});if(gone())return}
+   if(a.redraw){redraw(g,p);a=await (think[i]=ask('pick',i,{noRedraw:true}));if(gone())return}
    if(a.random){p.random=true;const j=Math.floor(Math.random()*p.hand.length),f=a.order&&a.order.find(x=>x>>1===p.hand[j].id);selectCard(p,j,!!(f&1));power(p,0,ask('dare',i))}
    else selectCard(p,Math.max(0,p.hand.findIndex(c=>c.id===a.id)),a.flip)
   }
@@ -337,7 +355,7 @@ function fit(){
 addEventListener('resize',()=>{if(!table||!document.body.classList.contains('t3')||!document.querySelector('.panel'))return;if(g&&!busy&&g.phase==='result'&&!g.mask)render();else fit();table.resize()});
 const head=(t,s='')=>`<div class="sectionhead"><h2>${t}</h2><small>${s}</small></div>`;
 const say=(t,html='',s='')=>hud('',head(t,s)+html,'quiet');
-const thinking=()=>say('CPUが考えています…','<p>ほかの魔女がレシピを選んでいます。</p>');
+const thinking=()=>{const i=lastLaid();say('CPUが考えています…',(g.h<2&&i>=0?laidRow(g.ps[i].picked):'')+'<div class="wait"><p>ほかの魔女がレシピを選んでいます。</p>'+(i>=0?btn('back','手札に戻す'):'')+'</div>')};
 function opened(){table.show('home');say('いっせいに公開','<p class="order">'+g.ps.slice().sort((a,b)=>a.picked.id-b.picked.id).map(p=>`<span><b>${String(p.picked.id).padStart(2,'0')}</b>${p.name}</span>`).join('')+'</p>','番号の小さい順に進みます')}
 /* the two neighbours in words: what comes in, and what the other side can take */
 const tight=(n,t)=>n<=(t<2?1:2),nick=p=>p.name.replace('プレイヤー','P');
@@ -357,7 +375,7 @@ function outcome(){
 }
 const fires=(p,c)=>c.marks.map((m,i)=>Math.floor((p.count[i]+m)/2)>Math.floor(p.count[i]/2)?i:-1).filter(i=>i>=0);
 function render3(){
- storeGame();const s=g.phase,p=now();
+ storeGame();const s=g.phase,p=now();if(raised==='laid'&&(!['pick','dare'].includes(s)||!p.picked)||raised>=0&&!p.cards[raised]||g.mask||look!==null||s==='result')raised=null;if(raised===null)table.peek(null);
  if(s==='witch'&&!g.mask){stage(false);main(N&&!mine()?'<div class="pass paper">'+waitBody()+'</div>':witchScreen(p),true);return}
  stage(true);
  if(g.mask){table.setHand(null,{instant:true});main('<div class="hud quiet">'+tally()+'</div>'+maskScreen(p,s));return}
@@ -366,10 +384,11 @@ function render3(){
   table.setHand(null);if(look===null){hud(outcome(),g.win.length?resultBody():roundBody(),'end');table.show('home')}else{hud('',look==='all'?allBody():seatBody(look,null),'looking');table.show(look==='all'?'all':'seat',{seat:look})}return
  }
  const o=AI.outlook(g,v);let html='',view=['home',{hand:s==='pick'}];
- if(s==='pick'&&p.random&&!sel)sel={j:0,flip:false};
- table.setHand(s==='pick'?p.hand.map(c=>({key:keyOf(c,v),c})):null,{keep:p.picked?keyOf(p.picked,v):null,sel:sel&&look===null?sel.j:-1});
+ if(s==='pick'&&p.random&&!p.picked&&!sel)sel={j:0,flip:false};
+ table.setHand(s==='pick'?p.hand.map(c=>({key:keyOf(c,v),c})):null,{keep:p.picked?keyOf(p.picked,v):null,sel:sel&&look===null?sel.j:-1});if(['pick','dare'].includes(s)&&p.picked)table.lay(keyOf(p.picked,v),p.picked);
  if(look==='all'){html=allBody();view=['all',{}]}
  else if(look!==null){html=seatBody(look,o);view=['seat',{seat:look}]}
+ else if(raised!==null)html=raisedBody(p);
  else if(N&&!mine())html=waitBody();
  else if(s==='force')html=head('素材を3個取る','制御不能のちから')+'<p>同じ種類を3個。入りきらない分は左隣の得点です。</p>'+choices('force');
  else if(s==='pick'&&sel){
@@ -388,7 +407,25 @@ function render3(){
  }
  else if(s==='gift')html=head('魔法陣へ移す','よろず魔女')+'<p>鍋に全種類がそろいました。1個を得点にできます。</p>'+choices('gift')+'<div class="actions">'+btn('gift:-1','使わずに渡す')+'</div>';
  hud(look===null?chips(o):'',html,look===null?'':'looking');table.show(...view);
- if(sel&&s==='pick'&&look===null)table.choose(sel.j,sel.flip?rotate(p.hand[sel.j]):p.hand[sel.j])
+ if(sel&&s==='pick'&&look===null)table.choose(sel.j,sel.flip?rotate(p.hand[sel.j]):p.hand[sel.j]);
+ if(raised!==null)table.peek(raised==='laid'?{key:keyOf(p.picked,v)}:{seat:v,j:raised})
+}
+/* ---- a decision that has been made. While somebody else is still deciding it can be looked at and taken back: the recipe goes from the
+   table into the hand again, a finished turn is opened again. A recipe drawn at random stays, or one could draw until it fits. */
+const laidRow=c=>table&&N?btn('raise:laid','<small>伏せたカード</small>'+short(c)+'<u>見る ›</u>','laid'):'<div class="laid"><small>伏せたカード</small>'+short(c)+'</div>';
+function canBack(){ // with friends
+ if(!N||N.half||mine()||!N.todo.some(i=>i!==N.me))return false;const p=g.ps[N.me],s=g.phase;return s==='pick'?!!p.picked&&!p.random:s==='witch'||s==='brew'&&!!p.done
+}
+/* on one device: who has just put a recipe down, if there is still somebody to choose. -1 = nobody */
+function lastLaid(){let k=-1;if(!N&&g&&g.phase==='pick')g.ps.forEach((p,i)=>{if(!p.cpu&&p.picked&&(g.ps[g.i].cpu||i<g.i))k=i});return k<0||g.ps[k].random?-1:k}
+function comeBack(){
+ if(N)return canBack()&&!busy?askBack():undefined;const i=lastLaid();if(i<0)return;
+ run++;busy=false;WW.takeBack(g.ps[i]);const free=g.ps.map((_,k)=>k).filter(k=>k!==i&&!g.ps[k].picked);g.queue=free.sort((a,b)=>g.ps[a].cpu-g.ps[b].cpu||a-b);g.i=i;g.seen=undefined;g.mask=g.h>1;sel=look=raised=null;cue('card');return render(true)
+}
+/* the panel for a recipe that is held up */
+function raisedBody(p){
+ const laid=raised==='laid',c=laid?p.picked:p.cards[raised],f=laid?fires(p,c):[],free=g.phase==='pick'&&!c.used;
+ return head('<b class="no">'+noOf(c)+'</b>'+(laid?'伏せたカード':'場のカード'),f.length?'公開で発動 '+f.map(i=>sym(i+5)).join(''):'')+`<p>${blank(c)?'調合はできません。3種のアルカナを2個ずつ得ます。':laid||free?plans(p,c).length?'今の作業台の素材で使えます。':'今は素材が足りません。':c.used?'このラウンドは、もう使いました。':'このラウンドは使いませんでした。'}</p><div class="actions">${btn('lower','とじる')}${laid&&canBack()?btn('back','手札に戻す','primary'):''}</div>`
 }
 /* the last decision of a turn: pressed twice, on the same spot, so that the table stays in view */
 const sendButton=()=>btn('finish',armed?'もう一度押して確定':nick(right())+'に渡す　›','primary'+(armed?' armed':''));
@@ -474,7 +511,7 @@ function seatBody(i,o){
  h+=`<div class="who2">${portrait(p.k)}<div><b>${talent(p)}</b> ${arcLine(p)}<br><small>${powers[p.k][2]}</small></div></div>`;
  return h
 }
-const allBody=()=>head('全員の場',btn('menu',N?'部屋を出る':'中断','small')+btn('look:-1','もどる','small'))+'<p class="tip">鍋は、上から順に下の人へ渡します。いちばん下の人は、いちばん上の人へ。</p>'+g.ps.map((p,i)=>`<button type="button" class="seatrow c${tone(p)}" data-a="look:${i===viewer()?-1:i}">${face(p)}<b>${p.name}</b><span>${talent(p)}</span>${arcLine(p)}<i>✧${sum(p.circle)}</i></button>`).join('')+placeField(g.field);
+const allBody=()=>head('全員の場',btn('menu',N?'部屋を出る':'中断','small')+btn('look:-1','もどる','small'))+'<p class="tip">鍋は、上から順に下の人へ渡します。いちばん下の人は、いちばん上の人へ。</p>'+g.ps.map((p,i)=>`<button type="button" class="seatrow c${tone(p)}" data-a="look:${i===viewer()?-1:i}">${face(p)}<b>${p.name}</b><span>${talent(p)}</span>${arcLine(p)}<i>✧${sum(p.circle)}</i></button>`).join('');
 function resultBody(){
  return head(headingWin(),filmed()?btn('movie','▶ ムービー','small'):'')+WWRank.summary(g)+`<div class="lines">${g.ship.map((x,i)=>{const p=g.ps[i];return `<div class="res c${tone(p)}"><b>${nick(p)}<small>→ ${nick(target(g,i))}</small></b><span>${pieces(x.sent,'空の鍋')}</span><strong>${sum(p.bonus)?'＋'+sum(p.bonus):''}</strong><i>✧${sum(p.circle)}</i></div>`}).join('')}</div><p class="tip">得点 → 種類の多さ → 作業台の少なさの順で比べます。</p>
  <div class="actions">${N?endButtons():btn('menu','タイトル')+btn('again',againText(),'primary')}</div>`
@@ -482,16 +519,19 @@ function resultBody(){
 function scored(i,n){const q=table.where({type:'circle',seat:i}),e=document.createElement('div');e.className='plus';e.textContent='＋'+n;e.style.left=q.x+'px';e.style.top=q.y+'px';$('stage').append(e);setTimeout(()=>e.remove(),1500);cue('score')}
 function tapped(t){
  if(!g||!$('shroud').hidden||g.mask)return;
+ if(raised!==null)return dispatch('lower');
  if(busy){table.skip();if(hasten)hasten();return}
  const v=viewer(),s=g.phase,p=now();
  if(s==='pick'&&t.type==='hand'){if(N&&!mine())return;if(sel&&sel.j===t.j)return canTurn(p,p.hand[t.j])?dispatch('turn'):undefined;sel={j:t.j,flip:false};look=null;cue('card');return render()}
  if(sel){if(!p.random)dispatch('unpick');return}
  if(t.type==='hand')return;
+ if(t.type==='laid')return dispatch('raise:laid');
  if(t.type==='coin')return dispatch('power');
  if(armed)disarm();
  if(t.type==='none'){if(look!==null){look=null;render()}return}
  if(t.seat!==v){look=look===t.seat?null:t.seat;return render()}
  if(look!==null){look=null;return render()}
+ if(t.type==='card'&&s!=='result'&&(s!=='brew'||N&&!mine()))return dispatch('raise:'+t.j);
  if(s==='brew'&&t.type==='card')return dispatch('use:'+t.j);
  if(s==='brew'&&t.type==='row'&&pickup)return kindFromRow(t.t);
  if(s==='arc'&&t.type==='row'&&p.s[t.t]){if(p.pending[1])return dispatch('arc:1:'+t.t);if(p.brewer)return dispatch('arc:3:'+t.t)}
@@ -506,7 +546,7 @@ function disarm(){clearTimeout(calmDown);if(!armed)return;armed=0;const b=docume
 
 /* ------------------------------------------------------------------ screens both tables share */
 const oneOf=(p,cls,t)=>`<div class="${cls} c${tone(p)}">${face(p)}<b>${p.name}</b>${t}</div>`;
-function maskScreen(p,s){const L=left(),R=right();return `<div class="pass paper"><small>次のプレイヤー</small><h2>${p.name}さんに交代</h2><div class="trio">${L===R?oneOf(L,'side',GIVER+TAKER)+'<u>⇄</u>'+oneOf(p,'mid',''):oneOf(L,'side',GIVER)+'<u>→</u>'+oneOf(p,'mid','')+'<u>→</u>'+oneOf(R,'side',TAKER)}</div><p>${labels[s]}番です。<br>本人だけが画面を見てください。</p>${btn('unmask','手番を始める','primary full')}</div>`}
+function maskScreen(p,s){const L=left(),R=right();return `<div class="pass paper"><small>次のプレイヤー</small><h2>${p.name}さんに交代</h2><div class="trio">${L===R?oneOf(L,'side',GIVER+TAKER)+'<u>⇄</u>'+oneOf(p,'mid',''):oneOf(L,'side',GIVER)+'<u>→</u>'+oneOf(p,'mid','')+'<u>→</u>'+oneOf(R,'side',TAKER)}</div><p>${labels[s]}番です。<br>本人だけが画面を見てください。</p>${btn('unmask','手番を始める','primary full')}${lastLaid()>=0?btn('back',g.ps[lastLaid()].name+'さんに戻って選び直す','text'):''}</div>`}
 // Use the same starting stock, arcana and capacity as the actual first turn.
 function openingCard(k){
  const witch={cards:[],count:[0,0,0]};setup(witch,k);
@@ -530,9 +570,9 @@ let resultSpoken=false;
 /* a new game: in over the ground of the place, with its name and the new seating. A tap goes straight to the table */
 async function arrive(){
  const r=run,e=document.createElement('div'),i=viewer();if(N)N.arrived=N.games;else g.arrived=true;WWMusic.speak(g.ps[i].who,'start');if(!table||calm()||document.hidden)return;
- e.id='arrive';e.innerHTML='<small>'+(g.series?'第'+g.series.number+'戦':'')+'</small><b>'+placeName(g.field)+'</b><p>'+Array.from({length:g.n},(_,k)=>g.ps[(i+g.n-1+k)%g.n]).map(p=>'<span class="c'+tone(p)+(p===g.ps[i]?' me':'')+'">'+nick(p)+'</span>').join('<u>→</u>')+'</p>';
- document.body.append(e);document.body.classList.add('arriving');busy=true;cue('arrive-'+g.field);table.intro();await read(2300);
- document.body.classList.remove('arriving');e.classList.add('gone');setTimeout(()=>e.remove(),600);if(r!==run||!g)return;busy=false;render();setTimeout(()=>{if(table&&g)table.ahead(g.next||nextPlace(cfg.field))},4000)
+ e.id='arrive';e.innerHTML='<small>'+(g.series?'第'+g.series.number+'戦':'')+'</small><b>'+placeName(here)+'</b><p>'+Array.from({length:g.n},(_,k)=>g.ps[(i+g.n-1+k)%g.n]).map(p=>'<span class="c'+tone(p)+(p===g.ps[i]?' me':'')+'">'+nick(p)+'</span>').join('<u>→</u>')+'</p>';
+ document.body.append(e);document.body.classList.add('arriving');busy=true;cue('arrive-'+here);table.intro();await read(2300);
+ document.body.classList.remove('arriving');e.classList.add('gone');setTimeout(()=>e.remove(),600);if(r!==run||!g)return;busy=false;render();setTimeout(()=>{if(table&&g&&!isPlace(cfg.field))table.ahead(g.next||nextPlace())},4000)
 }
 function render(reset=false){
  WWRank.record(g,casting());
@@ -633,7 +673,7 @@ async function bulkOn(pause){
 }
 const dismiss=closeDialog;
 function complete(){
- const p=now();pickup=null;collect(p);hint={kind:'collect'};
+ const p=now();pickup=null;if(N)N.kept={step:N.step,games:N.games,p:copy(p),undo:undo.slice()};collect(p);hint={kind:'collect'};
  if(p.k===7&&p.pot.every(Boolean)){g.phase='gift';return render(true)}
  if(table)table.sync(snapshot(),{kind:'collect'});return advance()
 }
@@ -641,7 +681,7 @@ function endArc(p){ // straight on to the brewing; 戻す leads back as long as 
  checkpoint();p.pending=[0,0,0];p.raven=0;p.extra=false;p.brewer=0;if(g.phase==='dare')return advance();g.phase='brew';sel=look=null;return render(true)
 }
 function played(p){
- if(table)table.setHand(null,{keep:keyOf(p.picked,g.i)});if(!p.random||g.phase==='dare')return advance();
+ if(table&&!N){const k=keyOf(p.picked,g.i);if(g.h>1)table.setHand(null,{instant:true});else{table.setHand(null,{keep:k});table.lay(k,p.picked)}}if(!p.random||g.phase==='dare')return advance();
  g.phase='dare';p.extra=true;p.log=[];undo=[];return render(true) // the daredevil's extra effect comes before the recipes are opened
 }
 function dispatch(key){
@@ -653,8 +693,11 @@ function dispatch(key){
  if(a==='music')return WWMusic.open();
  if(a==='showcast'){cfg.cast=!!j;if(!j)WWMusic.quiet();return home()}
  if(a==='pickcast')WWMusic.speak(t,'select');
- if(a==='places')return placeMenu(g?g.field:N?N.field:cfg.field,!g);
- if(a==='place'&&g){closeDialog();g.field=x;goTo(x);return render()} // during a game: only on this screen
+ if(a==='places')return placeMenu();
+ if(a==='place'&&g){closeDialog();return movePlace(x)}
+ if(a==='placestay'&&g){cfg.field=j?here:'auto';keep();const y=$('dialog').scrollTop;placeMenu();$('dialog').scrollTop=y;return}
+ if(a==='place'){cfg.field=x;keep();closeDialog();if(N)lobby();else home();return goTo(nextPlace(x))}
+ if(a==='back')return comeBack();
  if(onlineDo(a,x,j,t))return;
  if(a==='guide')return modal($('guide').innerHTML,true);
  if(a==='audio'){
@@ -664,7 +707,6 @@ function dispatch(key){
  if(a==='h'){cfg.h=j;return home()}
  if(a==='adv'){cfg.advanced=!!j;return home()}
  if(a==='chain'){cfg.chain=!!j;return home()}
- if(a==='place'){cfg.field=x;closeDialog();home();return goTo(nextPlace(x))}
  if(a==='mode'){cfg.mode=j;return home()}
  if(a==='level'){cfg.level=j;return home()}
  if(a==='cast')return castMenu(j);
@@ -685,6 +727,8 @@ function dispatch(key){
  if(a==='unmask'){g.mask=false;return render(true)}
  if(a==='all'){if(!table)return details();if(g.mask||g.phase==='witch')return;sel=null;look=look==='all'?null:'all';return render()}
  if(a==='look'){look=j<0||look===j?null:j;if(!p.random)sel=null;return render()}
+ if(a==='raise'){if(!table||g.mask)return;raised=x==='laid'?x:j;look=null;cue('card');return render()}
+ if(a==='lower'){raised=null;return render()}
  if(a==='power')return modal('<h2>'+talent(p)+'</h2>'+portrait(p.k)+'<p>'+powers[p.k][2]+'</p><h3>アルカナの累計</h3>'+arcLine(p)+'<p>左から秘薬・カラス・魔術書。偶数に届くか、またぐと使えます。</p>');
  if(armed&&a!=='finish'&&a!=='send')disarm();
  if(a==='witch'){setup(p,j);return advance()}
@@ -733,7 +777,7 @@ function dispatch(key){
 }
 document.addEventListener('click',e=>{
  const b=e.target.closest('button[data-a]');
- if(hasten&&!(b&&/^(audio|music|guide)/.test(b.dataset.a)))hasten();
+ if(hasten&&!(b&&/^(audio|music|guide|place)/.test(b.dataset.a)))hasten();
  if(e.target===$('shroud'))return dismiss();
  if(!b||b.disabled||(!$('shroud').hidden&&!$('dialog').contains(b)))return;
  dispatch(b.dataset.a)

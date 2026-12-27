@@ -132,9 +132,14 @@
  }
  function force(g,i,t){let v=zero();v[t]=3;g.ps[i].forced=t;insert(g.ps[i],g.ps[(i+g.n-1)%g.n],v)}
  function redraw(g,p){g.discard.push(...p.hand.splice(0));deal(g,p);p.hand.forEach(c=>c.seen|=1<<g.ps.indexOf(p));p.spent=true}
- function selectCard(p,j,flip=false){const c=p.hand.splice(j,1)[0];p.picked=flip&&canTurn(p,c)?rotate(c):c}
+ function selectCard(p,j,flip=false){const c=p.hand.splice(j,1)[0];c.at=j;p.picked=flip&&canTurn(p,c)?rotate(c):c}
+ /* the recipe that lies face down goes back into the hand, to its old place and the way up it had there */
+ function takeBack(p){
+  if(!p.picked)return false;const {at,...c}=p.picked.flip?rotate(p.picked):p.picked;
+  p.picked=null;p.hand.splice(Math.min(at??9,p.hand.length),0,c);return true
+ }
  function reveal(p){
-  const c=p.picked;p.cards.push(c);
+  const c=p.picked;delete c.at;p.cards.push(c);
   p.pending=c.marks.map((m,i)=>Math.floor((p.count[i]+m)/2)-Math.floor(p.count[i]/2));
   p.count=add(p.count,c.marks);p.brewer=p.k===10?c.marks[0]:0;p.extra=false;
  }
@@ -177,5 +182,5 @@
  }
  const spell=parse('WW:',-9),all=[0,1,2,3,4],target=(g,i)=>g.ps[(i+1)%g.n];
  return {types,letters,cap,arc,powers,list,deck,spell,all,zero,sum,diff,add,choose,copy,shuffle,parse,rotate,blank,canTurn,options,expand,lay,plans,use,
-  seriesGoal,finished,seating,create,setup,deal,fresh,insert,force,redraw,selectCard,reveal,power,collect,score,compare,settle,pass,target}
+  seriesGoal,finished,seating,create,setup,deal,fresh,insert,force,redraw,selectCard,takeBack,reveal,power,collect,score,compare,settle,pass,target}
 });

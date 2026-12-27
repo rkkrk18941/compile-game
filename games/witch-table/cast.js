@@ -39,7 +39,21 @@ const WWCAST=(()=>{
   return wait.get(id)
  }
  const tag=(k,m='normal',cls='')=>{const id=k+':'+m,r=ready.get(id);if(!r)load(k,m);return `<img class="face ${cls}" data-face="${id}" src="${r?r.url:BLANK}" alt="" draggable="false">`};
- const canvas=(k,m)=>{const r=ready.get(k+':'+m);if(!r)load(k,m);return r?r.canvas:null};
+ // A fine parchment edge keeps small playing pieces legible against the dark tabletop.
+ // Keep the gallery, selector and victory art at their original resolution.
+ const canvas=(k,m)=>{
+  const r=ready.get(k+':'+m);
+  if(!r){load(k,m);return null}
+  if(!r.piece){
+   const c=document.createElement('canvas'),x=c.getContext('2d'),edge=6;
+   c.width=c.height=SIZE;
+   const stamp=(dx,dy)=>x.drawImage(r.canvas,edge+dx,edge+dy,SIZE-2*edge,SIZE-2*edge);
+   for(let n=0;n<12;n++){const a=n*Math.PI/6;stamp(5*Math.cos(a),5*Math.sin(a))}
+   x.globalCompositeOperation='source-in';x.fillStyle='#ffdfa1';x.fillRect(0,0,SIZE,SIZE);
+   x.globalCompositeOperation='source-over';stamp(0,0);r.piece=c
+  }
+  return r.piece
+ };
  const all=ks=>Promise.all(ks.flatMap(k=>MOODS.map(m=>load(k,m))));
  return {MOODS,count:Math.max(5,list.length),name,movie,own,load,tag,canvas,all,listen:f=>ears.add(f)}
 })();

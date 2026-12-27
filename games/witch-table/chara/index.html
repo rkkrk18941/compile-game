@@ -2,7 +2,7 @@
 <html lang="ja"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#301334">
-<title>キャラの枠｜ワーリング・ウィッチクラフト</title>
+<title>魔女の肖像画｜ワーリング・ウィッチクラフト</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#2b1030 radial-gradient(#5d1f52,#231030 70%) fixed;color:#3a1230;font:15px/1.7 "Hiragino Kaku Gothic ProN","Noto Sans JP","Yu Gothic",system-ui,sans-serif}
@@ -20,13 +20,24 @@ pre{white-space:pre-wrap;word-break:break-word;background:#fffaf0;border:1px sol
 button{font:inherit;font-weight:800;border:0;border-radius:11px;background:#8f1d54;color:#fff;padding:9px 17px;cursor:pointer}
 ol{padding-left:1.35em;margin:4px 0}li{margin:3px 0}
 .c0{--h:#7fe3dc}.c1{--h:#ffa3d0}.c2{--h:#b6ef8e}.c3{--h:#ffc48f}.c4{--h:#b9b1ff}
+
+.four .pic{padding:0;width:100%;border:1px solid #945d472e;background:radial-gradient(ellipse at 50% 27%,#fff7e4,var(--h) 125%);cursor:zoom-in}
+.four img{filter:drop-shadow(0 2px 2px #3415284d)}
+main:not(.manage) .film:has(.kari),main:not(.manage) [data-file].ok{display:none}
+summary{cursor:pointer;color:#fff3dc;margin:22px 0 14px}
+#zoom{padding:12px;border-radius:24px;background:#fff4e0;color:#3a1230;border:2px solid #ffcd78;text-align:center}
+#zoom::backdrop{background:#19091de8}
+#zoom button{position:absolute;right:8px;top:8px;border-radius:50%;width:36px;height:36px;padding:0;line-height:1;font-size:22px}
+#zoom img{display:block;width:min(80vw,68vh,512px);height:auto;margin:16px auto 8px}
 </style></head>
 <body>
 <header><a href="../">‹　ゲームへ</a></header>
 <main>
-<h1>キャラの枠</h1>
-<p>いま入っているキャラと、勝利ムービーです。「仮」は差し替えを待っている枠です。</p>
+<h1>魔女の肖像画</h1>
+<p>作業台の様子や得点で変わる魔女たちの表情。絵をタップすると大きく見られます。</p>
 <div id="slots"></div>
+<dialog id="zoom" aria-label="肖像画"><form method="dialog"><button aria-label="閉じる">×</button></form><div></div><b></b></dialog>
+<details><summary>画像・動画の登録状況と差し替え方法</summary>
 <section><h2>ChatGPTへの頼み方<small>絵</small></h2>
 <pre id="ask1">スマホ用ボードゲームのキャラクターを作ってください。
 ・オリジナルの魔女か魔法使いを5人。既存の作品のキャラに似せない
@@ -50,19 +61,28 @@ ol{padding-left:1.35em;margin:4px 0}li{margin:3px 0}
 <button data-copy="ask2">この文をコピー</button></section>
 <section><h2>入れ方</h2>
 <ol><li>できた画像と動画を、このサイトを直せるAI（ClaudeのチャットかChatGPTのCodex）に渡します。</li><li>次の文をいっしょに送ります。</li></ol>
-<pre id="ask3">compile-game の games/witch-table/chara/README.md のとおりに、この画像と動画をキャラの枠に入れて公開して。</pre>
+<pre id="ask3">compile-game の games/witch-table/chara/README.md のとおりに、この画像と動画を魔女の肖像画に入れて公開して。</pre>
 <button data-copy="ask3">この文をコピー</button>
 <p style="margin:11px 0 0">1人だけ、表情が1枚だけでも入れられます。足りない分は、ふつうの絵か仮の絵で動きます。</p></section>
-</main>
-<script src="chara.js"></script>
-<script src="../cast.js"></script>
+</details></main>
+<script src="chara.js?v=witches1"></script>
+<script src="../cast.js?v=witches1"></script>
 <script>
 'use strict';
 const COLOR=['青緑','赤紫','緑','オレンジ','紫'],LABEL={normal:['ふつう',''],panic:['焦り','パンクしそう'],sleepy:['眠い','スカスカ'],happy:['勝ち','得点・勝利']};
 const list=window.WWCHARA||[],exists=u=>new Promise(r=>{const i=new Image();i.onload=()=>r(true);i.onerror=()=>r(false);i.src=u});
 document.getElementById('slots').innerHTML=Array.from({length:WWCAST.count},(_,k)=>{const e=list[k]||{};
- return `<section class="c${k%5}"><h2>${k+1}　${WWCAST.name(k)||COLOR[k%5]}<small>${WWCAST.name(k)?COLOR[k%5]:'名前は未定'}</small></h2><div class="four">${WWCAST.MOODS.map(m=>`<div><div class="pic">${WWCAST.tag(k,m)}</div><b>${LABEL[m][0]}</b><span>${LABEL[m][1]||'　'}</span><em class="${e[m]?'ok':'kari'}" data-file="${e[m]||''}">${e[m]?'入っています':e.normal?'ふつうで代用':'仮'}</em></div>`).join('')}</div>
+ return `<section class="c${k%5}"><h2>${k+1}　${WWCAST.name(k)||COLOR[k%5]}<small>${WWCAST.name(k)?COLOR[k%5]:'名前は未定'}</small></h2><div class="four">${WWCAST.MOODS.map(m=>`<div><button class="pic" type="button" aria-label="${WWCAST.name(k)||COLOR[k%5]}の${LABEL[m][0]}を拡大">${WWCAST.tag(k,m)}</button><b>${LABEL[m][0]}</b><span>${LABEL[m][1]||'　'}</span><em class="${e[m]?'ok':'kari'}" data-file="${e[m]||''}">${e[m]?'入っています':e.normal?'ふつうで代用':'仮'}</em></div>`).join('')}</div>
  <div class="film">${WWCAST.movie(k)?`<video controls playsinline preload="metadata" src="${WWCAST.movie(k)}"></video>`:'<span>勝利ムービー</span><em class="kari">空き（仮の演出）</em>'}</div></section>`}).join('');
+const zoom=document.getElementById('zoom'),details=document.querySelector('details');
+details.addEventListener('toggle',()=>document.querySelector('main').classList.toggle('manage',details.open));
+document.querySelectorAll('.pic').forEach(btn=>btn.addEventListener('click',()=>{
+ const [k,m]=btn.querySelector('img').dataset.face.split(':');
+ zoom.querySelector('div').innerHTML=WWCAST.tag(+k,m);
+ zoom.querySelector('b').textContent=(WWCAST.name(+k)||COLOR[k%5])+'　'+LABEL[m][0];
+ zoom.showModal();
+}));
+zoom.addEventListener('click',()=>zoom.close());
 document.querySelectorAll('[data-file]').forEach(async e=>{if(e.dataset.file&&!await exists(e.dataset.file)){e.className='ng';e.textContent='見つかりません'}});
 document.querySelectorAll('video').forEach(v=>v.addEventListener('error',()=>{v.parentNode.innerHTML='<span>勝利ムービー</span><em class="ng">再生できません</em>'}));
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-copy]');if(!b)return;const t=document.getElementById(b.dataset.copy).textContent,old=b.textContent;

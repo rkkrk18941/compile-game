@@ -15,9 +15,9 @@
    normal だけ入れても動きます（残りの表情は normal の絵になります）。くわしくは README.md を見てください。
    いま入っているものは https://rkkrk18941.github.io/compile-game/games/witch-table/chara/ で確認できます。 */
 window.WWCHARA=[
- {name:'',normal:'',panic:'',sleepy:'',happy:'',movie:''},   // 1  青緑
- {name:'',normal:'',panic:'',sleepy:'',happy:'',movie:''},   // 2  赤紫
- {name:'',normal:'',panic:'',sleepy:'',happy:'',movie:''},   // 3  緑
- {name:'',normal:'',panic:'',sleepy:'',happy:'',movie:''},   // 4  オレンジ
- {name:'',normal:'',panic:'',sleepy:'',happy:'',movie:''}    // 5  紫
+ {name:'マリナ',normal:'1-normal.webp',panic:'1-panic.webp',sleepy:'1-sleepy.webp',happy:'1-happy.webp',movie:''},   // 1  青緑
+ {name:'ロゼッタ',normal:'2-normal.webp',panic:'2-panic.webp',sleepy:'2-sleepy.webp',happy:'2-happy.webp',movie:''},   // 2  赤紫
+ {name:'ヘーゼル',normal:'3-normal.webp',panic:'3-panic.webp',sleepy:'3-sleepy.webp',happy:'3-happy.webp',movie:''},   // 3  緑
+ {name:'ソレイユ',normal:'4-normal.webp',panic:'4-panic.webp',sleepy:'4-sleepy.webp',happy:'4-happy.webp',movie:''},   // 4  オレンジ
+ {name:'ルナ',normal:'5-normal.webp',panic:'5-panic.webp',sleepy:'5-sleepy.webp',happy:'5-happy.webp',movie:''}    // 5  紫
 ];

@@ -320,15 +320,21 @@ function render3(){
  else if(s==='pick')html=`<div class="ask"><div><h2>レシピを1枚選ぶ</h2><p>残り${p.hand.length-1}枚は${left().name}に渡ります。</p></div>${!p.k&&!p.spent?btn('askredraw','手札を全交換','small'):p.k===12?btn('risk','ランダムに出す','small'):''}</div>${g.round===1?'<p class="tip">どの台も、タップすると近づいて見られます。</p>':''}`;
  else if(s==='arc'||s==='dare')html=head(labels[s],s==='dare'?'命知らず':'この回だけ')+arcanaBody(p)+`<div class="actions">${btn('undo','戻す','',!undo.length)}${btn('endArc',s==='dare'?'公開へ　›':'調合へ　›','primary')}</div>`;
  else if(s==='brew'){
-  const ready=p.cards.some(c=>c.id!==-2&&plans(p,c).length),any=ready||p.cards.some(c=>plans(p,c).length),out=add(p.pot,p.out),pts=sum(out.map((n,i)=>Math.max(0,n+right().s[i]-cap[i]))),again=(p.log||[]).reduce((a,e)=>e.o?add(a,e.o):a,zero());
+  const ready=p.cards.some(c=>c.id!==-2&&plans(p,c).length),any=ready||p.cards.some(c=>plans(p,c).length),out=add(p.pot,p.out),pts=sum(out.map((n,i)=>Math.max(0,n+right().s[i]-cap[i]))),again=chained(p);
   html=`<div class="cargo"><span><small>送る素材</small>${pieces(out,any?'光るカードをタップ':'使えるレシピがありません')}</span><strong>${pts?'＋'+pts+'点'+(right().done?'':'？'):''}</strong></div>
-  ${pts&&!right().done?`<p class="tip">${right().name}はこのあと調合するので、台の数は変わります。</p>`:''}${sum(again)?'<p class="tip again">ほかのレシピの材料にした分　'+pieces(again)+'</p>':p.cards.length>1&&(any||sum(p.out))?'<p class="tip again">作った素材は、ほかのレシピの材料にも使えます。</p>':''}${sum(p.book)?'<div class="cargo"><span><small>魔術書で使い放題</small>'+p.book.map((n,i)=>n?sym(i):'').join('')+'</span></div>':''}
+  ${pts&&!right().done?`<p class="tip">${right().name}はこのあと調合するので、台の数は変わります。</p>`:''}${again?again:p.cards.length>1&&(any||sum(p.out))?'<p class="tip again">作った素材は、ほかのレシピの材料にも使えます。</p>':''}${sum(p.book)?'<div class="cargo"><span><small>魔術書で使い放題</small>'+p.book.map((n,i)=>n?sym(i):'').join('')+'</span></div>':''}
   ${p.k===9&&!p.scholar?btn('scholar','マンドレイク2個で魔術書を使う','full',!plans(p,spell).length):''}
   <div class="actions">${btn('undo','戻す','',!undo.length)}${btn('bulk','一括配置','',!ready)}${btn('finish',nick(right())+'に渡す　›','primary')}</div>`
  }
  else if(s==='gift')html=head('魔法陣へ移す','よろず魔女')+'<p>鍋に全種類がそろいました。1個を得点にできます。</p>'+choices('gift')+'<div class="actions">'+btn('gift:-1','使わずに渡す')+'</div>';
  hud(look===null?chips(o):'',html,look===null?'':'looking');table.show(...view);
  if(sel&&s==='pick'&&look===null)table.choose(sel.j,sel.flip?rotate(p.hand[sel.j]):p.hand[sel.j])
+}
+/* a recipe may be brewed from what the others have just made. Said in words, or it looks as if it had come from nothing */
+function chained(p){
+ const from=(p.log||[]).filter(e=>e.o&&sum(e.o));if(!from.length)return '';
+ const no=from.map(e=>p.cards.find(c=>c.id>0&&keyOf(c,g.i)===e.c)).filter(Boolean).map(c=>String(c.id).padStart(2,'0'));
+ return `<p class="tip again">${no.length===from.length&&no.length<5?no.join('・')+'番':'ほかのレシピ'}の材料に使った分　${pieces(from.reduce((a,e)=>add(a,e.o),zero()))}</p>`
 }
 function arcanaBody(p){
  let h='';if(p.extra)h+='<div class="arcrow"><b>追加効果</b><div class="actions">'+arc.map((v,i)=>btn('extra:'+i,sym(i+5)+v)).join('')+'</div></div>';

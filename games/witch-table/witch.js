@@ -85,7 +85,7 @@ function home(){
  <div class="prompt">${cpus?'<b>CPU '+AI.LEVELS[cfg.level]+'</b>　'+LEVEL_NOTE[cfg.level]+'<br>':''}${cfg.advanced?'魔女は12種から各自2枚引き、1枚を選びます。':'全員が見習い。1度だけ手札を交換できます。'}</div>
  ${btn('start',(x?'新しく始める':'対戦開始')+'　›　'+cfg.h+'人'+(cpus?' ＋ CPU '+cpus+'人':''),x?'full':'primary full')}
  <div class="fine">${cfg.h>1?'同じ端末で交代します。':''}レシピは原作の60枚です。 ${btn('guide','詳細','text')}</div>`}
- </section></div><footer><nav><a href="${pdf}" target="_blank" rel="noopener">公式説明書 PDF ↗</a><a href="https://tabletopia.com/games/whirling-witchcraft" target="_blank" rel="noopener">Tabletopia ↗</a><a href="chara/?v=20261227t">魔女の肖像画・勝利ムービー ›</a><a href="stardust.html">星屑のまわし鍋 ›</a></nav>Game by Erik Andersson Sundén　·　Illustration by Weberson Santiago<br>© 2021 Alderac Entertainment Group</footer>`);
+ </section></div><footer><nav><a href="${pdf}" target="_blank" rel="noopener">公式説明書 PDF ↗</a><a href="https://tabletopia.com/games/whirling-witchcraft" target="_blank" rel="noopener">Tabletopia ↗</a><a href="chara/?v=20261227u">魔女の肖像画・勝利ムービー ›</a><a href="stardust.html">星屑のまわし鍋 ›</a></nav>Game by Erik Andersson Sundén　·　Illustration by Weberson Santiago<br>© 2021 Alderac Entertainment Group</footer>`);
  wantTable()
 }
 
@@ -357,13 +357,31 @@ function tapped(t){
 /* ------------------------------------------------------------------ screens both tables share */
 const oneOf=(p,cls,t)=>`<div class="${cls} c${tone(p)}">${face(p)}<b>${p.name}</b>${t}</div>`;
 function maskScreen(p,s){const L=left(),R=right();return `<div class="pass paper"><small>次のプレイヤー</small><h2>${p.name}さんに交代</h2><div class="trio">${L===R?oneOf(L,'side',GIVER+TAKER)+'<u>⇄</u>'+oneOf(p,'mid',''):oneOf(L,'side',GIVER)+'<u>→</u>'+oneOf(p,'mid','')+'<u>→</u>'+oneOf(R,'side',TAKER)}</div><p>${labels[s]}番です。<br>本人だけが画面を見てください。</p>${btn('unmask','手番を始める','primary full')}</div>`}
-const witchScreen=p=>`<section class="select paper"><small>${p.name}　／　上級</small><h2>今夜の魔女を選ぶ</h2><div class="pair">${p.choice.map(k=>btn('witch:'+k,`${portrait(k)}<h3>${powers[k][0]}</h3><div>${pieces(Array.from(powers[k][1],Number))}</div><p>${powers[k][2]}</p><b>この魔女にする ›</b>`)).join('')}</div></section>`;
+// Use the same starting stock, arcana and capacity as the actual first turn.
+function openingCard(k){
+ const witch={cards:[],count:[0,0,0]};setup(witch,k);
+ const rows=witch.s.map((n,i)=>`<div class="stockrow${n===cap[i]?' filled':''}">
+  ${sym(i)}<span>${types[i]}</span><b>${n}<small> / ${cap[i]}</small></b>
+  <span aria-hidden="true" class="cubes col${i}">${stockSlots(i,n)}</span>
+ </div>`).join('');
+ const bonus=witch.count.map((n,i)=>n?`<span>${sym(i+5)}${arc[i]} ${n}</span>`:'').join('');
+ return `<article class="candidate">
+  <div class="idwitch">${portrait(k)}<h3>${powers[k][0]}</h3></div>
+  <div class="initial"><div class="stocktitle">初期配置 <b>計${sum(witch.s)}個</b></div>${rows}</div>
+  <div class="firsthand"><span>手札 ${k===11?5:4}枚</span>${bonus}${witch.cards.length?'<span>固有レシピ</span>':''}</div>
+  <p>${powers[k][2]}</p>${btn('witch:'+k,'この魔女にする　›','primary').replace('data-a=',`aria-label="${powers[k][0]}を選ぶ" data-a=`)}
+ </article>`
+}
+const stockSlots=(i,n)=>Array.from({length:cap[i]},(_,j)=>'<i class="'+(j<n?'lit':'')+'"></i>').join('');
+const witchScreen=p=>`<section class="select paper draft"><small>${p.name}　／　上級</small><h2>今夜の魔女を選ぶ</h2>
+ <p>色のついたマスが最初の素材です。数字は個数と上限を表します。</p>
+ <div class="duo">${p.choice.map(openingCard).join('')}</div></section>`;
 function render(reset=false){if(table)render3();else render2(reset)}
 
 /* ------------------------------------------------------------------ the flat table, for devices without 3D */
 function board(p,compact=false){
  return `<div class="board ${compact?'mini':''}"><div class="score"><b>${face(p)}${p.name}</b><span class="circle">✧ ${sum(p.circle)} / 5</span></div>
- ${all.map(i=>`<div class="row">${sym(i)}<span class="cubes col${i}">${Array.from({length:cap[i]},(_,j)=>'<i class="'+(j<p.s[i]?'lit':'')+'"></i>').join('')}</span><b>${p.s[i]}<small>/${cap[i]}</small></b></div>`).join('')}</div>`
+ ${all.map(i=>`<div class="row">${sym(i)}<span class="cubes col${i}">${stockSlots(i,p.s[i])}</span><b>${p.s[i]}<small>/${cap[i]}</small></b></div>`).join('')}</div>`
 }
 function details(){
  const open=['arc','brew','gift','result'].includes(g.phase);

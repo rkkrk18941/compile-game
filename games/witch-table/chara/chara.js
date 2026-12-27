@@ -15,9 +15,9 @@
    normal だけ入れても動きます（残りの表情は normal の絵になります）。くわしくは README.md を見てください。
    いま入っているものは https://rkkrk18941.github.io/compile-game/games/witch-table/chara/ で確認できます。 */
 window.WWCHARA=[
- {name:'マリナ',normal:'1-normal.webp',panic:'1-panic.webp',sleepy:'1-sleepy.webp',happy:'1-happy.webp',movie:''},   // 1  青緑
- {name:'ロゼッタ',normal:'2-normal.webp',panic:'2-panic.webp',sleepy:'2-sleepy.webp',happy:'2-happy.webp',movie:''},   // 2  赤紫
- {name:'ヘーゼル',normal:'3-normal.webp',panic:'3-panic.webp',sleepy:'3-sleepy.webp',happy:'3-happy.webp',movie:''},   // 3  緑
- {name:'ソレイユ',normal:'4-normal.webp',panic:'4-panic.webp',sleepy:'4-sleepy.webp',happy:'4-happy.webp',movie:''},   // 4  オレンジ
- {name:'ルナ',normal:'5-normal.webp',panic:'5-panic.webp',sleepy:'5-sleepy.webp',happy:'5-happy.webp',movie:''}    // 5  紫
+ {name:'マリナ',normal:'1-normal.webp',panic:'1-panic.webp',sleepy:'1-sleepy.webp',happy:'1-happy.webp',movie:'1-win.mp4',cover:'1-cover.webp',spell:'真珠の大潮'},   // 1  青緑
+ {name:'ロゼッタ',normal:'2-normal.webp',panic:'2-panic.webp',sleepy:'2-sleepy.webp',happy:'2-happy.webp',movie:'2-win.mp4',cover:'2-cover.webp',spell:'薔薇の戴冠'},   // 2  赤紫
+ {name:'ヘーゼル',normal:'3-normal.webp',panic:'3-panic.webp',sleepy:'3-sleepy.webp',happy:'3-happy.webp',movie:'3-win.mp4',cover:'3-cover.webp',spell:'目覚めの森'},   // 3  緑
+ {name:'ソレイユ',normal:'4-normal.webp',panic:'4-panic.webp',sleepy:'4-sleepy.webp',happy:'4-happy.webp',movie:'4-win.mp4',cover:'4-cover.webp',spell:'太陽の花火'},   // 4  オレンジ
+ {name:'ルナ',normal:'5-normal.webp',panic:'5-panic.webp',sleepy:'5-sleepy.webp',happy:'5-happy.webp',movie:'5-win.mp4',cover:'5-cover.webp',spell:'星を結ぶ月'}    // 5  紫
 ];

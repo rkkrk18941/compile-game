@@ -306,3 +306,17 @@ body.t3 .pass{position:fixed;z-index:4;top:50%;left:50%;transform:translate(-50%
 @media(min-width:900px) and (min-height:521px){.hud{padding:0 14px 10px}.chip{font-size:13px;padding:7px 13px}.chip .ico{width:20px;height:20px}.chip .line2{height:24px}.chip .line3{height:20px;font-size:12px}.chip .who b{font-size:15px}.panel.paper{padding:16px 18px!important}.panel h2{font-size:19px}.panel p{font-size:14px}}
 
 .chip .who .face{filter:drop-shadow(0 0 1px #ffdeb0)}
+
+/* Victory reels */
+#show.real .screen::before{content:'';position:absolute;inset:-50px;background:var(--still,none) center/cover;filter:blur(30px) brightness(.38)}
+#show.real video{position:relative;width:min(100vw,56.25vh);height:100%;object-fit:contain;background:transparent}
+#show.real .credit{opacity:0;transform:translateY(12px);bottom:max(12%,67px);transition:opacity .36s,transform .45s;isolation:isolate}
+#show.real.reveal .credit{opacity:1;transform:none}
+#show.real .credit:before{content:'';position:absolute;inset:-14px 0;z-index:-1;background:linear-gradient(90deg,transparent,#180b25de 22%,#180b25de 78%,transparent) center/ min(100%,690px) 100% no-repeat;mask-image:linear-gradient(transparent,#000 22% 78%,transparent)}
+#show.real .credit small{display:flex;align-items:center;justify-content:center;gap:10px;font:700 clamp(12px,2.3vh,20px) Georgia,serif;color:#ffe29b;margin:0 0 .2em;text-indent:.42em}
+#show.real .credit small:before,#show.real .credit small:after{content:'';width:clamp(38px,12vw,90px);height:1px;background:linear-gradient(90deg,transparent,#fcdc8b)}
+#show.real .credit small:after{transform:rotate(180deg)}
+#show.real .credit b{animation:none;font-size:clamp(20px,min(7.2vw,4.3vh),38px);text-wrap:balance}
+#show.real .credit em{display:block;font:600 clamp(12px,1.8vh,16px)/1.6 "Noto Serif CJK JP",serif;letter-spacing:.12em;color:#ffe5b4;margin-top:4px}
+#show.real .knobs button{background:#160c27d0;font-size:13px;min-height:40px}
+@media(prefers-reduced-motion:reduce){#show.real .credit{transition:none}}

@@ -2,7 +2,7 @@
 <html lang="ja"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#301334">
-<title>魔女の肖像画｜ワーリング・ウィッチクラフト</title>
+<title>勝利ムービーと魔女の肖像画｜ワーリング・ウィッチクラフト</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#2b1030 radial-gradient(#5d1f52,#231030 70%) fixed;color:#3a1230;font:15px/1.7 "Hiragino Kaku Gothic ProN","Noto Sans JP","Yu Gothic",system-ui,sans-serif}
@@ -29,10 +29,39 @@ summary{cursor:pointer;color:#fff3dc;margin:22px 0 14px}
 #zoom::backdrop{background:#19091de8}
 #zoom button{position:absolute;right:8px;top:8px;border-radius:50%;width:36px;height:36px;padding:0;line-height:1;font-size:22px}
 #zoom img{display:block;width:min(80vw,68vh,512px);height:auto;margin:16px auto 8px}
+
+.theatre{margin:0 0 26px;padding-bottom:23px;border-bottom:1px solid #ecc58248}
+.headline{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:0 0 14px}
+#watchAll,#selector button,#dismiss{background:#ffecc611;color:#ffedc0;border:1px solid #efce8f77;border-radius:30px;font-size:13px;padding:7px 13px}
+#covers{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}
+#covers button{padding:0;background:none;color:#ffe4a6;font-family:"Noto Serif CJK JP","Yu Mincho",serif;font-weight:700;font-size:14px;line-height:1.4;text-align:center}
+#covers span{display:block;position:relative;aspect-ratio:9/16;border:1px solid #eeca8a;border-radius:60% 60% 12px 12px / 32% 32% 12px 12px;overflow:hidden;box-shadow:0 6px 16px #10031580;background:#100920;margin-bottom:9px}
+#covers span:after{content:'▶';display:grid;place-items:center;position:absolute;bottom:9%;left:50%;transform:translateX(-50%);font:15px/1 sans-serif;color:#fff5d1;width:32px;height:32px;border:1px solid #ffdd91aa;border-radius:50%;background:#1d0c29cc}
+#covers img{width:100%;height:100%;display:block;object-fit:cover;transition:transform .25s}
+#covers button:hover img{transform:scale(1.06)}
+#covers small{display:block;color:#f3dbe5;font:500 12px/1.8 system-ui,sans-serif}
+#player{border:1px solid #a08259;color:#ffecbf;background:#130c22;padding:10px;border-radius:17px;max-width:97vw;max-height:98vh;max-height:98dvh}
+#player::backdrop{background:#0a0417ed}
+#player .headline{padding-left:8px;margin-bottom:8px}
+#spell{font-size:14px}
+#dismiss{font:22px/1 serif;padding:5px 10px}
+#clip{display:block;margin:auto;aspect-ratio:9/16;border-radius:8px;background:#0a0613;height:min(152vw,80vh);height:min(152vw,calc(96dvh - 118px));max-width:89vw}
+#selector{display:flex;justify-content:space-between;gap:4px;margin-top:8px}
+#selector button{padding:7px 12px}
+#fault a{color:#fff}
+.film:has(button){border:0;background:#431730;margin-top:12px;padding:0}
+.film button{width:100%;text-align:left;font-size:13px;background:linear-gradient(110deg,#361533,#6b2451);display:flex;justify-content:space-between;color:#fff2ce}
+.film button b{color:var(--h)}
+@media(max-width:590px){#covers{display:flex;flex-wrap:wrap;justify-content:center;gap:14px 8px}#covers button{width:calc((100% - 16px)/3);font-size:13px}#covers span{aspect-ratio:3/4;border-radius:50% 50% 10px 10px / 36% 36% 10px 10px}#covers img{object-position:50% 31%}#covers span:after{width:26px;height:26px;font-size:12px}#watchAll{font-size:12px;padding:7px 11px}h1{font-size:20px}}
 </style></head>
 <body>
 <header><a href="../">‹　ゲームへ</a></header>
 <main>
+<div class="theatre"><div class="headline"><h1>勝利ムービー</h1><button id="watchAll">▶　5本を連続再生</button></div>
+<div id="covers"></div></div>
+<dialog id="player" aria-labelledby="spell"><div class="headline"><b id="spell"></b><button id="dismiss" aria-label="閉じる">×</button></div>
+<video id="clip" playsinline controls preload="none"></video><p id="fault" hidden>再生できませんでした。<a href="#">動画を開く</a></p>
+<div id="selector"><button id="prev">‹　前へ</button><button id="again">もう一度</button><button id="next">次へ　›</button></div></dialog>
 <h1>魔女の肖像画</h1>
 <p>作業台の様子や得点で変わる魔女たちの表情。絵をタップすると大きく見られます。</p>
 <div id="slots"></div>
@@ -65,7 +94,7 @@ summary{cursor:pointer;color:#fff3dc;margin:22px 0 14px}
 <button data-copy="ask3">この文をコピー</button>
 <p style="margin:11px 0 0">1人だけ、表情が1枚だけでも入れられます。足りない分は、ふつうの絵か仮の絵で動きます。</p></section>
 </details></main>
-<script src="chara.js?v=witches1"></script>
+<script src="chara.js?v=20261227e"></script>
 <script src="../cast.js?v=witches1"></script>
 <script>
 'use strict';
@@ -73,7 +102,7 @@ const COLOR=['青緑','赤紫','緑','オレンジ','紫'],LABEL={normal:['ふ�
 const list=window.WWCHARA||[],exists=u=>new Promise(r=>{const i=new Image();i.onload=()=>r(true);i.onerror=()=>r(false);i.src=u});
 document.getElementById('slots').innerHTML=Array.from({length:WWCAST.count},(_,k)=>{const e=list[k]||{};
  return `<section class="c${k%5}"><h2>${k+1}　${WWCAST.name(k)||COLOR[k%5]}<small>${WWCAST.name(k)?COLOR[k%5]:'名前は未定'}</small></h2><div class="four">${WWCAST.MOODS.map(m=>`<div><button class="pic" type="button" aria-label="${WWCAST.name(k)||COLOR[k%5]}の${LABEL[m][0]}を拡大">${WWCAST.tag(k,m)}</button><b>${LABEL[m][0]}</b><span>${LABEL[m][1]||'　'}</span><em class="${e[m]?'ok':'kari'}" data-file="${e[m]||''}">${e[m]?'入っています':e.normal?'ふつうで代用':'仮'}</em></div>`).join('')}</div>
- <div class="film">${WWCAST.movie(k)?`<video controls playsinline preload="metadata" src="${WWCAST.movie(k)}"></video>`:'<span>勝利ムービー</span><em class="kari">空き（仮の演出）</em>'}</div></section>`}).join('');
+ <div class="film">${WWCAST.movie(k)?`<button data-reel="${k}"><b>▶　${e.spell||"勝利ムービー"}</b>勝利ムービー　›</button>`:'<span>勝利ムービー</span><em class="kari">空き（仮の演出）</em>'}</div></section>`}).join('');
 const zoom=document.getElementById('zoom'),details=document.querySelector('details');
 details.addEventListener('toggle',()=>document.querySelector('main').classList.toggle('manage',details.open));
 document.querySelectorAll('.pic').forEach(btn=>btn.addEventListener('click',()=>{
@@ -84,7 +113,28 @@ document.querySelectorAll('.pic').forEach(btn=>btn.addEventListener('click',()=>
 }));
 zoom.addEventListener('click',()=>zoom.close());
 document.querySelectorAll('[data-file]').forEach(async e=>{if(e.dataset.file&&!await exists(e.dataset.file)){e.className='ng';e.textContent='見つかりません'}});
-document.querySelectorAll('video').forEach(v=>v.addEventListener('error',()=>{v.parentNode.innerHTML='<span>勝利ムービー</span><em class="ng">再生できません</em>'}));
+
+const player=document.getElementById('player'),clip=document.getElementById('clip'),fault=document.getElementById('fault');
+const reels=list.map((e,k)=>k).filter(k=>WWCAST.movie(k));
+document.getElementById('covers').innerHTML=reels.map(k=>`<button data-reel="${k}"><span><img src="${list[k].cover||list[k].normal}" alt=""></span>${list[k].spell||'勝利ムービー'}<small>${WWCAST.name(k)}</small></button>`).join('');
+let current=0,chain=false;
+function playReel(i,auto=false){
+ current=(i+reels.length)%reels.length;chain=auto;
+ const k=reels[current],entry=list[k];fault.hidden=true;
+ document.getElementById('spell').textContent=WWCAST.name(k)+'　✦　'+(entry.spell||'勝利ムービー');
+ clip.poster=entry.cover||entry.normal;clip.src=WWCAST.movie(k);fault.querySelector('a').href=clip.src;
+ if(!player.open)player.showModal();clip.play().catch(()=>{ /* Native controls remain available when autoplay is restricted. */ })
+}
+document.querySelectorAll('[data-reel]').forEach(b=>b.onclick=()=>playReel(reels.indexOf(Number(b.dataset.reel))));
+document.getElementById('watchAll').onclick=()=>playReel(0,true);
+document.getElementById('dismiss').onclick=()=>player.close();
+document.getElementById('prev').onclick=()=>playReel(current-1);
+document.getElementById('next').onclick=()=>playReel(current+1);
+document.getElementById('again').onclick=()=>{clip.currentTime=0;clip.play().catch(()=>{})};
+clip.onended=()=>{if(chain&&current+1<reels.length&&player.open)playReel(current+1,true)};
+clip.onerror=()=>{if(player.open&&clip.hasAttribute('src'))fault.hidden=false};
+player.onclose=()=>{chain=false;clip.pause();clip.removeAttribute('src');clip.load()};
+player.onclick=e=>{if(e.target===player&&e.clientX<player.getBoundingClientRect().left)player.close()};
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-copy]');if(!b)return;const t=document.getElementById(b.dataset.copy).textContent,old=b.textContent;
  try{await navigator.clipboard.writeText(t)}catch{const r=document.createRange();r.selectNodeContents(document.getElementById(b.dataset.copy));const s=getSelection();s.removeAllRanges();s.addRange(r);document.execCommand('copy')}
  b.textContent='コピーしました';setTimeout(()=>{b.textContent=old},1600)});

@@ -69,7 +69,7 @@ function home(){
  <div class="prompt">${cpus?'<b>CPU '+AI.LEVELS[cfg.level]+'</b>　'+LEVEL_NOTE[cfg.level]+'<br>':''}${cfg.advanced?'魔女は12種から各自2枚引き、1枚を選びます。':'全員が見習い。1度だけ手札を交換できます。'}</div>
  ${btn('start',(x?'新しく始める':'対戦開始')+'　›　'+cfg.h+'人'+(cpus?' ＋ CPU '+cpus+'人':''),x?'full':'primary full')}
  <div class="fine">${cfg.h>1?'同じ端末で交代します。':''}レシピは原作の60枚です。 ${btn('guide','詳細','text')}</div>
- </section></div><footer><nav><a href="${pdf}" target="_blank" rel="noopener">公式説明書 PDF ↗</a><a href="https://tabletopia.com/games/whirling-witchcraft" target="_blank" rel="noopener">Tabletopia ↗</a><a href="chara/">魔女の肖像画 ›</a><a href="stardust.html">星屑のまわし鍋 ›</a></nav>Game by Erik Andersson Sundén　·　Illustration by Weberson Santiago<br>© 2021 Alderac Entertainment Group</footer>`);
+ </section></div><footer><nav><a href="${pdf}" target="_blank" rel="noopener">公式説明書 PDF ↗</a><a href="https://tabletopia.com/games/whirling-witchcraft" target="_blank" rel="noopener">Tabletopia ↗</a><a href="chara/?v=20261227e">魔女の肖像画・勝利ムービー ›</a><a href="stardust.html">星屑のまわし鍋 ›</a></nav>Game by Erik Andersson Sundén　·　Illustration by Weberson Santiago<br>© 2021 Alderac Entertainment Group</footer>`);
  wantTable()
 }
 
@@ -155,7 +155,7 @@ async function advance(){
 }
 async function finishRound(gone){
  if(table){busy=true;say('鍋を右隣へ','<p>できた素材を鍋に入れて、いっせいに渡します。</p>');await table.sync(snapshot(),{kind:'collect'});if(gone())return;await wait(260);if(gone())return}
- settle(g);g.mask=false;storeGame();g.ps.forEach(p=>{if(sum(p.circle)>2)fetchMovie(p.who)});
+ settle(g);g.mask=false;storeGame();g.ps.forEach(p=>{if(g.win.includes(p.name))fetchMovie(p.who)});
  if(!table){render(true);showFlight();if(g.win.length){await wait(1700);if(!gone())victory()}return}
  chime([262,330,392,523]);await table.pour(snapshot(),g.ship.map(x=>({points:sum(x.overflow)})));if(gone())return;
  busy=false;render(true);if(g.win.length){chime([392,494,587,784,988,1175]);table.cheer(g.ps.map((p,i)=>g.win.includes(p.name)?i:-1).filter(i=>i>=0));await wait(1500);if(!gone())victory()}
@@ -172,17 +172,33 @@ async function victory(asked){ // several winners with movies of their own are s
 }
 function reel(ps,real){return new Promise(done=>{
  const s=$('show'),quick=matchMedia('(prefers-reduced-motion: reduce)').matches;let v=null,timer=0,over=false;
- const end=()=>{if(over)return;over=true;clearTimeout(timer);if(v){v.onended=v.onerror=null;v.pause();v.remove()}s.hidden=true;s.innerHTML='';closing=null;done()};
+ const end=()=>{if(over)return;over=true;clearTimeout(timer);if(v){v.onended=v.onerror=v.ontimeupdate=v.onplaying=v.onwaiting=null;v.pause();v.remove()}s.hidden=true;s.innerHTML='';s.style.removeProperty('--still');closing=null;done()};
  const standIn=()=>{ // confetti, rays and the winner jumping for joy
-  if(over)return;if(v){v.onended=v.onerror=null;v.remove();v=null}s.classList.remove('real');const say=s.querySelector('[data-a="loud"]');if(say)say.remove();
+  if(over)return;clearTimeout(timer);if(v){v.onended=v.onerror=v.ontimeupdate=v.onplaying=v.onwaiting=null;v.pause();v.remove();v=null}s.style.removeProperty('--still');s.classList.remove('real','reveal','waiting');const say=s.querySelector('[data-a="loud"]');if(say)say.remove();
   s.querySelector('.screen').innerHTML='<div class="rays"></div>'+(quick?'':Array.from({length:46},(_,i)=>`<i class="bit" style="left:${(i*37)%100}%;animation-delay:${-(i*.37%3.4).toFixed(2)}s;animation-duration:${(2.6+i%5*.4).toFixed(1)}s;background:${['#ffd34d','#ff7aa8','#7fe3dc','#b6ef8e','#b9b1ff'][i%5]}"></i>`).join(''))+`<div class="heroes n${Math.min(3,ps.length)}">${ps.map(p=>CAST.tag(p.who,'happy','hero')).join('')}</div>`;
   chime([523,659,784,1047,784,1047]);timer=setTimeout(end,quick?3000:6500);setTimeout(()=>{if(!over)s.onclick=end},900)
  };
  s.onclick=null;s.className='c'+tone(ps[0])+(real?' real':'');s.hidden=false;closing=end;
- s.innerHTML=`<div class="screen"></div><div class="credit"><small>WINNER</small><b>${ps.map(p=>p.name).join('・')}<span>の勝利！</span></b></div><div class="knobs">${real&&!sound?btn('loud','音を出す'):''}${btn('skip','とばす　›')}</div>`;
+ s.innerHTML=`<div class="screen"></div><div class="credit"><small>WINNER</small><b>${ps.map(p=>p.name).join('・')}<span>の勝利！</span></b></div><div class="knobs">${real?btn('loud',sound?'消音':'音を出す'):''}${btn('skip','とばす　›')}</div>`;
  if(!real)return standIn();
- fetchMovie(ps[0].who);v=film.get(ps[0].who);v.onended=end;v.onerror=standIn;try{v.currentTime=0}catch{}v.muted=!sound;s.querySelector('.screen').append(v);
- if(v.error)return standIn();const go=v.play();if(go)go.catch(()=>{if(over||!v)return;v.muted=true;const again=v.play();if(again)again.catch(standIn)})
+ const k=ps[0].who,meta=window.WWCHARA?.[k]||{};
+ fetchMovie(k);v=film.get(k);
+ if(meta.cover){
+  const still=new URL('chara/'+meta.cover,location.href).href;
+  s.style.setProperty('--still','url("'+still+'")');v.poster=still
+ }
+ const guard=()=>{clearTimeout(timer);timer=setTimeout(standIn,11000)};
+ guard();
+ v.onplaying=()=>{clearTimeout(timer);s.classList.remove('waiting')};
+ v.onwaiting=()=>{s.classList.add('waiting');guard()};
+ v.ontimeupdate=()=>{if(v&&v.currentTime>=4.18)s.classList.add('reveal')};
+ v.onended=end;v.onerror=standIn;
+ const credit=s.querySelector('.credit');
+ credit.querySelector('small').textContent='VICTORY';
+ const sub=document.createElement('em');sub.textContent=[CAST.name(k),meta.spell].filter(Boolean).join('　✦　');credit.append(sub);
+ try{v.currentTime=0}catch{}v.muted=!sound;s.querySelector('.screen').append(v);
+ if(v.error)return standIn();
+ v.play().catch(()=>{if(over||!v)return;v.muted=true;s.querySelector('[data-a="loud"]').textContent='音を出す';v.play().catch(standIn)})
 })}
 
 /* ------------------------------------------------------------------ faces: worried when the bench is about to burst, sleepy when there is hardly anything on it */
@@ -467,7 +483,7 @@ function dispatch(key){
  if(a==='cast')return castMenu(j);
  if(a==='pickcast'){const k=cfg.who.indexOf(t);if(k>=0)cfg.who[k]=cfg.who[j];cfg.who[j]=t;closeDialog();return home()}
  if(a==='skip')return closing&&closing();
- if(a==='loud'){const v=document.querySelector('#show video');if(v)v.muted=false;const b=document.querySelector('[data-a="loud"]');if(b)b.remove();return}
+ if(a==='loud'){const v=document.querySelector('#show video');if(v){v.muted=!v.muted;document.querySelector('[data-a="loud"]').textContent=v.muted?'音を出す':'消音'}return}
  if(a==='movie')return victory(true);
  if(a==='start'&&readSave()&&!readSave().win?.length)return confirmBox('新しく始めますか','保存中の対戦を上書きします。','begin','新しく始める');
  if(a==='begin'||a==='start')return begin();

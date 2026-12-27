@@ -36,7 +36,7 @@ async function openRoom(){
  begun({role:'host',code,hub,people:[{cid:myCid(),name,who:cfg.who[0],on:true}],n:Math.max(2,cfg.n),advanced:cfg.advanced,goal:cfg.goal,level:cfg.level});lobby()
 }
 function begun(o){ // common to both roles
- N={me:0,todo:[],on:[],queue:[],no:-1,step:-1,games:-1,state:'lobby',heard:Date.now(),asked:0,tries:0,...o};if(N.hub){N.hub.on('msg',heard);N.hub.on('leave',left_);N.hub.on('lost',lost_);N.hub.on('missed',missed)}
+ N={me:0,todo:[],on:[],queue:[],no:-1,step:-1,games:-1,state:'lobby',heard:Date.now(),asked:0,tries:0,...o};if(N.hub){N.hub.on('msg',heard);N.hub.on('leave',left_);N.hub.on('lost',lost_);N.hub.on('missed',missed);N.hub.on('dead',dead)}
  clearInterval(begun.t);begun.t=setInterval(watch,2000);sameTab(N.code);if(!alias)history.replaceState(null,'',address(N.role==='guest'?N.code:''));N.owner=N.role+N.code+':'+WWNET.token(8);try{localStorage.setItem(ownKey,N.owner)}catch{}awake()
 }
 function lobbyInfo(){return {k:'lobby',people:N.people.map(p=>({name:p.name,who:p.who,on:p.on})),n:N.n,advanced:N.advanced,goal:N.goal,level:N.level}}
@@ -75,6 +75,8 @@ function left_(cid,forGood){
 }
 /* this phone slept too long and the line had to be opened again: that person will be back in a moment */
 function lost_(cid){if(!N)return;if(N.state==='lobby'){const p=N.people.find(p=>p.cid===cid);if(p){p.on=false;spread()}}else N.wait=Date.now()+45000}
+/* the letters of this room can no longer be used: go on under new ones */
+function dead(){if(!N||N.role!=='host')return;saveRoom();N.hub.quiet();N=null;clearInterval(begun.t);const o=lately();cfg.mode=1;home();if(o)reopen(o)}
 /* a message did not get through: send what counts now */
 function missed(cid){
  if(!N)return;if(N.state==='lobby'){const i=N.people.findIndex(p=>p.cid===cid);if(i>0)N.hub.send(cid,{...lobbyInfo(),you:i});return}
@@ -133,16 +135,16 @@ function news(m){ // something from the person who opened the room
 }
 async function rejoin(){
  if(!N||N.joining)return;N.joining=true;const n=N;if(n.link){WWNET.quiet(n.link);n.link=null}
- try{const l=await WWNET.join(n.code);if(N!==n){l.close();return}bindLink(l);hello()}catch(e){n.tries++;n.next=Date.now()+Math.min(9000,1500*n.tries)}finally{n.joining=false}
+ try{const l=await WWNET.join(n.code);if(N!==n){l.close();return}n.why='';bindLink(l);hello()}catch(e){n.why=e&&e.code;n.tries++;n.next=Date.now()+Math.min(9000,1500*n.tries)}finally{n.joining=false}
 }
 const lastWord=()=>{const l=N.link;if(l&&l.lastSeen>l.bound)N.heard=Math.max(N.heard,l.lastSeen);return N.heard}; // when the other side was last heard
-const boss=()=>g&&N.shown?g.ps[0].name:N.people[0]?N.people[0].name:'部屋をつくった人';
+const boss=()=>{const t=g&&N.shown?g.ps[0].name:N.people[0]&&N.people[0].name;return t?t+'さん':'部屋をつくった人'};
 /* every two seconds: is everybody still there, and did my decision arrive? */
 function watch(){
  if(!N)return clearInterval(begun.t);const t=Date.now();
  if(N.role==='guest'){
   const l=N.link,silent=t-lastWord();
-  online_(silent>70000?boss()+'さんの画面が開くのを待っています…':silent>24000||N.down?'つなぎ直しています…':'');
+  online_(silent>70000&&N.why==='notfound'?'部屋 '+N.code+' は使えなくなりました。新しいリンクから入ってください。':silent>70000||!N.me&&silent>8000?boss()+'の画面が開くのを待っています…':silent>24000||N.down?'つなぎ直しています…':'');
   if(N.joining||t<(N.next||0))return;if(!l||N.down||silent>24000&&t-l.bound>12000)return rejoin();
   if(N.sent&&t-N.sent.t>5000)deliver();else if(N.redraw&&t-N.redraw.t>5000)askNewHand();else if(t-N.asked>15000)hello()
  }else{

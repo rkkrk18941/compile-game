@@ -3,14 +3,15 @@
    the person who opens a room opens one for every possible guest, all with the same four letters. Messages go only between the
    opener and that guest. Plain HTTPS: it works on mobile networks where direct connections between phones do not.
 
-   host(code,again) -> {on('msg',(cid,m)), on('leave',cid), on('lost',cid), on('missed',cid), send(cid,m), has(cid), drop(cid), close(), quiet()}
+   host(code,again) -> {on('msg',(cid,m)), on('leave',cid), on('lost',cid), on('missed',cid), on('dead'), send(cid,m), has(cid), drop(cid), close(), quiet()}
    join(code)       -> a link {on('msg',m), on('close'), send(m), close(), lastSeen}
    A guest's first message is {k:'hello', cid}: cid is that device's own number, it keeps the seat across reloads.
 
    The relay lets nobody write over a room that is in use, not even its maker, and nobody claim a place twice. So a page that was loaded
-   again asks for nothing new: it looks up what the relay still has under its own sign-in and carries on with that. */
+   again asks for nothing new: it looks up what the relay still has under its own sign-in and carries on with that. A room that has run
+   out cannot be had again, so ours are given three hours instead of three minutes: a phone may well be away for longer than that. */
 const WWNET=(()=>{
- const ALPHA='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',GUESTS=4,LIFE=180000,KEEP='gst.https-auth.',relay=()=>window.PLAYROOM_HTTPS;
+ const ALPHA='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',GUESTS=4,LIFE=3*36e5,KEEP='gst.https-auth.',relay=()=>window.PLAYROOM_HTTPS;
  const token=n=>Array.from(crypto.getRandomValues(new Uint8Array(n)),b=>ALPHA[b%32]).join('');
  const lane=k=>({prefix:'WW'+ALPHA[k]+'R',mark:'witch-table-v1-'+ALPHA[k]+'-',authRole:'ww.host'});
  const cleanCode=s=>String(s||'').normalize('NFKC').toUpperCase().replace(/[^A-Z2-9]/g,'').replace(/[IO]/g,'').slice(0,4);
@@ -30,14 +31,14 @@ const WWNET=(()=>{
   if(old&&old.hostUid===l.auth.uid&&old.hostPeerId===l.mark+code)try{
    await l._db('/meta','PATCH',{expiresAt:Date.now()+LIFE});const m=(await l._db('/meta')).value;if(l.closed)return;
    l.clientId=m.hostClientId;l.meta=m;l.started=true;l.disconnected=false;l.lastTouch=Date.now();l._schedule(0);if(m.guestUid)l._queue({k:'who'});return
-  }catch(e){if(!e||e.status!==401)throw e}      // it ran out while nobody was here
+  }catch(e){if(!e||e.status!==401)throw e;await l._db('','DELETE').catch(()=>{})} // it ran out while nobody was here
   if(!l.closed)await l.host(code)
  }
  /* A guest is gone after 45 seconds without a word. Only seconds in which the relay did answer count: when this phone sleeps or is in a
     dead spot itself, that says nothing about the others. What could not be sent meanwhile is sent once the relay answers again. */
  function patient(l,missed){
   const db=l._db,gone=l._checkSilence;let seen=l.lastSeen,then=Date.now(),good=0,still=0,hole=false,told=0;
-  l._db=async(...a)=>{try{const r=await db.apply(l,a);good=Date.now();l.no=0;return r}catch(e){if(e&&e.status===401)l.no=(l.no||0)+1;throw e}};
+  l._db=async(path,how,body,...x)=>{if(path==='/meta'&&body&&body.expiresAt)body={...body,expiresAt:Date.now()+LIFE};try{const r=await db.call(l,path,how,body,...x);good=Date.now();l.no=0;return r}catch(e){if(e&&e.status===401)l.no=(l.no||0)+1;throw e}};
   l._checkSilence=()=>{
    const t=Date.now(),d=Math.min(5000,t-then),on=t-good<3000;then=t;
    if(!l.lastSeen){l.lastSeen=seen;hole=true}
@@ -64,7 +65,7 @@ const WWNET=(()=>{
    if(shut)return clearInterval(keeper);
    links.forEach(l=>{
     if(l.mending||l.closed||!l.meta)return;
-    const job=Date.now()>l.meta.expiresAt+3000||l.no>3?async()=>{const cid=l.appCid;await open(l,code);if(cid&&!l.meta.guestUid){l.appCid=l.remoteSession=null;l.conns={};if(by.get(cid)===l){by.delete(cid);emit('lost',cid)}}}
+    const job=Date.now()>l.meta.expiresAt+3000||l.no>3?async()=>{const cid=l.appCid;try{await open(l,code);l.lost=0}catch(e){if(e&&e.code==='taken'){l.lost=(l.lost||0)+1;if(links.every(l=>l.lost>1))emit('dead')}throw e}if(cid&&!l.meta.guestUid){l.appCid=l.remoteSession=null;l.conns={};if(by.get(cid)===l){by.delete(cid);emit('lost',cid)}}}
      :l.disconnected&&l.meta.guestUid?()=>vacate(l):null;
     if(job){l.mending=true;job().catch(()=>{}).finally(()=>{l.mending=false})}
    })

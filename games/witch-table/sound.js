@@ -13,8 +13,9 @@ const WWMusic=(()=>{
   if(!sound||!casting()||held||document.hidden||!window.WWCHARA?.[who])return;
   const key=(who+1)+'-'+cue,now=performance.now();
   if(cue!=='select'&&(!line.paused||now-(lastCue.get(key)??-Infinity)<(cue==='brew'?22000:9000)))return;
+  const src=WWCAST.speech(who,cue);if(!src)return;
   lastCue.set(key,now);
-  line.pause();line.src=WWCAST.voice(key,WWCAST.drawTake(key));
+  line.pause();line.src=src;
   line.play().catch(volume)
  }
  const current=()=>tracks.concat(old).find(t=>t[0]===cfgSound.id);

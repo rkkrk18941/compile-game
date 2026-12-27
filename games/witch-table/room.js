@@ -123,7 +123,7 @@
  R.view=function(i){
   const G=this.G,dark=DARK.includes(G.phase),knows=c=>c.seen>>i&1?card(c):0;
   return {no:this.no,step:this.step,games:this.games,todo:this.todo.slice(),me:i,boss:Math.max(0,this.seats.findIndex(s=>s.cid&&s.cid===this.opt.host)),on:this.seats.map(s=>s.cpu?2:s.away?1:0),
-   g:{n:G.n,series:G.series&&copy(G.series),advanced:G.advanced,round:G.round,level:G.level,field:G.field,next:G.next,phase:G.phase,win:G.win||[],ship:G.phase==='result'?G.ship:null,last:G.phase==='pick'&&G.last||null,gone:G.discard.filter(c=>c.seen>>i&1).map(card),
+   g:{n:G.n,series:G.series&&copy(G.series),advanced:G.advanced,round:G.round,level:G.level,field:G.field,next:G.next,phase:G.phase,ranking:G.ranking&&copy(G.ranking),win:G.win||[],ship:G.phase==='result'?G.ship:null,last:G.phase==='pick'&&G.last||null,gone:G.discard.filter(c=>c.seen>>i&1).map(card),
     ps:G.ps.map((p,j)=>{const {hand,cards,picked,log,choice,...rest}=p,mine=i===j;return {...rest,cards:cards.map(card),hand:hand.map(c=>mine?card(c):knows(c)).concat(!mine&&dark&&picked?[knows(picked)]:[]),picked:picked&&(mine||!dark)?card(picked):null,choice:mine?choice:[]}})}}
  };
  /* cards travel as numbers: id, own number, turned / used, who has seen it */

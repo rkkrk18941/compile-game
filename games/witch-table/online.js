@@ -214,6 +214,7 @@ function before(M){
 }
 async function showView(v){
  const G=WWROOM.open(v),me=v.me,old=N.shown?g:null,was=old&&old.phase,same=!!old&&N.step===v.step&&N.games===v.games;
+ WWRank.record(G,casting());
  if(N.sent&&(N.sent.step!==v.step||N.sent.games!==v.games||!v.todo.includes(me)))N.sent=null;
  if(N.half&&(N.half.step!==v.step||N.half.games!==v.games||(N.half.a.redraw?G.ps[me].spent:G.ps[me].forced>=0)))N.half=null;
  const todo=N.sent?v.todo.filter(i=>i!==me):v.todo;if(N.sent&&same){G.ps[me]=old.ps[me]} // the room has not heard the own decision yet

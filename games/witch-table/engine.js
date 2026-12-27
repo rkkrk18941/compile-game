@@ -123,7 +123,7 @@
  function fresh(g){
   g.ps.forEach((p,i)=>{
    deal(g,p);p.hand.forEach(c=>c.seen|=1<<i);p.out=zero();p.pot=zero();p.book=zero();p.pending=[0,0,0];p.cards.forEach(c=>c.used=false);
-   p.picked=null;p.random=false;p.extra=false;p.bonus=zero();p.scholar=false;p.brewer=0;p.forced=-1;p.raven=0;p.done=false;
+   p.picked=null;p.random=false;p.extra=false;p.bonus=zero();p.selfPoint=false;p.scholar=false;p.brewer=0;p.forced=-1;p.raven=0;p.done=false;
   })
  }
  function insert(p,sender,v){
@@ -143,7 +143,7 @@
   if(i===1)p.s[t]--;
   if(i===2)p.book[t]=1;
   if(i===3){p.s[t]--;p.pot[t]++;p.brewer--}
-  if(i===4){p.pot[t]--;p.circle[t]++;p.bonus[t]++}
+  if(i===4){p.pot[t]--;p.circle[t]++;p.bonus[t]++;p.selfPoint=true}
  }
  function collect(p){p.pot=add(p.pot,p.out);p.out=zero();p.done=true}
  const score=p=>[sum(p.circle),p.circle.filter(Boolean).length,-sum(p.s)];
@@ -155,6 +155,18 @@
   const top=ps.slice().sort(compare)[0];
   g.win=sum(top.circle)>=5?ps.filter(p=>!compare(p,top)).map(p=>p.name):[];
   if(g.series&&g.win.length)ps.forEach((p,i)=>{if(!compare(p,top))g.series.wins[i]++});
+  if(g.win.length){
+   // Forced overflow happens first, then an optional self-point, then the final pour.
+   const rows=ps.map(p=>({name:p.name,who:p.who,cpu:!!p.cpu,delta:compare(p,top)===0?1:0}));
+   ps.forEach((p,i)=>{
+    if(rows[i].delta!==1)return;
+    const receiver=rows[(i+1)%g.n],beforePour=sum(p.circle)-sum(g.ship[i].overflow);
+    if(p.selfPoint&&beforePour===5)return;
+    if(receiver.delta===0)receiver.delta=-1
+   });
+   const id=globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);
+   g.ranking={id,rows}
+  }
   g.phase='result'
  }
  function pass(g){

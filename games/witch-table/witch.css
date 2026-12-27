@@ -475,3 +475,17 @@ body.t3 .pass{position:fixed;z-index:4;top:50%;left:50%;transform:translate(-50%
 /* without 3D the place is at least the picture behind the table */
 body:not(.t3).playing{background:linear-gradient(#1d0c26d9,#1d0c26c4),var(--place,none) center/cover fixed}
 
+
+/* Local standings */
+.ww-rank{margin:8px 0 10px;border-radius:13px;background:#fff9e9b0;padding:8px 11px 9px;font-size:13px;font-variant-numeric:tabular-nums}
+.ww-rhead,.ww-rrow{display:grid;grid-template-columns:2.5em 1fr 3.1em 4.8em;align-items:center;gap:4px;padding:4px 0;border-bottom:1px solid #78445020;text-align:right}
+.ww-rhead{font-size:12px;color:#79365b}
+.ww-rhead b{grid-column:span 2}.ww-rank b,.ww-book th{text-align:left;overflow-wrap:anywhere}
+.ww-rrow span{color:#854320;text-align:left}.ww-rrow em{font-style:normal;font-weight:800}.ww-rnote{font-size:12px;color:#764435;margin:6px 0}
+.ww-rank button.full,.setup button.ww-open{margin:4px 0;padding:7px 10px;min-height:36px;font-size:13px}
+.rdUp{color:#00664c}.rdDown{color:#ae2145}.rdFlat{color:#72625e}
+.ww-book table{width:100%;border-spacing:0;margin:12px 0;font-size:clamp(12px,3.6vw,15px);font-variant-numeric:tabular-nums}
+.ww-book th,.ww-book td{padding:8px 3px;border-bottom:1px solid #6f371f30;text-align:center}
+.ww-book th:nth-child(2){text-align:left;max-width:8em}
+.ww-book thead{color:#fff1c2;background:#602045}.ww-book tbody tr:first-child{background:#ffe49a}
+.ww-book p{font-size:13px;line-height:1.6}.ww-book .seg{display:flex}.ww-book .seg button{flex:1}

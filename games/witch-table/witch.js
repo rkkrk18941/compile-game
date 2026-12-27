@@ -97,6 +97,7 @@ function home(){
  <section class="setup paper"><small>WHIRLING WITCHCRAFT　／　非公式版</small>
  <h1>ワーリング・<wbr>ウィッチクラフト</h1>
  <p>右隣の作業台から素材をあふれさせて、<br>魔法陣に5個集めよう。</p>
+ ${btn('rank','✦　通算ランキング　›','full ww-open')}
  <div class="seg modes">${seg('mode',[[0,'CPU・1台で'],[1,'友達とオンライン']],cfg.mode?1:0)}</div>
  ${cfg.mode?friendsBody():`${x?btn('resume','続きから　·　'+(x.series?'第'+x.series.number+'戦　'+x.series.goal+'勝先取':'第'+x.round+'ラウンド'),'primary full'):''}
  <div class="field"><b>全員の席数</b><div class="seg">${seg('n',upto(2,5),cfg.n)}</div></div>
@@ -205,7 +206,7 @@ async function advance(){
 }
 async function finishRound(gone){
  if(table){busy=true;pouring();await table.sync(snapshot(),{kind:'collect'});if(gone())return;await wait(200);if(gone())return}
- settle(g);g.mask=false;storeGame();
+ settle(g);WWRank.record(g,casting());g.mask=false;storeGame();
  if(await ending(gone))return;
  return nextRound()
 }
@@ -217,7 +218,7 @@ async function ending(gone){
  busy=!win;render(true);if(!table)showFlight();
  if(win){
   if(table){cue('win');table.cheer(g.ps.map((p,i)=>g.win.includes(p.name)?i:-1).filter(i=>i>=0))}
-  await wait(table?1500:1700);if(!gone())victory();return true
+  await wait(table?1500:1700);if(!gone()&&$('shroud').hidden)victory();return true
  }
  const scored=g.ps.some(p=>sum(p.bonus));await read(document.hidden||N&&N.queue.length>1?0:table?scored?1900:1100:scored?4200:2600);if(gone())return true;busy=false
 }
@@ -229,7 +230,7 @@ const film=new Map();let closing=null;
 function fetchMovie(k){
  if(film.has(k)||!CAST.movie(k))return;
  const v=document.createElement('video');v.playsInline=true;v.preload='auto';
- v.src=CAST.movie(k,CAST.drawTake((k+1)+'-win'));film.set(k,v)
+ v.src=CAST.nextMovie(k);film.set(k,v)
 }
 const filmed=()=>casting()||g.ps.some(p=>g.win.includes(p.name)&&CAST.movie(p.who));
 async function victory(asked){ // several winners with movies of their own are shown one after the other
@@ -475,7 +476,7 @@ function seatBody(i,o){
 }
 const allBody=()=>head('全員の場',btn('menu',N?'部屋を出る':'中断','small')+btn('look:-1','もどる','small'))+'<p class="tip">鍋は、上から順に下の人へ渡します。いちばん下の人は、いちばん上の人へ。</p>'+g.ps.map((p,i)=>`<button type="button" class="seatrow c${tone(p)}" data-a="look:${i===viewer()?-1:i}">${face(p)}<b>${p.name}</b><span>${talent(p)}</span>${arcLine(p)}<i>✧${sum(p.circle)}</i></button>`).join('')+placeField(g.field);
 function resultBody(){
- return head(headingWin(),filmed()?btn('movie','▶ ムービー','small'):'')+`<div class="lines">${g.ship.map((x,i)=>{const p=g.ps[i];return `<div class="res c${tone(p)}"><b>${nick(p)}<small>→ ${nick(target(g,i))}</small></b><span>${pieces(x.sent,'空の鍋')}</span><strong>${sum(p.bonus)?'＋'+sum(p.bonus):''}</strong><i>✧${sum(p.circle)}</i></div>`}).join('')}</div><p class="tip">得点 → 種類の多さ → 作業台の少なさの順で比べます。</p>
+ return head(headingWin(),filmed()?btn('movie','▶ ムービー','small'):'')+WWRank.summary(g)+`<div class="lines">${g.ship.map((x,i)=>{const p=g.ps[i];return `<div class="res c${tone(p)}"><b>${nick(p)}<small>→ ${nick(target(g,i))}</small></b><span>${pieces(x.sent,'空の鍋')}</span><strong>${sum(p.bonus)?'＋'+sum(p.bonus):''}</strong><i>✧${sum(p.circle)}</i></div>`}).join('')}</div><p class="tip">得点 → 種類の多さ → 作業台の少なさの順で比べます。</p>
  <div class="actions">${N?endButtons():btn('menu','タイトル')+btn('again',againText(),'primary')}</div>`
 }
 function scored(i,n){const q=table.where({type:'circle',seat:i}),e=document.createElement('div');e.className='plus';e.textContent='＋'+n;e.style.left=q.x+'px';e.style.top=q.y+'px';$('stage').append(e);setTimeout(()=>e.remove(),1500);cue('score')}
@@ -528,12 +529,13 @@ const witchScreen=p=>`<section class="select paper draft"><small>${p.name}　／
 let resultSpoken=false;
 /* a new game: in over the ground of the place, with its name and the new seating. A tap goes straight to the table */
 async function arrive(){
- const r=run,e=document.createElement('div'),i=viewer();if(N)N.arrived=N.games;else g.arrived=true;if(!table||calm()||document.hidden)return;
+ const r=run,e=document.createElement('div'),i=viewer();if(N)N.arrived=N.games;else g.arrived=true;WWMusic.speak(g.ps[i].who,'start');if(!table||calm()||document.hidden)return;
  e.id='arrive';e.innerHTML='<small>'+(g.series?'第'+g.series.number+'戦':'')+'</small><b>'+placeName(g.field)+'</b><p>'+Array.from({length:g.n},(_,k)=>g.ps[(i+g.n-1+k)%g.n]).map(p=>'<span class="c'+tone(p)+(p===g.ps[i]?' me':'')+'">'+nick(p)+'</span>').join('<u>→</u>')+'</p>';
  document.body.append(e);document.body.classList.add('arriving');busy=true;cue('arrive-'+g.field);table.intro();await read(2300);
  document.body.classList.remove('arriving');e.classList.add('gone');setTimeout(()=>e.remove(),600);if(r!==run||!g)return;busy=false;render();setTimeout(()=>{if(table&&g)table.ahead(g.next||nextPlace(cfg.field))},4000)
 }
 function render(reset=false){
+ WWRank.record(g,casting());
  if(table)render3();else render2(reset);
  if(g&&g.round===1&&!g.mask&&!busy&&['force','pick'].includes(g.phase)&&(N?N.arrived!==N.games:!g.arrived))arrive();
  if(g?.phase!=='result'){resultSpoken=false;return}
@@ -596,7 +598,7 @@ function render2(reset=false){
 function results(){
  const winners=g.win,win=winners.length>0;
  main(`<section class="results paper"><div class="resulthead"><img src="${win?'guest':'scholar'}.webp" alt=""><div><small>${win?'魔法陣が完成しました':'第 '+g.round+' ラウンド'}</small><h2>${win?headingWin():'鍋を右隣へ'}</h2><p>${win?'得点 → 種類数 → 作業台の少なさで判定。':'あふれた分は、渡した人の魔法陣へ。'}</p></div></div>
- ${standings()}${g.ship.map((x,i)=>{const p=g.ps[i];return `<div class="line" style="--delay:${i*.11}s"><div class="score"><b>${p.name} → ${target(g,i).name}</b><span class="circle">${sum(p.circle)} / 5</span></div>
+ ${standings()}${win?WWRank.summary(g):''}${g.ship.map((x,i)=>{const p=g.ps[i];return `<div class="line" style="--delay:${i*.11}s"><div class="score"><b>${p.name} → ${target(g,i).name}</b><span class="circle">${sum(p.circle)} / 5</span></div>
  <div class="sent"><img src="brewpot.webp" alt="鍋">${pieces(x.sent,'空の鍋')}<strong>＋${sum(p.bonus)}点</strong></div>
  ${sum(x.overflow)?'<div>あふれた素材　'+pieces(x.overflow)+'</div>':''}${sum(x.other)?'<div>能力による得点　'+pieces(x.other)+'</div>':''}
  ${win?'<p>魔法陣 '+pieces(p.circle)+'　'+score(p)[1]+'種類 ／ 作業台 '+sum(p.s)+'個</p>':''}</div>`}).join('')}
@@ -647,6 +649,7 @@ function dispatch(key){
  if(a==='close')return dismiss();
  if(a==='level'&&!x)return table&&table.level();
  if(a==='goal'){cfg.goal=WW.seriesGoal(j);return home()}
+ if(a==='rank')return WWRank.open(x==='cast');
  if(a==='music')return WWMusic.open();
  if(a==='showcast'){cfg.cast=!!j;if(!j)WWMusic.quiet();return home()}
  if(a==='pickcast')WWMusic.speak(t,'select');
@@ -665,7 +668,7 @@ function dispatch(key){
  if(a==='mode'){cfg.mode=j;return home()}
  if(a==='level'){cfg.level=j;return home()}
  if(a==='cast')return castMenu(j);
- if(a==='pickcast'){const k=cfg.who.indexOf(t);if(k>=0)cfg.who[k]=cfg.who[j];cfg.who[j]=t;closeDialog();return home()}
+ if(a==='pickcast'){const k=cfg.who.indexOf(t);if(k>=0)cfg.who[k]=cfg.who[j];cfg.who[j]=t;keep();closeDialog();return home()}
  if(a==='skip')return closing&&closing();
  if(a==='loud'){const v=document.querySelector('#show video');if(v){v.muted=!v.muted;document.querySelector('[data-a="loud"]').textContent=v.muted?'音を出す':'消音'}return}
  if(a==='movie')return victory(true);

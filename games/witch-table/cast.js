@@ -9,12 +9,14 @@ const WWCAST=(()=>{
  const name=k=>String(entry(k).name||'').replace(/[<>&"'`]/g,'').slice(0,8);
  // Shuffle each witch and cue independently. Persist the remaining takes across matches.
  const draws=new Map(),version='20261227trio';
- function drawTake(key){
+ function drawTake(key,count=3){
+  if(count<=1)return 1;
   const id='playroom.ww.takes.1.'+key;
   let saved=draws.get(id);
   if(!saved)try{saved=JSON.parse(localStorage.getItem(id))}catch{}
   const {last,rest}=saved||{};
-  let bag=Array.isArray(rest)&&rest.length&&rest.length<3&&new Set(rest).size===rest.length&&rest.every(v=>v!==last&&[1,2,3].includes(v))?rest.slice():[1,2,3];
+  const values=Array.from({length:count},(_,i)=>i+1);
+  let bag=Array.isArray(rest)&&rest.length&&rest.length<count&&new Set(rest).size===rest.length&&rest.every(v=>v!==last&&values.includes(v))?rest.slice():values;
   const choices=bag.filter(v=>v!==last);
   const pick=choices[Math.floor(Math.random()*choices.length)];
   const state={last:pick,rest:bag.filter(v=>v!==pick)};
@@ -22,7 +24,20 @@ const WWCAST=(()=>{
   return pick
  }
  const voice=(key,take)=>new URL('voice/'+key+(take>1?'-'+take:'')+'.mp3?v='+version,here).href;
+ // A custom roster may supply one to five completed clips. Never pick an absent slot.
+ function clips(k){return Array.isArray(entry(k).movies)?entry(k).movies.filter(Boolean).slice(0,5):[]}
+ function nextMovie(k){
+  const size=clips(k).length||((entry(k).movie||'').split('?')[0]===(k+1)+'-win.mp4'?3:1);
+  return movie(k,drawTake((k+1)+'-win-'+size,size))
+ }
+ function speech(k,cue){
+  const pack=entry(k).lines;
+  if(!pack)return cue==='start'?'':voice((k+1)+'-'+cue,drawTake((k+1)+'-'+cue));
+  const files=Array.isArray(pack[cue])?pack[cue].filter(Boolean).slice(0,10):[];
+  return files.length?new URL(files[drawTake(k+'-line-'+cue+'-'+files.length,files.length)-1],here).href:''
+ }
  function movie(k,take=1){
+  const files=clips(k);if(files.length)return new URL(files[take-1]||files[0],here).href;
   const file=entry(k).movie;
   if(!file)return '';
   if(take>1&&file.split('?')[0]===(k+1)+'-win.mp4')return new URL((k+1)+'-win-'+take+'.mp4?v='+version,here).href;
@@ -75,5 +90,5 @@ const WWCAST=(()=>{
   return r.piece
  };
  const all=ks=>Promise.all(ks.flatMap(k=>MOODS.map(m=>load(k,m))));
- return {MOODS,count:Math.max(5,list.length),name,movie,voice,drawTake,own,load,tag,canvas,all,listen:f=>ears.add(f)}
+ return {MOODS,count:Math.max(5,list.length),name,movie,nextMovie,speech,voice,drawTake,own,load,tag,canvas,all,listen:f=>ears.add(f)}
 })();

@@ -417,9 +417,10 @@ body.t3 .pass{position:fixed;z-index:4;top:50%;left:50%;transform:translate(-50%
 
 /* the wins of a match, always in view */
 .tally{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px;width:100%;max-width:760px;margin:0 0 4px}
-.tally span{display:flex;align-items:center;justify-content:space-between;min-width:0;height:21px;padding:0 4px;border-radius:7px;background:#1f0d2ad9;box-shadow:inset 0 0 0 1px #ffd98f33;border-left:4px solid var(--h);color:#f3dfe9;font-size:10.5px;letter-spacing:-.02em;font-weight:700;line-height:1}
+.tally span{display:flex;align-items:center;justify-content:space-between;min-width:0;height:21px;padding:0 2px 0 3px;border-radius:7px;background:#1f0d2ad9;box-shadow:inset 0 0 0 1px #ffd98f33;border-left:4px solid var(--h);color:#f3dfe9;font-size:10.5px;letter-spacing:-.02em;font-weight:700;line-height:1}
 .tally b{overflow:hidden;white-space:nowrap;text-overflow:clip}
-.tally i{font:900 10px/1 system-ui,sans-serif;color:#ffe05c;margin-left:3px;flex-shrink:0;letter-spacing:-.1em;padding-right:.1em}.tally s{text-decoration:none;color:#8d7391}
+.tally i{font:900 10px/1 system-ui,sans-serif;color:#ffe05c;margin-left:2px;flex-shrink:0;letter-spacing:-.1em;padding-right:.1em}.tally s{text-decoration:none;color:#8d7391}
+.tally.tight i{font-size:0;letter-spacing:0;padding:0}.tally.tight i::after{content:attr(data-n);font-size:10px}
 .tally .me{background:#fff0d0;color:#43163f;box-shadow:none}.tally .me i{color:#b5660b}.tally .me s{color:#d8bb94}
 .tally .near{box-shadow:inset 0 0 0 1.5px #ff8f6b}.tally .gold{background:linear-gradient(115deg,#a62253,#681551);color:#ffe9a8;box-shadow:inset 0 0 0 1.5px #ffd34d}.tally .gold i{color:#ffe05c}
 /* what a recipe is made from */
@@ -454,7 +455,7 @@ body.t3 .pass{position:fixed;z-index:4;top:50%;left:50%;transform:translate(-50%
 .sheet{position:fixed;left:50%;bottom:0;transform:translateX(-50%);width:min(100%,560px);z-index:5;border-radius:18px 18px 0 0!important;padding:10px!important;box-shadow:0 -8px 34px #0d0415cc;max-height:88vh;overflow:auto}.sheet .board{margin-bottom:8px}
 /* a phone on its side, and a wide screen: the wins stand in the line of the header */
 @media(min-width:900px),(orientation:landscape) and (max-height:520px){.hud .tally{position:absolute;top:-35px;left:206px;right:258px;width:auto;max-width:480px;margin:0}}
-@media(min-width:900px) and (min-height:521px){.tally span{font-size:12px}.tally i{font-size:11px}}
+@media(min-width:900px) and (min-height:521px){.tally span{font-size:12px}.tally i,.tally.tight i::after{font-size:11px}.tally.tight i{font-size:0}}
 
 /* the places: choosing one, and arriving there */
 .where{width:70%;min-height:38px;padding:4px 12px;text-align:center;background:#74274a12;border-color:var(--line)}

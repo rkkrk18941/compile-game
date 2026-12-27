@@ -32,7 +32,8 @@ const short=c=>`<span class="lc"><b>${String(c.id).padStart(2,'0')}</b>${blank(c
 const readSave=()=>{try{const o=JSON.parse(localStorage.getItem(saveKey));return o&&o.ps&&o.n===o.ps.length?o:null}catch{return null}};
 function storeGame(){if(N)return;try{localStorage.setItem(saveKey,JSON.stringify(g))}catch{if(!warned){warned=true;notice('この端末では自動保存できません')}}}
 function main(html,reset=false){$('main').innerHTML=html;$('brand').textContent=g?(g.series?'第'+g.series.number+'戦 · '+g.series.goal+'勝先取　R'+g.round:'第 '+g.round+' ラウンド'):'✦　PLAYROOM　✦';if(reset)window.scrollTo(0,0);
- const t=document.querySelector('.hud .tally');if(t&&getComputedStyle(t).position==='absolute'){t.style.left=Math.round($('brand').getBoundingClientRect().right)+12+'px';t.style.right=Math.round(innerWidth-$('everyone').getBoundingClientRect().left)+12+'px'}} // on a flat screen the wins stand in the line of the header
+ const t=document.querySelector('.hud .tally');if(t&&getComputedStyle(t).position==='absolute'){t.style.left=Math.round($('brand').getBoundingClientRect().right)+12+'px';t.style.right=Math.round(innerWidth-$('everyone').getBoundingClientRect().left)+12+'px'} // on a flat screen the wins stand in the line of the header
+ const w=document.querySelector('.tally');if(w&&[...w.querySelectorAll('b')].some(b=>b.scrollWidth>b.clientWidth))w.classList.add('tight')} // a long name needs the room of the stars: ★2 instead of ★★☆
 function modal(html,wide=false){
  if($('shroud').hidden)focusBefore=document.activeElement;
  $('shroud').hidden=false;document.body.classList.add('locked');
@@ -57,7 +58,7 @@ const arcLine=p=>`<span class="counts">${p.count.map((v,i)=>`<span>${sym(5+i)}${
    whoever sits where in this game. */
 function tally(){
  const s=g&&g.series;if(!s)return '';const v=N?N.me:shown,stars=g.n<3||g.n<4&&s.goal<6||g.n<5&&s.goal<4,id=i=>g.ps[i].id??i;
- return '<div class="tally" role="status" aria-label="勝利数">'+g.ps.map((_,i)=>i).sort((a,b)=>id(a)-id(b)).map(i=>{const p=g.ps[i],w=s.wins[i];return `<span class="c${tone(p)}${i===v?' me':''}${w>=s.goal?' gold':w===s.goal-1?' near':''}"><b>${nick(p)}</b><i title="${w}勝">${stars?'★'.repeat(Math.min(w,s.goal))+'<s>'+'★'.repeat(Math.max(0,s.goal-w))+'</s>':'★'+w}</i></span>`}).join('')+'</div>'
+ return '<div class="tally" role="status" aria-label="勝利数">'+g.ps.map((_,i)=>i).sort((a,b)=>id(a)-id(b)).map(i=>{const p=g.ps[i],w=s.wins[i];return `<span class="c${tone(p)}${i===v?' me':''}${w>=s.goal?' gold':w===s.goal-1?' near':''}"><b>${nick(p)}</b><i title="${w}勝" data-n="★${w}">${stars?'★'.repeat(Math.min(w,s.goal))+'<s>'+'★'.repeat(Math.max(0,s.goal-w))+'</s>':'★'+w}</i></span>`}).join('')+'</div>'
 }
 /* the places, see fields.js. 'auto' = another one for every game; each comes up once before one comes back */
 const PLACES=[['atelier','魔女の工房'],['forest','月夜の森'],['tower','星見の塔'],['grave','かぼちゃの墓場'],['lava','溶岩の洞窟'],['ice','氷の湖'],['sea','海の底']],placeKey='playroom.ww.places';
@@ -547,7 +548,7 @@ function board(p,compact=false,mark=null){
 function details(){
  const open=['arc','brew','gift','result'].includes(g.phase);
  modal('<h2>みんなの作業台</h2>'+standings()+'<p>上から順に右隣へ渡し、最後は先頭へ戻ります。</p>'+g.ps.map(p=>`<section class="detail">${board(p)}<b>${talent(p)}</b> ${arcLine(p)}<p>${powers[p.k][2]}</p>魔法陣 ${pieces(p.circle)}
- ${open?'<p>公開番号 '+p.picked.id+'　'+(g.phase==='result'?'送った鍋 '+pieces(p.pot):'鍋と生成物 '+pieces(add(p.pot,p.out)))+'</p>':''}
+ ${open?'<p>公開番号 '+p.picked.id+'　'+(g.phase==='result'?'送った鍋 '+pieces(p.pot):'鍋と作った素材 '+pieces(add(p.pot,p.out)))+'</p>':''}
  <div class="grid">${p.cards.map(c=>recipe(c,'',c.used?'使用済':'')).join('')}</div></section>`).join(''),true)
 }
 function outlookBox(){
@@ -575,12 +576,12 @@ function render2(reset=false){
  if(!off&&s==='brew'){
   const ready=p.cards.map(c=>plans(p,c).length);
   html=`<div class="grid">${p.cards.map((c,j)=>c.used&&(p.log||[]).some(e=>e.c===keyOf(c,g.i))?recipe(settled(p,c,g.i),'use:'+j,'使用済　変える'):recipe(c,'use:'+j,c.used?'使用済':ready[j]?'調合する':blank(c)?'アルカナだけ':'素材不足',!ready[j])).join('')}</div>
-  <p class="tip">${ready.some(Boolean)?'使う順番は自由。生成物は次の調合にも使えます。':'使えるレシピがありません。'} 残った生成物はすべて鍋に入ります。</p>`;
+  <p class="tip">${ready.some(Boolean)?'使う順番は自由。作った素材は次の調合にも使えます。残りはすべて鍋に入ります。':'使えるレシピがありません。作った素材はすべて鍋に入ります。'}</p>`;
   if(p.k===9&&!p.scholar)html+=btn('scholar','マンドレイク2個で魔術書を使う','full',!plans(p,spell).length);
   bottom=btn('undo','戻す','',!undo.length)+btn('bulk','一括配置','',!ready.some(Boolean))+sendButton()
  }
  if(!off&&s==='gift'){html='<p>よろず魔女の能力で鍋の1個を得点にできます。</p>'+choices('gift');bottom=btn('gift:-1','使わずに渡す')}
- const output=s==='pick'||s==='force'?'':`<div class="tray"><div><span>生成物</span>${pieces(p.out,'まだありません')}</div><div id="pot"><img src="brewpot.webp" alt="鍋">${pieces(p.pot,'空')}</div>${sum(p.book)?'<div>魔術書 ∞ '+pieces(p.book)+'</div>':''}</div>`;
+ const output=s==='pick'||s==='force'?'':`<div class="tray"><div><span>作った素材</span>${pieces(p.out,'まだありません')}</div><div id="pot"><img src="brewpot.webp" alt="鍋">${pieces(p.pot,'空')}</div>${sum(p.book)?'<div>魔術書 ∞ '+pieces(p.book)+'</div>':''}</div>`;
  main(`<div class="bar">${btn('menu',N?'部屋を出る':'中断')}<span>${p.name}　·　${g.n}人戦</span>${btn('all','全員の場 ›')}</div>${tally()}
  <div class="table"><aside><div class="boards">${board(p)}${board(q,true)}</div>
  <div class="stat paper">${btn('power',portrait(p.k)+talent(p)+' ›','text')}${arcLine(p)}</div>
@@ -603,7 +604,7 @@ function checkpoint(){undo.push({p:copy(now()),s:g.phase})}
 function confirmBox(title,prompt,act,t='決定'){modal('<h2>'+title+'</h2><p>'+prompt+'</p><div class="actions">'+btn('close','キャンセル')+btn(act,t,'primary')+'</div>')}
 function pickFace(j){
  const p=now(),c=p.hand[j],can=canTurn(p,c);
- modal('<h2>'+(can?'向きを決めて伏せる':'このレシピを伏せる')+'</h2><p>'+(blank(c)?'調合はできません。秘薬・カラス・魔術書を2個ずつ数えます。':'上が必要な素材、下が生成物です。今は使えなくても場に残ります。')+'</p><div class="faces">'+[c,...(can?[rotate(c)]:[])].map((card,i)=>recipe(card,'pick:'+j+':'+i,(i?'反転':'通常')+'で決定')).join('')+'</div>')
+ modal('<h2>'+(can?'向きを決めて伏せる':'このレシピを伏せる')+'</h2><p>'+(blank(c)?'調合はできません。秘薬・カラス・魔術書を2個ずつ数えます。':'上が使う素材、下ができる素材です。今は使えなくても場に残ります。')+'</p><div class="faces">'+[c,...(can?[rotate(c)]:[])].map((card,i)=>recipe(card,'pick:'+j+':'+i,(i?'反転':'通常')+'で決定')).join('')+'</div>')
 }
 /* Every step of a turn goes into p.log: what a recipe took and gave. So a single recipe can be taken back later. */
 const note=(p,e)=>{(p.log||(p.log=[])).push(e)};
@@ -716,8 +717,8 @@ function dispatch(key){
  if(a==='bulk'){checkpoint();bulk={n:0,skip:[]};return bulkOn(false)}
  if(a==='undo'&&undo.length){const u=undo.pop();g.ps[g.i]=u.p;g.phase=u.s;pickup=null;cue('back');return render()}
  if(a==='finish'){ // the first press only arms the button
-  if(armed){disarm();return complete()}
-  armed=1;const b=document.querySelector('[data-a="finish"]');if(b)b.outerHTML=sendButton();cue('tok');if(p.cards.some(c=>c.id!==-2&&plans(p,c).length))notice('まだ使えるカードがあります');calmDown=setTimeout(disarm,4000);return
+  if(armed){if(Date.now()-armed<350&&!window.WW_STILL)return;disarm();return complete()} // a hasty double tap does not count as the second press
+  armed=Date.now();const b=document.querySelector('[data-a="finish"]');if(b)b.outerHTML=sendButton();cue('tok');if(p.cards.some(c=>c.id!==-2&&plans(p,c).length))notice('まだ使えるカードがあります');calmDown=setTimeout(disarm,4000);return
  }
  if(a==='send'){disarm();closeDialog();return complete()}
  if(a==='gift'){p.gift=j;if(j>=0)power(p,4,j);return advance()}

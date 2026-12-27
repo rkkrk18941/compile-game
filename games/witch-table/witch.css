@@ -245,7 +245,7 @@ body.t3 footer{display:none}
 .hud{position:fixed;top:46px;left:0;right:0;bottom:0;z-index:2;pointer-events:none;display:flex;flex-direction:column;justify-content:space-between;align-items:center;padding:0 6px max(6px,env(safe-area-inset-bottom))}
 .hud>*{pointer-events:auto}
 .hud .panel{margin-top:auto}
-#stage:after{content:"";position:absolute;top:0;left:0;right:0;height:var(--dim,150px);pointer-events:none;background:linear-gradient(#1a0b22 20%,#1a0b22cc 62%,#1a0b2200)}
+#stage:after{content:"";position:absolute;top:0;left:0;right:0;height:var(--dim,150px);pointer-events:none;background:linear-gradient(var(--dusk,#1a0b22) 20%,transparent)}
 /* four or five at the table: the boxes lie between the neighbours and the row across, placed by the page */
 .chips{display:grid;grid-template-columns:1fr 1fr;grid-gap:6px;width:100%;max-width:760px}
 .chip{display:block;text-align:left;padding:5px 8px 6px;border-radius:12px;color:#fff3dc;background:#1f0d2ad9;border:1.5px solid var(--h,#ffd98f);min-height:0;line-height:1.25;font-size:12px;font-weight:700;overflow:hidden}
@@ -280,7 +280,7 @@ body.t3 footer{display:none}
 .known{display:flex;flex-wrap:wrap;margin:-2px}.lc{display:flex;margin:2px;align-items:center;background:#fff6e2cc;border:1px solid var(--line);border-radius:8px;padding:3px 6px;font-size:12px;font-weight:700;white-space:nowrap;overflow:hidden}.lc b{font:900 13px Georgia,serif;margin-right:5px;color:var(--wine)}.lc u{text-decoration:none;margin:0 2px;color:#8c5426}.lc .ico{width:17px;height:17px}.lc .unit{margin:0}.lc>span:last-child{padding-left:7px}.lc>span:last-child .ico{width:14px;height:14px}
 .seatrow{display:flex;align-items:center;width:100%;margin:5px 0;padding:6px 11px;border-left:6px solid var(--h);text-align:left;font-size:13px;min-height:40px}.seatrow span:not(.counts):not(.counts span){flex:1;padding-left:9px;font-weight:600;font-size:12px}.seatrow .face{width:34px;height:34px;margin:-5px 6px -4px -4px}.seatrow i{font:900 16px Georgia,serif;color:var(--wine);margin-left:10px}.seatrow .counts .ico{width:17px;height:17px;margin-right:2px}.seatrow .counts span{margin-left:6px;font-size:12px}
 .res{display:grid;grid-template-columns:90px 1fr 27px 32px;align-items:center;border-left:5px solid var(--h);background:#fff6e2aa;border-radius:8px;margin:3px 0;padding:2px 8px 2px 7px;font-size:13px;line-height:1.25;min-height:27px}
-.res small{font-size:10px;color:#714656;font-weight:600;margin-left:4px;white-space:nowrap}.res .ico{width:19px;height:19px}.res .piece{margin-right:4px}.res strong{color:#c22a2a;font-size:16px;text-align:right}.res i{font:900 15px Georgia,serif;color:var(--wine);text-align:right}
+.res{line-height:1.12}@media(max-width:430px){.res{grid-template-columns:82px 1fr 24px 30px}.res .piece{margin:1px 3px 1px 0;font-size:12px}.res .ico{width:16px;height:16px}}.res small{font-size:10px;color:#714656;font-weight:600;margin-left:4px;white-space:nowrap}.res .ico{width:19px;height:19px}.res .piece{margin-right:4px}.res strong{color:#c22a2a;font-size:16px;text-align:right}.res i{font:900 15px Georgia,serif;color:var(--wine);text-align:right}
 .order{display:flex;flex-wrap:wrap;font-weight:700}.order span{margin:0 12px 3px 0}.order b{font:900 15px Georgia,serif;color:var(--wine);margin-right:4px}
 .plus{position:absolute;transform:translate(-50%,-50%);font:900 40px Georgia,serif;color:#ffe45c;text-shadow:0 0 12px #ff7a1a,0 3px 0 #5a1a10,0 0 3px #000;animation:plus 1.45s both ease-out;pointer-events:none}
 @keyframes plus{0%{opacity:0;transform:translate(-50%,0) scale(.4)}25%{opacity:1;transform:translate(-50%,-60%) scale(1.25)}100%{opacity:0;transform:translate(-50%,-190%) scale(1)}}
@@ -414,3 +414,60 @@ body.t3 .pass{position:fixed;z-index:4;top:50%;left:50%;transform:translate(-50%
  .stockrow b{font-size:12px}
  .stockrow b small{font-size:9px}
 }
+
+/* the wins of a match, always in view */
+.tally{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px;width:100%;max-width:760px;margin:0 0 4px}
+.tally span{display:flex;align-items:center;justify-content:space-between;min-width:0;height:21px;padding:0 4px;border-radius:7px;background:#1f0d2ad9;box-shadow:inset 0 0 0 1px #ffd98f33;border-left:4px solid var(--h);color:#f3dfe9;font-size:10.5px;letter-spacing:-.02em;font-weight:700;line-height:1}
+.tally b{overflow:hidden;white-space:nowrap;text-overflow:clip}
+.tally i{font:900 10px/1 system-ui,sans-serif;color:#ffe05c;margin-left:3px;flex-shrink:0;letter-spacing:-.1em;padding-right:.1em}.tally s{text-decoration:none;color:#8d7391}
+.tally .me{background:#fff0d0;color:#43163f;box-shadow:none}.tally .me i{color:#b5660b}.tally .me s{color:#d8bb94}
+.tally .near{box-shadow:inset 0 0 0 1.5px #ff8f6b}.tally .gold{background:linear-gradient(115deg,#a62253,#681551);color:#ffe9a8;box-shadow:inset 0 0 0 1.5px #ffd34d}.tally .gold i{color:#ffe05c}
+/* what a recipe is made from */
+.panel h2 .no{font:900 15px Georgia,serif;color:#fff3cf;background:#7a2356;border-radius:7px;padding:1px 8px;margin-right:7px}
+.mix{display:flex;align-items:flex-start;justify-content:center;gap:5px;margin:5px 0 1px}
+.mix .slot{display:flex;flex-direction:column;align-items:center;min-width:0}
+.mix .kinds{display:flex;height:42px;border-radius:11px;background:#fff8e8;box-shadow:inset 0 0 0 1px #94443566;overflow:hidden}
+.mix .kinds>*{display:grid;place-items:center;width:38px;height:42px;min-height:0;padding:0;margin:0;border:0;border-radius:0;background:none}
+.mix .kinds button+button{border-left:1px solid #94443566}
+.mix .kinds button .ico{filter:grayscale(.85) opacity(.5)}.mix .kinds button.sel{background:#ffd34d;box-shadow:inset 0 0 0 2px #a8570c}.mix .kinds button.sel .ico{filter:none}
+.mix .kinds button.star .ico{filter:none}.mix .kinds button:disabled{opacity:.35}
+.mix .ico{width:30px;height:30px}
+.mix em,.mix .src{font:700 10.5px/1 system-ui,sans-serif;font-style:normal;color:#714656;margin-top:3px;height:25px;display:flex;align-items:center;white-space:nowrap}
+.mix .src{min-height:0;padding:0 6px;border-radius:8px;background:#fffaf0;border:1px solid #a8570c;color:#7a2e08}.mix .src u{text-decoration:none;margin-left:3px;font-size:12px}
+.mix .to{text-decoration:none;font-size:20px;font-weight:900;color:#8c5426;line-height:42px}
+.mix .out .kinds{background:#f1e3ff;box-shadow:inset 0 0 0 1px #6b4a9a88}
+.mix.many{gap:3px}.mix.many .kinds>*{width:31px}.mix.many .ico{width:26px;height:26px}.mix.many .to{font-size:16px}
+.panel .steady{min-height:18px;margin:2px 0 3px;line-height:1.5}.panel .steady .ico{width:16px;height:16px;vertical-align:-4px}
+.panel .choices button.sel{background:#ffd34d;box-shadow:inset 0 0 0 2px #a8570c}
+/* the recipes used so far, with what went into them */
+.made{display:flex;align-items:center;margin:4px 0 3px}.made>small{flex-shrink:0;font-size:9.5px;line-height:1.25;font-weight:700;color:#714656;margin-right:6px}
+.made>div{display:flex;overflow-x:auto;scrollbar-width:none;gap:4px;padding:1px 0}.made>div::-webkit-scrollbar{display:none}
+.made button{display:flex;align-items:center;flex-shrink:0;min-height:32px;padding:0 7px 0 6px;border-radius:9px;font-size:11px;background:#fff9ea}.made button b{font:900 13px Georgia,serif;color:var(--wine);margin-right:3px}.made .ico{width:18px;height:18px;margin-left:-1px}
+.armed{background:linear-gradient(115deg,#d8541d,#a8260f)!important;box-shadow:0 0 0 2px #ffd34d,0 2px 0 #400d38!important}
+/* the buttons of a panel stay in reach, however long it is */
+.hud .panel>.actions{position:sticky;bottom:-10px;margin:2px -12px -10px;padding:5px 12px 10px;background:linear-gradient(#ffe7d900,#ffe9d6 8px);border-radius:0 0 15px 15px}
+@media(min-width:900px) and (min-height:521px){.hud .panel>.actions{bottom:-16px;margin:2px -18px -16px;padding:5px 18px 16px}}
+.seatrow span:not(.counts):not(.counts span){white-space:nowrap;font-size:11px}
+.gains{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}.gains span{display:flex;align-items:center;border-left:5px solid var(--h);background:#fff6e2;border-radius:9px;padding:5px 11px 5px 8px;font-size:14px}.gains strong{color:#c22a2a;font-size:20px;margin:0 9px 0 7px;line-height:1}.gains i{font:900 15px Georgia,serif;color:var(--wine)}
+/* the flat table: the picker comes up from below, with the own workbench in it */
+.cubes i.take{outline:2px solid #ffd34d;outline-offset:1px;transform:translateY(-3px);box-shadow:0 0 9px #ffd34d,inset 0 2px 0 #ffffff75}
+.sheet{position:fixed;left:50%;bottom:0;transform:translateX(-50%);width:min(100%,560px);z-index:5;border-radius:18px 18px 0 0!important;padding:10px!important;box-shadow:0 -8px 34px #0d0415cc;max-height:88vh;overflow:auto}.sheet .board{margin-bottom:8px}
+/* a phone on its side, and a wide screen: the wins stand in the line of the header */
+@media(min-width:900px),(orientation:landscape) and (max-height:520px){.hud .tally{position:absolute;top:-35px;left:206px;right:258px;width:auto;max-width:480px;margin:0}}
+@media(min-width:900px) and (min-height:521px){.tally span{font-size:12px}.tally i{font-size:11px}}
+
+/* the places: choosing one, and arriving there */
+.where{width:70%;min-height:38px;padding:4px 12px;text-align:center;background:#74274a12;border-color:var(--line)}
+.panel .field{margin:8px 0 2px}.panel .field .where{min-height:36px;font-size:13px}
+.placelist{display:grid;grid-template-columns:repeat(auto-fill,minmax(136px,1fr));gap:9px}
+.placelist button{padding:0;border-radius:13px;overflow:hidden;background:#2a1238;color:#fff3d6;border:2px solid #8e456755;min-height:0}.placelist button.sel{border-color:#ffd34d;box-shadow:0 0 0 2px #a62253}
+.placelist img,.placelist .any{display:block;width:100%;height:auto;aspect-ratio:8/5;object-fit:cover}.placelist b{display:block;font-size:13px;line-height:1.2;padding:7px 2px 8px}
+.placelist .any{display:grid;grid-template-columns:1fr 1fr}.placelist .any i{background-size:cover;background-position:center}
+#arrive{position:fixed;z-index:6;left:0;right:0;top:19%;text-align:center;pointer-events:none;color:#fff6dc;text-shadow:0 2px 0 #1a0820,0 0 22px #000,0 0 5px #000;animation:arrive 2.3s both}
+#arrive small{display:block;font:700 15px Georgia,serif;letter-spacing:.3em;margin-right:-.3em;color:#ffe29b}#arrive b{display:block;font:900 clamp(33px,10.4vw,62px)/1.3 "Hiragino Mincho ProN","Noto Serif JP","Noto Serif CJK JP","Yu Mincho",serif;letter-spacing:.06em}
+#arrive p{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:4px 5px;margin:9px 12px 0;font-size:14px;font-weight:800}#arrive span{padding:3px 11px;border-radius:99px;background:#1f0d2ae0;border:1.5px solid var(--h);text-shadow:none}#arrive .me{background:#fff0d0;color:#43163f}#arrive u{text-decoration:none;color:#ffe29b}
+#arrive.gone{animation:none;opacity:0;transition:opacity .5s}@keyframes arrive{0%{opacity:0;transform:translateY(16px)}22%{opacity:1;transform:none}100%{opacity:1}}
+.hud{transition:opacity .45s}.arriving .hud{opacity:0;transition:none;pointer-events:none}.arriving .hud>*{pointer-events:none}
+/* without 3D the place is at least the picture behind the table */
+body:not(.t3).playing{background:linear-gradient(#1d0c26d9,#1d0c26c4),var(--place,none) center/cover fixed}
+

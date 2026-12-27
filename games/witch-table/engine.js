@@ -91,13 +91,20 @@
  }
  function seriesGoal(n){return Number.isInteger(n)&&n>=1&&n<=5?n:1}
  function finished(g){return !!g?.win?.length&&(!g.series||g.series.wins.some(n=>n>=g.series.goal))}
- function create(n,h,advanced,goal=1,prior=null){
+ /* who sits where: seat i goes to the person who sat (or was listed) at order[i]. After a game the circle is always another one, so that
+    nobody sends to the same neighbours twice in a row; two people face each other anyway. */
+ function seating(n,again){
+  const o=Array.from({length:n},(_,i)=>i);if(n<3)return o;
+  do shuffle(o);while(again&&o.every((x,i)=>o[(i+1)%n]===(x+1)%n));
+  return o
+ }
+ function create(n,h,advanced,goal=1,prior=null,order=null){
   const pool=shuffle(Array.from({length:12},(_,i)=>i+1));
   const ps=Array.from({length:n},(_,i)=>({name:i<h?(h===1?'あなた':'プレイヤー'+(i+1)):'CPU '+(i-h+1),cpu:i>=h,choice:advanced?pool.splice(0,2):[0],k:0,s:zero(),circle:zero(),hand:[],cards:[],count:[0,0,0],spent:false}));
   const game={n,h,advanced,ps,round:1,draw:shuffle(copy(deck)),discard:[],refill:0};
   if(seriesGoal(goal)>1){
    const carry=prior?.win?.length&&!finished(prior)&&prior.n===n&&prior.series.goal===goal;
-   game.series={goal,number:carry?prior.series.number+1:1,wins:carry?prior.series.wins.slice():Array(n).fill(0)}
+   game.series={goal,number:carry?prior.series.number+1:1,wins:Array.from({length:n},(_,i)=>carry?prior.series.wins[order?order[i]:i]:0)}
   }
   if(!advanced)ps.forEach(p=>setup(p,0));
   return game
@@ -147,11 +154,12 @@
   g.phase='result'
  }
  function pass(g){
+  g.last={round:g.round,ship:g.ship,...['s','circle','bonus'].reduce((o,k)=>({...o,[k]:g.ps.map(p=>p[k].slice())}),{}),used:g.ps.map(p=>p.cards.map(c=>+!!c.used))}; // how the round ended, for whoever sees it only afterwards
   const hands=g.ps.map(p=>p.hand);
   g.ps.forEach((p,i)=>{p.hand=hands[(i+1)%g.n];if(p.k===4)p.cards[0]=rotate(p.cards[0])});
   g.round++;fresh(g)
  }
  const spell=parse('WW:',-9),all=[0,1,2,3,4],target=(g,i)=>g.ps[(i+1)%g.n];
  return {types,letters,cap,arc,powers,list,deck,spell,all,zero,sum,diff,add,choose,copy,shuffle,parse,rotate,blank,canTurn,options,expand,lay,plans,use,
-  seriesGoal,finished,create,setup,deal,fresh,insert,force,redraw,selectCard,reveal,power,collect,score,compare,settle,pass,target}
+  seriesGoal,finished,seating,create,setup,deal,fresh,insert,force,redraw,selectCard,reveal,power,collect,score,compare,settle,pass,target}
 });

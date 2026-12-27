@@ -31,53 +31,64 @@
   }
  }
 
- /* ---- the room. opt = {seats:[{name,who,cpu,cid}], advanced, level, ask(what,seat,options,game), changed(room)} */
+ const all=G=>G.ps.map((_,i)=>i),isArc=e=>e&&(e.a==='arc'||e.a==='extra'),isUse=e=>e&&(e.a==='use'||e.a==='book');
+ const spent=p=>{p.pending=[0,0,0];p.raven=0;p.extra=false;p.brewer=0}; // arcana that nobody used are gone
+
+ /* ---- the room. opt = {seats:[{name,who,cpu,cid}], advanced, level, ask(what,seat,options,game), changed(room), host, field(), ahead()}
+    There are only two questions in a round, and everybody answers them at the same time:
+      pick   which recipe (with it: the three ingredients of the uncontrolled one before, the extra effect of the daredevil after)
+      brew   the whole turn, arcana first
+    Nobody waits for the arcana of somebody else, and nobody has to say that the next round may begin. */
  function Room(opt){
   this.opt=opt;this.goal=W.seriesGoal(opt.saved?.goal??opt.goal);this.no=0;this.step=0;this.todo=[];this.games=0;
   if(opt.saved){const o=opt.saved;Object.assign(this,{G:o.G,no:o.no,step:o.step,todo:o.todo,seats:o.seats,advanced:o.advanced,level:o.level,games:o.games})}
-  else{this.seats=opt.seats.map(s=>({name:s.name,who:s.who,cpu:!!s.cpu,cid:s.cid||null,away:false}));this.advanced=!!opt.advanced;this.level=opt.level||2;this.G=null}
+  else{this.seats=opt.seats.map((s,i)=>({id:i,name:s.name,who:s.who,cpu:!!s.cpu,cid:s.cid||null,away:false}));this.advanced=!!opt.advanced;this.level=opt.level||2;this.G=null}
  }
  const R=Room.prototype;
  R.save=function(){return copy({goal:this.goal,G:this.G,no:this.no,step:this.step,todo:this.todo,seats:this.seats,advanced:this.advanced,level:this.level,games:this.games})};
- R.start=function(){
-  const n=this.seats.length,G=this.G=W.create(n,n,this.advanced,this.goal,this.G);G.level=this.level;this.games++;
-  G.ps.forEach((p,i)=>{const s=this.seats[i];p.name=s.name;p.who=s.who;p.cpu=s.cpu});
-  if(this.advanced)return this.enter('witch');W.fresh(G);return this.enter('force')
+ R.start=function(){ // every game has its own seating
+  const n=this.seats.length,o=W.seating(n,!!this.G);this.seats=o.map(i=>this.seats[i]);
+  const G=this.G=W.create(n,n,this.advanced,this.goal,this.G,o);G.level=this.level;G.field=this.opt.field?this.opt.field():null;G.next=this.opt.ahead?this.opt.ahead():null;this.games++;
+  G.ps.forEach((p,i)=>{const s=this.seats[i];p.id=s.id;p.name=s.name;p.who=s.who;p.cpu=s.cpu});
+  if(this.advanced)return this.enter('witch');W.fresh(G);return this.enter('pick')
  };
  R.absent=function(i){return this.seats[i].cpu||this.seats[i].away};
  R.tell=function(){this.no++;this.opt.changed&&this.opt.changed(this)};
  R.enter=function(name){
-  const G=this.G;G.phase=name;this.step++;
-  this.todo=G.ps.map((p,i)=>i).filter(i=>{const p=G.ps[i];return name==='force'?p.k===6:name==='dare'?p.random:name==='arc'?p.extra||p.brewer||sum(p.pending):name==='result'?!this.absent(i)&&!G.win.length:true});
-  if(name==='dare')this.todo.forEach(i=>{G.ps[i].extra=true});
-  if(!this.todo.length&&name!=='result')return this.leave();
+  const G=this.G;G.phase=name;this.step++;this.todo=name==='result'?[]:all(G);
+  if(name==='pick')G.ps.forEach((p,i)=>{if(this.absent(i))this.force(i)}); // before anybody chooses
   const step=this.step;for(const i of this.todo.slice())if(this.step===step&&this.absent(i))this.stand(i,true);
   if(this.step===step)this.tell()
  };
  R.leave=function(){ // everybody has decided
   const G=this.G,s=G.phase;
-  if(s==='witch'){W.fresh(G);return this.enter('force')}
-  if(s==='force')return this.enter('pick');
-  if(s==='pick')return this.enter('dare');
-  if(s==='dare'){G.ps.forEach(W.reveal);return this.enter('arc')}
-  if(s==='arc')return this.enter('brew');
-  if(s==='brew'){W.settle(G);return this.enter('result')}
-  if(s==='result'){if(G.win.length)return;W.pass(G);return this.enter('force')}
+  if(s==='witch'){W.fresh(G);return this.enter('pick')}
+  if(s==='pick'){G.ps.forEach(W.reveal);return this.enter('brew')}
+  if(s==='brew'){W.settle(G);if(G.win.length)return this.enter('result');W.pass(G);return this.enter('pick')}
+ };
+ /* a game that was loaded again: a CPU may have been thinking when it was saved, and earlier versions had more questions than these */
+ R.renew=function(){
+  const G=this.G;if(!G)return;const s=G.phase,go=name=>{G.phase=name;this.step++;this.todo=all(G)};
+  this.seats.forEach((x,i)=>{if(x.id===undefined)x.id=i;if(G.ps[i].id===undefined)G.ps[i].id=x.id});
+  if(s==='force')go('pick');else if(s==='dare'){G.ps.forEach(p=>{p.extra=false;W.reveal(p)});go('brew')}else if(s==='arc')go('brew');else if(s==='result'&&!G.win.length){W.pass(G);go('pick')}
+  const step=this.step;for(const i of this.todo.slice())if(this.step===step&&this.absent(i))this.stand(i,true)
  };
  R.ok=function(i,quiet){this.todo=this.todo.filter(x=>x!==i);if(!this.todo.length)return this.leave();if(!quiet)this.tell()};
+ R.force=function(i){const p=this.G.ps[i];if(p.k===6&&p.forced<0)W.force(this.G,i,this.opt.ask('force',i,{},this.G))};
  /* a CPU, or a CPU standing in for somebody whose connection is gone */
  R.stand=function(i,quiet){
   const G=this.G,p=G.ps[i],s=G.phase,ask=(w,o)=>this.opt.ask(w,i,o||{},G),step=this.step;
   if(s==='witch')W.setup(p,ask('witch'));
-  else if(s==='force')W.force(G,i,ask('force'));
-  else if(s==='dare'){W.power(p,0,ask('dare'));p.extra=false}
-  else if(s==='arc'){this.opt.doArcana(p,ask('arc'));p.pending=[0,0,0];p.raven=0;p.extra=false;p.brewer=0}
-  else if(s==='brew'){this.opt.doBrew(p,ask('brew'));W.collect(p);if(p.k===7&&p.pot.every(Boolean))W.power(p,4,ask('gift'))}
+  else if(s==='brew'){
+   if(p.brewer||sum(p.pending)){this.opt.doArcana(p,ask('arc'));spent(p)}
+   this.opt.doBrew(p,ask('brew'));W.collect(p);if(p.k===7&&p.pot.every(Boolean))W.power(p,4,ask('gift'))
+  }
   else if(s==='pick'){
-   let later=false;const still=()=>this.step===step&&this.todo.includes(i),put=a=>{
+   this.force(i);
+   let later=false;const still=()=>this.step===step&&this.todo.includes(i)&&this.absent(i),put=a=>{
     if(!still())return;
     if(a.redraw){W.redraw(G,p);const b=ask('pick',{noRedraw:true});if(b.then){later=true;b.then(put);return}return put(b)}
-    if(a.random){p.random=true;const j=Math.floor(Math.random()*p.hand.length),f=a.order&&a.order.find(x=>x>>1===p.hand[j].id);W.selectCard(p,j,!!(f&1))}
+    if(a.random){p.random=true;const j=Math.floor(Math.random()*p.hand.length),f=a.order&&a.order.find(x=>x>>1===p.hand[j].id);W.selectCard(p,j,!!(f&1));W.power(p,0,ask('dare'))}
     else W.selectCard(p,Math.max(0,p.hand.findIndex(c=>c.id===a.id)),a.flip);
     this.ok(i,later?false:quiet)
    };
@@ -88,22 +99,21 @@
  /* a decision from a person. step says which question it answers: a late or repeated answer changes nothing */
  R.act=function(i,step,a){
   if(step!==this.step||!this.todo.includes(i)||!a||typeof a!=='object')return false;
-  const G=this.G,p=G.ps[i],s=G.phase;
+  const G=this.G,p=G.ps[i],s=G.phase,log=Array.isArray(a.log)?a.log:[];
   if(s==='witch'){W.setup(p,p.choice.includes(a.k)?a.k:p.choice[0])}
-  else if(s==='force')W.force(G,i,a.t>=0&&a.t<5?a.t:0);
   else if(s==='pick'){
+   if(p.k===6&&p.forced<0){if(!(a.t>=0&&a.t<5))return false;W.force(G,i,a.t);this.tell();return true} // the others see it at once
    if(a.redraw){if(p.k||p.spent)return false;W.redraw(G,p);this.tell();return true}
-   const j=p.hand.findIndex(c=>c.u===a.u);if(j<0)return false;if(a.random&&p.k===12)p.random=true;W.selectCard(p,j,!!a.flip)
+   const j=p.hand.findIndex(c=>c.u===a.u);if(j<0)return false;if(a.random&&p.k===12)p.random=true;W.selectCard(p,j,!!a.flip);
+   if(p.random){p.extra=true;replay(p,log.filter(isArc),i);spent(p)}
   }
-  else if(s==='dare'||s==='arc'){replay(p,(a.log||[]).filter(e=>e&&(e.a==='arc'||e.a==='extra')),i);p.pending=[0,0,0];p.raven=0;p.extra=false;p.brewer=0}
-  else if(s==='brew'){replay(p,(a.log||[]).filter(e=>e&&(e.a==='use'||e.a==='book')),i);W.collect(p);if(p.k===7&&p.pot.every(Boolean)&&a.gift>=0&&a.gift<5)W.power(p,4,a.gift)}
-  else if(s!=='result')return false;
+  else if(s==='brew'){replay(p,log.filter(isArc),i);spent(p);replay(p,log.filter(isUse),i);W.collect(p);if(p.k===7&&p.pot.every(Boolean)&&a.gift>=0&&a.gift<5)W.power(p,4,a.gift)}
+  else return false;
   this.ok(i);return true
  };
  R.away=function(i,v){ // the connection to a seat is gone, or back
   if(this.seats[i].away===!!v)return;this.seats[i].away=!!v;
-  if(!this.G||this.G.win&&this.G.win.length)return this.tell();
-  if(v&&this.todo.includes(i)){if(this.G.phase==='result')return this.ok(i);return this.stand(i)}
+  if(v&&this.G&&this.todo.includes(i))return this.stand(i);
   this.tell()
  };
  /* somebody takes over the seat of a CPU, or a seat whose owner is gone */
@@ -112,8 +122,8 @@
  /* ---- what seat i may see: its own hand, and of the others only cards it has held itself; what lies face down stays hidden */
  R.view=function(i){
   const G=this.G,dark=DARK.includes(G.phase),knows=c=>c.seen>>i&1?card(c):0;
-  return {no:this.no,step:this.step,games:this.games,todo:this.todo.slice(),me:i,on:this.seats.map(s=>s.cpu?2:s.away?1:0),
-   g:{n:G.n,series:G.series&&copy(G.series),advanced:G.advanced,round:G.round,level:G.level,phase:G.phase,win:G.win||[],ship:G.phase==='result'?G.ship:null,gone:G.discard.filter(c=>c.seen>>i&1).map(card),
+  return {no:this.no,step:this.step,games:this.games,todo:this.todo.slice(),me:i,boss:Math.max(0,this.seats.findIndex(s=>s.cid&&s.cid===this.opt.host)),on:this.seats.map(s=>s.cpu?2:s.away?1:0),
+   g:{n:G.n,series:G.series&&copy(G.series),advanced:G.advanced,round:G.round,level:G.level,field:G.field,next:G.next,phase:G.phase,win:G.win||[],ship:G.phase==='result'?G.ship:null,last:G.phase==='pick'&&G.last||null,gone:G.discard.filter(c=>c.seen>>i&1).map(card),
     ps:G.ps.map((p,j)=>{const {hand,cards,picked,log,choice,...rest}=p,mine=i===j;return {...rest,cards:cards.map(card),hand:hand.map(c=>mine?card(c):knows(c)).concat(!mine&&dark&&picked?[knows(picked)]:[]),picked:picked&&(mine||!dark)?card(picked):null,choice:mine?choice:[]}})}}
  };
  /* cards travel as numbers: id, own number, turned / used, who has seen it */

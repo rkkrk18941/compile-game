@@ -48,12 +48,12 @@ const WWMusic=(()=>{
  }
  function wake(){
   unlocked=true;
-  try{audio??=new (window.AudioContext||window.webkitAudioContext)();if(audio.state==='suspended')audio.resume().catch(()=>{})}catch{}
+  try{audio??=new (window.AudioContext||window.webkitAudioContext)();if(audio.state==='suspended')audio.resume().catch(()=>{});WWSE.ready()}catch{}
  }
  function toggle(){
   sound=cfgSound.on=!sound;
   if(sound)wake();
-  save();sync();chime([523,784])
+  save();sync();if(sound)cue('hello')
  }
  function play(id){
   if(id)cfgSound.id=id;
@@ -105,19 +105,5 @@ const WWMusic=(()=>{
   addEventListener('pagehide',()=>{revision++;line.pause();player.pause()});addEventListener('pageshow',sync);
   refresh()
  }
- // A short low hit and a filtered sweep under the pitched, glassy notes.
- function impact(notes){
-  const n=notes.length,ctx=audio,now=ctx.currentTime,large=n>=3;
-  const osc=ctx.createOscillator(),amp=ctx.createGain();
-  osc.type='triangle';osc.frequency.setValueAtTime(large?225:420,now);osc.frequency.exponentialRampToValueAtTime(large?60:150,now+.09);
-  amp.gain.setValueAtTime(.0001,now);amp.gain.exponentialRampToValueAtTime(large?.16:.065,now+.006);
-  amp.gain.exponentialRampToValueAtTime(.0001,now+(large?.46:.1));osc.connect(amp).connect(ctx.destination);osc.start(now);osc.stop(now+.5);
-  const dur=large?.34:.08,buf=ctx.createBuffer(1,Math.ceil(ctx.sampleRate*dur),ctx.sampleRate),data=buf.getChannelData(0);
-  for(let i=0;i<data.length;i++)data[i]=(Math.random()-.5)*Math.sin(i/data.length*Math.PI)**2;
-  const src=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),vol=ctx.createGain();
-  src.buffer=buf;filter.type='bandpass';filter.Q.value=1.6;
-  filter.frequency.setValueAtTime(large?420:4300,now);filter.frequency.exponentialRampToValueAtTime(large?5300:660,now+dur);
-  vol.gain.value=large?.17:.11;src.connect(filter).connect(vol).connect(ctx.destination);src.start(now)
- }
- return {init,open,impact,toggle,speak,quiet(){line.pause()},hold(value){held=value;sync()}}
+ return {init,open,toggle,speak,quiet(){line.pause()},hold(value){held=value;sync()}}
 })();

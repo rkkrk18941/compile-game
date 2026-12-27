@@ -30,7 +30,7 @@ export async function createTable(host,opt){
 let T,err;
 for(const u of THREE_URLS){try{T=await import(u);break}catch(e){err=e}}
 if(!T)throw err;
-const [pic,sig]=await Promise.all([img('ingredients.webp'),img('sigils.webp')]);
+const [pic,sig,places]=await Promise.all([img('ingredients.webp'),img('sigils.webp'),import('./fields.js'+new URL(import.meta.url).search)]);
 const low=(navigator.hardwareConcurrency||4)<=4,calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance',preserveDrawingBuffer:!!opt.still});
 let ratio=Math.min(window.devicePixelRatio||1,low?1.75:2);renderer.setPixelRatio(ratio);
@@ -117,13 +117,6 @@ function paintInfo(x,s){
  }
  const p=s.circle.reduce((a,b)=>a+b,0);x.textAlign='center';x.font='900 46px Georgia,serif';x.lineWidth=8;x.strokeStyle='#0a0412d0';x.strokeText(p,X(2.5),Y(-.86));x.fillStyle=p>=4?'#ff9d8d':'#ffe58f';x.fillText(p,X(2.5),Y(-.86));x.font='800 25px Georgia,serif';x.strokeText('/ 5',X(2.86),Y(-.8));x.fillText('/ 5',X(2.86),Y(-.8))
 }
-function paintTable(){
- const k=cv(1024,1024),x=k.getContext('2d');x.fillStyle='#4a3048';x.fillRect(0,0,1024,1024);
- for(let r=0;r<8;r++){const y=r*128;const g=x.createLinearGradient(0,y,0,y+128);const d=(r*37%5)*5;g.addColorStop(0,`rgb(${80+d},${52+d/2},${82+d/2})`);g.addColorStop(1,`rgb(${62+d},${39+d/2},${68+d/2})`);x.fillStyle=g;x.fillRect(0,y,1024,128);
-  x.globalAlpha=.22;for(let i=0;i<34;i++){x.strokeStyle=i%2?'#1c0c20':'#8c5a80';x.lineWidth=Math.random()*2.2+.4;const q=y+Math.random()*128;x.beginPath();x.moveTo(0,q);x.bezierCurveTo(300,q+Math.random()*14-7,700,q+Math.random()*14-7,1024,q);x.stroke()}x.globalAlpha=1;
-  x.fillStyle='#2a1220';x.fillRect(0,y,1024,3);const cut=(r*397)%900+60;x.fillRect(cut,y,3,128)}
- return k
-}
 function paintRune(){
  const k=cv(1024,1024),x=k.getContext('2d');x.translate(512,512);x.strokeStyle='#ffd989';x.shadowColor='#ff9f4a';x.shadowBlur=18;
  [500,470,330,318].forEach((r,i)=>{x.lineWidth=i%2?3:6;x.beginPath();x.arc(0,0,r,0,7);x.stroke()});x.lineWidth=4;
@@ -151,13 +144,11 @@ function word(text,o={}){ // a line of text on a transparent strip, 4 : 1
 }
 
 /* ------------------------------------------------------------------ light and the room */
-scene.add(new T.HemisphereLight('#ffe3d0','#3a1b52',1.35));
+const hemi=new T.HemisphereLight('#ffe3d0','#3a1b52',1.35);scene.add(hemi);
 const sun=new T.DirectionalLight('#fff0d6',2.1);sun.castShadow=true;sun.shadow.mapSize.set(low?1024:2048,low?1024:2048);sun.shadow.bias=-.0006;sun.shadow.normalBias=.02;sun.shadow.radius=3;scene.add(sun,sun.target);
 const fire=new T.PointLight('#ff8a3c',26,15,1.7);scene.add(fire);
-const tableTex=tex(paintTable(),{wrap:1});tableTex.repeat.set(7,7);
-const wood=new T.Mesh(new T.PlaneGeometry(70,70),new T.MeshStandardMaterial({map:tableTex,roughness:.82,metalness:.05}));wood.rotation.x=-Math.PI/2;wood.receiveShadow=true;scene.add(wood);
 const rune=new T.Mesh(new T.PlaneGeometry(8.6,8.6),new T.MeshBasicMaterial({map:tex(paintRune()),transparent:true,opacity:.3,depthWrite:false,blending:T.AdditiveBlending}));rune.rotation.x=-Math.PI/2;rune.position.y=.012;scene.add(rune);
-const glow=glowTex();
+const glow=glowTex(),field=places.makeField(T,{scene,tex,glow,low,calm,rune,sun,fire,hemi,img}); // the place where the table stands: fields.js
 
 /* ------------------------------------------------------------------ cubes: one instanced mesh per ingredient, one for the see-through ones */
 function softBox(s,r,n=3){const g=new T.BoxGeometry(1,1,1,n,n,n),p=g.attributes.position,nr=g.attributes.normal,v=new T.Vector3(),q=new T.Vector3(),h=s/2-r;for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i).multiplyScalar(s);q.set(clamp(v.x,-h,h),clamp(v.y,-h,h),clamp(v.z,-h,h));v.sub(q).normalize();nr.setXYZ(i,v.x,v.y,v.z);v.multiplyScalar(r).add(q);p.setXYZ(i,v.x,v.y,v.z)}return g}
@@ -165,6 +156,8 @@ const cubeGeo=softBox(C,.055),NMAX=140,cubeMat=CUBE.map((c,i)=>new T.MeshStandar
 const solid=cubeMat.map(m=>{const s=new T.InstancedMesh(cubeGeo,m,NMAX);s.castShadow=s.receiveShadow=true;s.frustumCulled=false;s.count=0;scene.add(s);return s});
 const ghostMesh=new T.InstancedMesh(cubeGeo,new T.MeshBasicMaterial({transparent:true,opacity:.5,depthWrite:false}),160);ghostMesh.frustumCulled=false;ghostMesh.count=0;ghostMesh.renderOrder=3;scene.add(ghostMesh);
 const ghostEdge=new T.InstancedMesh(new T.PlaneGeometry(C*1.2,C*1.2),new T.MeshBasicMaterial({map:(()=>{const k=cv(64,64),x=k.getContext('2d');rr(x,5,5,54,54,12);x.lineWidth=6;x.setLineDash([11,8]);x.strokeStyle='#fff';x.stroke();return tex(k)})(),transparent:true,depthWrite:false}),160);ghostEdge.frustumCulled=false;ghostEdge.count=0;ghostEdge.renderOrder=4;scene.add(ghostEdge);
+/* a golden frame around every ingredient that the open recipe would use */
+const markMesh=new T.InstancedMesh(new T.PlaneGeometry(C*1.5,C*1.5),new T.MeshBasicMaterial({map:(()=>{const k=cv(96,96),x=k.getContext('2d');x.shadowColor='#ffb52e';x.shadowBlur=13;x.lineWidth=9;x.strokeStyle='#fff3a8';rr(x,17,17,62,62,14);x.stroke();x.stroke();return tex(k)})(),transparent:true,depthWrite:false,depthTest:false,toneMapped:false}),12);markMesh.frustumCulled=false;markMesh.count=0;markMesh.renderOrder=6;scene.add(markMesh);
 const cubes=[];let cubesDirty=true;           // {t, zone key, x y z, s, r}
 const M=new T.Matrix4(),Q=new T.Quaternion(),E=new T.Euler(),P3=new T.Vector3(),S3=new T.Vector3(),COL=new T.Color();
 function writeCubes(){
@@ -175,6 +168,7 @@ let ghosts=[];
 function writeGhosts(time){
  let n=0;const wave=.86+.1*Math.sin(time*3.4);for(const g of ghosts){if(n>=160)break;E.set(0,0,0);M.compose(P3.set(g.x,g.y,g.z),Q.setFromEuler(E),S3.setScalar(g.s*wave));ghostMesh.setMatrixAt(n,M);ghostMesh.setColorAt(n,COL.set(g.bad?'#ff3b4a':g.t===0?'#8d74c9':CUBE[g.t]));
   E.set(-Math.PI/2,0,0);M.compose(P3.set(g.x,g.y+C*.52*g.s,g.z),Q.setFromEuler(E),S3.setScalar(g.s));ghostEdge.setMatrixAt(n,M);ghostEdge.setColorAt(n,COL.set(g.bad?'#ff6b73':'#fff6d8'));n++}
+ let m=0;for(const c of cubes){if(!c.up||c.gone||m>=12)continue;E.set(-Math.PI/2,0,0);M.compose(P3.set(c.x,c.y+C*.53*c.s,c.z),Q.setFromEuler(E),S3.setScalar(c.s*(1.02+.07*Math.sin(time*6))));markMesh.setMatrixAt(m++,M)}markMesh.count=m;markMesh.instanceMatrix.needsUpdate=true;
  ghostMesh.count=ghostEdge.count=n;ghostMesh.instanceMatrix.needsUpdate=ghostEdge.instanceMatrix.needsUpdate=true;if(ghostMesh.instanceColor)ghostMesh.instanceColor.needsUpdate=ghostEdge.instanceColor.needsUpdate=true
 }
 
@@ -184,9 +178,10 @@ function cardGeo(){
  const g=new T.ShapeGeometry(s,5),p=g.attributes.position,u=g.attributes.uv;for(let i=0;i<p.count;i++)u.setXY(i,p.getX(i)+.5,p.getY(i)/h+.5);return g
 }
 const cGeo=cardGeo(),edgeGeo=softBox(1,.02,1),faceTex=new Map(),backMat=new T.MeshStandardMaterial({map:tex(paintBack()),roughness:.6}),edgeMat=new T.MeshStandardMaterial({color:'#e9d6b0',roughness:.8});
-const faceKey=c=>c.id+(c.flip?'r':'');
+const faceKey=c=>c.id+(c.flip?'r':'')+(c.set?c.a+'-'+c.b:'');
 function textureOf(c){const k=faceKey(c);let t=faceTex.get(k);if(!t){t=tex(paintCard(c));faceTex.set(k,t)}return t}
 const haloMat=new T.MeshBasicMaterial({map:(()=>{const k=cv(160,212),x=k.getContext('2d');x.shadowColor='#ffd34d';x.shadowBlur=22;x.lineWidth=9;x.strokeStyle='#ffe07a';rr(x,24,24,112,164,14);x.stroke();x.stroke();return tex(k)})(),transparent:true,depthWrite:false,blending:T.AdditiveBlending});
+const openMat=haloMat.clone();openMat.color.set('#7dffef');
 const LIT=.34; // recipes shine a little by themselves, so that they stay readable at the far end
 function newCard(c){
  const g=new T.Group(),f=new T.Mesh(cGeo,new T.MeshStandardMaterial({map:textureOf(c),emissiveMap:textureOf(c),emissive:'#ffffff',emissiveIntensity:LIT,roughness:.8,toneMapped:false})),b=new T.Mesh(cGeo,backMat),e=new T.Mesh(edgeGeo,edgeMat),h=new T.Mesh(new T.PlaneGeometry(1.36,1.36*212/160),haloMat);
@@ -304,18 +299,15 @@ const SN=low?170:320,spk={p:new Float32Array(SN*3),v:new Float32Array(SN*3),c:ne
 const sparks=new T.Points(sg,new T.PointsMaterial({size:.22,map:glow,vertexColors:true,transparent:true,depthWrite:false,blending:T.AdditiveBlending}));sparks.frustumCulled=false;scene.add(sparks);let alive=0;
 function burst(x,y,z,color,k=16,pow=1){if(calm)return;COL.set(color);for(let j=0;j<k;j++){const i=spk.i++%SN,a=Math.random()*6.28,u=(.5+Math.random())*pow;spk.p.set([x,y,z],i*3);spk.v.set([Math.cos(a)*u,1.2*pow+Math.random()*1.8*pow,Math.sin(a)*u],i*3);spk.c.set([COL.r,COL.g,COL.b],i*3);spk.l[i]=.55+Math.random()*.5;alive=Math.max(alive,1.1)}wake()}
 function runSparks(dt){if(alive<=0)return;alive-=dt;for(let i=0;i<SN;i++){if(spk.l[i]<=0){spk.p[i*3+1]=-9;continue}spk.l[i]-=dt;spk.v[i*3+1]-=4.6*dt;for(let k=0;k<3;k++){spk.p[i*3+k]+=spk.v[i*3+k]*dt;spk.c[i*3+k]*=.975}}sg.attributes.position.needsUpdate=sg.attributes.color.needsUpdate=true}
-// fireflies drifting over the table
-const FN=low?26:46,ff=new Float32Array(FN*3),fs=Array.from({length:FN},()=>[Math.random()*16-8,.6+Math.random()*3,Math.random()*16-11,Math.random()*6.28,.3+Math.random()*.6]),fg=new T.BufferGeometry();fg.setAttribute('position',new T.BufferAttribute(ff,3));
-const flies=new T.Points(fg,new T.PointsMaterial({size:.16,map:glow,color:'#ffc46b',transparent:true,opacity:.75,depthWrite:false,blending:T.AdditiveBlending}));flies.frustumCulled=false;scene.add(flies);
 
 /* ------------------------------------------------------------------ the snapshot -> the table */
 let snap=null;const arrows=[];
 function targetOf(c,counts){ // where a cube belongs by its zone and index
  const p=seats[c.seat].place;
- if(c.zone==='bench')return benchSlot(p,c.t,c.idx);if(c.zone==='circle')return circleSlot(p,c.idx);
+ if(c.zone==='bench'){const b=benchSlot(p,c.t,c.idx);if(c.up)b.y+=.3*p.s;return b}if(c.zone==='circle')return circleSlot(p,c.idx);
  if(c.zone==='pot'){const g=seats[c.seat].pot,q=inPot(c.idx),s=g.scale.x;return {x:g.position.x+q.x*s,y:g.position.y+q.y*s,z:g.position.z+q.z*s,s:q.s*s,r:q.r}}
  const o=seats[c.seat].cards.find(x=>x.key===c.card);if(!o)return {...at(p,0,.4,-2.4),s:p.s*.8};
- const q=c.spot,w=o.goal.w;return {x:o.goal.x+q.x*w,y:.05+C*.31*w/1.3+(c.pile||0)*.3*w,z:o.goal.z-q.y*w,s:Math.min(1,w*.72)*.86}
+ const q=c.spot,w=o.goal.w;return {x:o.goal.x+q.x*w,y:.05+C*.31*w/1.3+(c.pile||0)*.3*w+(c.up?.22*w:0),z:o.goal.z-q.y*w,s:Math.min(1,w*.72)*.86}
 }
 const outOf=o=>outSpots(o.c.b).map((s,i)=>({...s,ch:o.c.b[i]}));
 function fits(ch,t){return ch==='*'||({r:'RU',g:'UG',t:'RG'}[ch]||ch).includes(LET[t])}
@@ -342,7 +334,7 @@ function sync(s,hint={}){
   if(first||!o){g.position.set(u.x,0,u.z);g.scale.setScalar(u.s)}else if(hint.kind!=='pour'&&Math.hypot(a.x-u.x,a.z-u.z)>.02)jobs.push(tween(480,e=>{g.position.set(lerp(a.x,u.x,e),0,lerp(a.z,u.z,e));g.scale.setScalar(lerp(a.s,u.s,e))}));
   q.home=u;const d=s.seats[q.i],sigNow=JSON.stringify([d.bench,d.circle,d.use]);if(sigNow!==q.sig){q.sig=sigNow;const late=!first&&hint.kind;const go=()=>{paintInfo(q.x,d);q.t.needsUpdate=true;wake()};late?pause(hint.kind==='pour'?900:330).then(go):go()}
  }
- const midZ=potPlace(me,counts).z;rune.position.set(0,.012,midZ);fire.position.set(0,2.6,midZ+.4);
+ const midZ=potPlace(me,counts).z;field.layout({wide,short,n,lane:-lane(counts)});rune.position.set(0,.012,midZ);fire.position.set(0,2.6,midZ+.4);
  // 2. recipes in play
  for(const q of seats){
   const d=s.seats[q.i],old=q.cards,r=rel(q.i);q.cards=d.cards.map((x,j)=>{
@@ -351,7 +343,7 @@ function sync(s,hint={}){
    setFace(o.g,x.c);o.c=x.c;const moved=!o.goal||Math.abs(o.goal.x-goal.x)+Math.abs(o.goal.z-goal.z)+Math.abs(o.goal.w-goal.w)>.01||o.g.userData.pose.turn!==1;o.goal=goal;o.used=x.used;o.ready=x.ready;
    if(first)pose(o.g,goal);else if(fresh)jobs.push(glide(o.g,{...goal,turn:0},{ms:430,lift:.6}).then(()=>pause(hint.kind==='reveal'?260:60)).then(()=>glide(o.g,o.goal,{ms:360,lift:.7})).then(()=>{if(hint.kind==='reveal')burst(o.goal.x,.3,o.goal.z,'#ffd98f',9,.8)}));
    else if(moved)jobs.push(glide(o.g,goal,{ms:430}));
-   const m=o.g.userData.face.material;m.color.set(x.used?(q.i===me?'#94869c':'#c4bac9'):'#ffffff');m.emissiveIntensity=x.used?(q.i===me?.05:.16):LIT;o.g.userData.halo.visible=!!x.ready;o.g.userData.tap={type:'card',seat:q.i,j};return o
+   const m=o.g.userData.face.material;const off=x.idle&&!x.ready&&!x.open;m.color.set(x.used?(x.open?'#e6dbea':q.i===me?'#a597ad':'#c4bac9'):off?'#cfc4d4':'#ffffff');m.emissiveIntensity=x.used?(x.open?.24:q.i===me?.09:.16):off?.17:LIT;o.g.userData.halo.visible=!!x.ready||!!x.open;o.g.userData.halo.material=x.open?openMat:haloMat;o.g.userData.tap={type:'card',seat:q.i,j};return o
   });
   for(const o of old)if(!q.cards.includes(o)){const g=o.g,a=g.userData.pose;jobs.push(tween(300,e=>{g.scale.setScalar(a.w*(1-e)+.001)}).then(()=>drop(g)))}
  }
@@ -378,7 +370,8 @@ function sync(s,hint={}){
  for(const c of cubes)if(lost(c)&&!spare[c.t].includes(c)){const k=c.t;c.card=null;Object.assign(c,{spot:null,pile:0},takeSpot(c.seat,k));moved.add(c)}
  // numbering inside the circle and the cauldron runs over all kinds together
  s.seats.forEach((_,i)=>{for(const z of ['circle','pot']){const l=cubes.filter(c=>c.seat===i&&c.zone===z&&!spare[c.t].includes(c));l.sort((a,b)=>(a.pos??99)-(b.pos??99));l.forEach((c,k)=>{c.idx=k;c.pos=k})}for(let t=0;t<5;t++)cubes.filter(c=>c.seat===i&&c.zone==='bench'&&c.t===t&&!spare[t].includes(c)).sort((a,b)=>a.idx-b.idx).forEach((c,k)=>c.idx=k)});
- const gone=spare.flat();
+ const gone=spare.flat(),plan=s.plan;
+ for(const c of cubes)c.up=!!plan&&c.seat===me&&!spare[c.t].includes(c)&&(c.zone==='bench'?c.idx>=s.seats[me].bench[c.t]-plan.bench[c.t]:c.zone==='out'&&plan.lay.some(q=>q.t===c.t&&(q.card===null?c.pile:!c.pile&&q.card===c.card&&c.spot&&q.k===c.spot.k)));
  // cubes that a recipe uses up fly onto the spaces for their kind and burst
  const src=hint.card!==undefined&&seats[hint.seat]?seats[hint.seat].cards[hint.card]:null,ins=src?inSpots(src.c.a):[],open=src?Array.from(src.c.a):[];
  gone.forEach((c,k)=>{
@@ -449,7 +442,8 @@ function moveDolls(t,dt){
 }
 /* see-through cubes: what is expected to arrive on a bench. Red ones would not fit. */
 function setGhosts(s){
- ghosts=[];s.seats.forEach((d,i)=>{if(!d.inc)return;const p=seats[i].place;d.inc.forEach((k,t)=>{const base=d.bench[t];for(let j=0;j<k;j++){const e=base+j,q=benchSlot(p,t,e);ghosts.push({...q,t,s:q.s*.92,bad:e>=CAP[t]})}})
+ ghosts=[];const pl=s.plan,o=pl&&seats[me].cards[pl.card];if(o){const w=o.goal.w,k=Math.min(1,w*.72)*.8;outSpots(o.c.b).forEach((q,i)=>ghosts.push({x:o.goal.x+q.x*w,y:.05+C*.31*w/1.3,z:o.goal.z-q.y*w,s:k,t:pl.makes[i]}));inSpots(o.c.a).forEach((q,i)=>ghosts.push({x:o.goal.x+q.x*w,y:.05+C*.31*w/1.3,z:o.goal.z-q.y*w,s:k,t:pl.kinds[i]}))}
+ s.seats.forEach((d,i)=>{if(!d.inc)return;const p=seats[i].place;d.inc.forEach((k,t)=>{const base=d.bench[t];for(let j=0;j<k;j++){const e=base+j,q=benchSlot(p,t,e);ghosts.push({...q,t,s:q.s*.92,bad:e>=CAP[t]})}})
  })
 }
 /* the two streams that matter: into the own bench, and out of the own cauldron */
@@ -501,12 +495,12 @@ async function pour(after,ship){ // every cauldron whirls to the bench on its ri
  const back=i=>rel(i)>1&&rel(i)<n-1&&!trio(),spot=i=>{const t=(i+1)%n,p=seats[t].place;return back(t)?{x:p.x+1.15*p.s,y:.6,z:p.z+.3*p.s,s:.8*p.s}:{x:p.x+(rel(t)===0?1.9:1.2)*p.s,y:1.5,z:p.z-1.1*p.s,s:.8*p.s+.08}}; // the row across lies close to the edge of the screen: stay low there
  const mv=(i,to,ms,turn)=>{const g=seats[i].pot,a={x:g.position.x,y:g.position.y,z:g.position.z,s:g.scale.x,r:g.rotation.y},own=cubes.filter(c=>c.zone==='pot'&&c.seat===i&&!c.gone),up=back((i+1)%n)?.35:1.1;
   return tween(ms,e=>{const w=Math.sin(e*Math.PI);g.position.set(lerp(a.x,to.x,e)+w*(to.x>a.x?-.5:.5),lerp(a.y,to.y,e)+w*up,lerp(a.z,to.z,e));g.scale.setScalar(lerp(a.s,to.s,e));g.rotation.y=a.r+turn*e;for(const c of own){const q=inPot(c.idx),s=g.scale.x,r=g.rotation.y;c.x=g.position.x+(q.x*Math.cos(r)+q.z*Math.sin(r))*s;c.y=g.position.y+q.y*s;c.z=g.position.z+(q.z*Math.cos(r)-q.x*Math.sin(r))*s;c.s=q.s*s;c.r=q.r+r}cubesDirty=true})};
- await Promise.all(seats.map((q,i)=>mv(i,spot(i),1150,Math.PI*2)));
- const tilt=v=>Promise.all(seats.map(q=>{const g=q.pot,a=g.rotation.z;return tween(300,e=>{g.rotation.z=lerp(a,v,e)})}));
+ await Promise.all(seats.map((q,i)=>mv(i,spot(i),900,Math.PI*2))); // the splash in se/ falls into the tilting
+ const tilt=v=>Promise.all(seats.map(q=>{const g=q.pot,a=g.rotation.z;return tween(240,e=>{g.rotation.z=lerp(a,v,e)})}));
  await tilt(.95);const homes=seats.map(q=>q.home);const done=sync(after,{kind:'pour'});
- seats.forEach((q,i)=>{q.home=homes[i]});after.seats.forEach((d,i)=>{const o=ship[i];if(o.points)pause(700).then(()=>{const p=seats[i].place,c=at(p,1.62,.6,-.81);burst(c.x,c.y,c.z,'#ffe07a',26,1.4);opt.onScore&&opt.onScore(i,o.points)})});
- await pause(980);await tilt(0);seats.forEach(q=>{q.pot.rotation.y=0});
- await Promise.all([done,...seats.map((q,i)=>mv(i,{...q.home,y:0},640,0))]);rush=false;wake()
+ seats.forEach((q,i)=>{q.home=homes[i]});after.seats.forEach((d,i)=>{const o=ship[i];if(o.points)pause(560).then(()=>{const p=seats[i].place,c=at(p,1.62,.6,-.81);burst(c.x,c.y,c.z,'#ffe07a',26,1.4);opt.onScore&&opt.onScore(i,o.points)})});
+ await pause(800);await tilt(0);seats.forEach(q=>{q.pot.rotation.y=0});
+ await Promise.all([done,...seats.map((q,i)=>mv(i,{...q.home,y:0},520,0))]);rush=false;wake()
 }
 function skip(){rush=true;hurry()}
 async function cheer(list){for(let k=0;k<5;k++){for(const i of list){const p=seats[i].place;burst(p.x+(Math.random()-.5)*4*p.s,.5,p.z+(Math.random()-.5)*2*p.s,['#ffe07a','#ff7aa8','#7fe3dc'][k%3],24,1.7)}await pause(330)}}
@@ -517,7 +511,7 @@ const free=()=>({t:inset.t,b:inset.b,l:inset.l,r:inset.r});
 /* how the person has moved the view, on top of what aim() works out: turned and tilted, zoomed in, and shifted while zoomed in */
 const own={yaw:0,tilt:0,zoom:1,x:0,z:0},still0={yaw:0,tilt:0},ray2=new T.Vector3(),floorPlane=new T.Plane(new T.Vector3(0,1,0),0);
 function place3(){ // put the camera where the table's own framing and the person's changes say
- ray2.copy(cam.p).sub(cam.t).divideScalar(own.zoom);camera.position.set(cam.t.x+own.x,0,cam.t.z+own.z).add(ray2);camera.lookAt(cam.t.x+own.x,0,cam.t.z+own.z);camera.updateMatrixWorld()
+ ray2.copy(cam.p).sub(cam.t).divideScalar(own.zoom);camera.position.set(cam.t.x+own.x,0,cam.t.z+own.z).add(ray2);camera.lookAt(cam.t.x+own.x,0,cam.t.z+own.z);camera.updateMatrixWorld();field.low(ray2.y<ray2.length()*.9)
 }
 const turned=()=>own.zoom>1.02||Math.abs(own.yaw)>.03||Math.abs(own.tilt)>.03;
 function told(){opt.onView&&opt.onView(turned());wake()}
@@ -566,6 +560,13 @@ function aim(o={}){
  sun.position.set(g.t.x-5,15,g.t.z+3);sun.target.position.set(g.t.x,0,g.t.z);const q=sun.shadow.camera,R=clamp(g.p.distanceTo(g.t)*.62,7,16);if(Math.abs(q.right-R)>.5){q.left=-R;q.right=R;q.top=R;q.bottom=-R;q.near=1;q.far=40;q.updateProjectionMatrix()}
  return tween(o.instant?0:(o.ms||620),e=>{if(id!==camRun)return;cam.p.lerpVectors(a.p,g.p,e);cam.t.lerpVectors(a.t,g.t,e);place3()})
 }
+/* the opening picture of a game: in low over the ground, once along the table, and up to where it is played. Any other move of the camera ends it */
+function intro(ms=2300){
+ if(calm||opt.still===true||!seats.length)return Promise.resolve();
+ const g=solve(view),d=g.p.distanceTo(g.t),up=Math.asin(clamp((g.p.y-g.t.y)/d,0,1)),id=++camRun,turn=Math.random()<.5?-1:1;
+ return tween(ms,e=>{if(id!==camRun)return;swing(g,lerp(.62*turn,own.yaw,e),lerp(.27,up,e),d*lerp(wide?.8:.72,1,e),lerp(2.2,0,e));if(e>=1){cam.p.copy(g.p);cam.t.copy(g.t);place3()}},{ease:t=>t<.12?t*.35:lerp(.042,1,io((t-.12)/.88))})
+}
+function swing(g,yaw,pitch,d,lift){cam.t.set(g.t.x,lift,lerp(g.t.z,-3,lift/2.2));cam.p.set(cam.t.x+Math.sin(yaw)*Math.cos(pitch)*d,lift*.4+Math.sin(pitch)*d,cam.t.z+Math.cos(yaw)*Math.cos(pitch)*d);camera.position.copy(cam.p);camera.lookAt(cam.t);camera.updateMatrixWorld();field.low(true)}
 function show(name,o={}){
  const same=view.name===name&&view.seat===o.seat&&!view.hand===!o.hand;view={name,...o};if(!same&&own.zoom>1.02)level(false);const r=name==='seat'?rel(o.seat):0,f=r>1&&r<n-1&&!trio()?o.seat:-1;if(f!==spread){spread=f;if(snap)sync(snap)}return aim(o)
 }
@@ -611,14 +612,13 @@ function where(o){const p=o.type==='hand'?hand[o.j].g.position.clone():o.type===
 function build(s){
  seats.forEach(leave);hand.forEach(h=>drop(h.g));held.forEach(drop);held.clear();hand=[];cubes.length=0;tweens.length=0;snap=null;n=s.n;me=s.me;seats=Array.from({length:n},(_,i)=>newSeat(i,(s.seats[i].who??i)%5))
 }
-function reset(){seats.forEach(leave);hand.forEach(h=>drop(h.g));held.forEach(drop);held.clear();hand=[];seats=[];cubes.length=0;ghosts=[];tweens.length=0;snap=null;n=0;rowFor='';spread=-1;chosen=-1;Object.assign(own,{yaw:0,tilt:0,zoom:1,x:0,z:0});if(opt.onView)opt.onView(false);veilTo=0;veil.visible=false;veil.material.opacity=0;rush=false;coins.forEach(c=>{c.m.visible=false;c.v=-1});tags.forEach(t=>{t.m.visible=false});cubesDirty=true}
+function reset(){faceTex.forEach(t=>t.dispose());faceTex.clear();seats.forEach(leave);hand.forEach(h=>drop(h.g));held.forEach(drop);held.clear();hand=[];seats=[];cubes.length=0;ghosts=[];tweens.length=0;snap=null;n=0;rowFor='';spread=-1;chosen=-1;Object.assign(own,{yaw:0,tilt:0,zoom:1,x:0,z:0});if(opt.onView)opt.onView(false);veilTo=0;veil.visible=false;veil.material.opacity=0;rush=false;coins.forEach(c=>{c.m.visible=false;c.v=-1});tags.forEach(t=>{t.m.visible=false});cubesDirty=true}
 let on=false,raf=0,last=0,slow=0,odd=0,busy=0;
 function wake(){busy=2;if(on&&!raf&&!opt.still)raf=requestAnimationFrame(frame)}
 let seen=0;
 function ambient(t){
  moveDolls(t,clamp(t-seen,0,.1));seen=t;
- swirl.center.set(.5,.5);swirl.rotation=-t*.7;arrows.forEach((r,i)=>{r.t.offset.x=-t*(i?.62:.62)});haloMat.opacity=.72+.28*Math.sin(t*4);fire.intensity=24+4*Math.sin(t*9)+3*Math.sin(t*23);rune.rotation.z=t*.03;
- for(let i=0;i<FN;i++){const f=fs[i];ff[i*3]=f[0]+Math.sin(t*f[4]+f[3])*1.1;ff[i*3+1]=f[1]+Math.sin(t*f[4]*1.7+f[3])*.4;ff[i*3+2]=f[2]+Math.cos(t*f[4]*.8+f[3])*1.1}fg.attributes.position.needsUpdate=true;flies.material.opacity=.55+.25*Math.sin(t*2)
+ swirl.center.set(.5,.5);swirl.rotation=-t*.7;arrows.forEach((r,i)=>{r.t.offset.x=-t*(i?.62:.62)});haloMat.opacity=.72+.28*Math.sin(t*4);openMat.opacity=.85+.15*Math.sin(t*6);rune.rotation.z=t*.03;field.tick(t)
 }
 function draw(now){ambient(calm?0:now/1000);if(cubesDirty||tweens.length||busy>0||opt.still)renderer.shadowMap.needsUpdate=true;if(cubesDirty)writeCubes();writeGhosts(calm?0:now/1000);renderer.render(scene,camera)}
 function frame(now){
@@ -630,11 +630,11 @@ function frame(now){
 function start(){if(on)return;on=true;last=performance.now();resize();if(!opt.still)raf=requestAnimationFrame(frame)}
 function stop(){on=false;cancelAnimationFrame(raf);raf=0}
 document.addEventListener('visibilitychange',()=>{if(document.hidden){cancelAnimationFrame(raf);raf=0}else if(on&&!opt.still){last=performance.now();wake()}});
-new ResizeObserver(()=>{if(on)resize()}).observe(host);
+new ResizeObserver(()=>{if(on&&(host.clientWidth!==size.w||host.clientHeight!==size.h))resize()}).observe(host);
 renderer.domElement.addEventListener('webglcontextrestored',()=>{cubesDirty=true;wake()});
 /* for the tests: how many cubes there are, and whether each lies where it belongs */
 function audit(){const c=snap.seats.map(p=>p.cards.length);let bad='';for(const q of cubes){const t=targetOf(q,c);if(!(Math.abs(t.x-q.x)+Math.abs(t.z-q.z)<.02)&&!bad)bad='cube '+q.t+' of seat '+q.seat+' ('+q.zone+' '+q.idx+') is off by '+(Math.abs(t.x-q.x)+Math.abs(t.z-q.z)).toFixed(2)}for(const q of seats)q.cards.forEach((o,j)=>{const t=cardAt(q.place,rel(q.i),j,q.cards.length),p=o.g.position;if(!bad&&Math.abs(t.x-p.x)+Math.abs(t.z-p.z)+Math.abs(t.w-o.g.scale.x)>.02)bad='recipe '+j+' of seat '+q.i+' is off'});for(const q of seats)if(!bad&&(Math.abs(q.g.position.x-q.place.x)+Math.abs(q.g.position.z-q.place.z)+Math.abs(q.pot.position.x-q.home.x)+Math.abs(q.pot.position.z-q.home.z)+Math.abs(q.pot.position.y))>.02)bad='seat '+q.i+' is off';
- return {cubes:cubes.length,cards:seats.map(s=>s.cards.length),hand:hand.length,held:held.size,bad,lies:cubes.filter(c=>c.zone==='out'&&c.seat===me&&!c.gone).map(c=>[c.pile?null:c.card,c.spot?c.spot.k:-1,c.t])}}
+ return {cubes:cubes.length,cards:seats.map(s=>s.cards.length),hand:hand.length,held:held.size,bad,up:cubes.filter(c=>c.up&&!c.gone).length,lies:cubes.filter(c=>c.zone==='out'&&c.seat===me&&!c.gone).map(c=>[c.pile?null:c.card,c.spot?c.spot.k:-1,c.t])}}
 /* for the tests: the part of the screen that each seat takes up, workbench and recipes */
 function frameOf(){
  place3();const px=(x,z)=>{pv.set(x,0,z).project(camera);return [(pv.x+1)/2*size.w,(1-pv.y)/2*size.h]};
@@ -643,6 +643,6 @@ function frameOf(){
   return {rel:rel(q.i),bench,mood:q.doll.mood,face:{l:lo[0]-hh/2,r:lo[0]+hh/2,t:hi[1],b:lo[1]},box:{l:Math.min(...X),r:Math.max(...X),t:Math.min(...Y),b:Math.max(...Y)}}})
 }
 function spotsOf(i){const q=seats[i],o={bench:where({type:'row',seat:i,t:2}),pot:null,name:null},v=(x,y,z)=>{pv.set(x,y,z);pv.project(camera);const b=renderer.domElement.getBoundingClientRect();return {x:b.left+(pv.x+1)/2*b.width,y:b.top+(1-pv.y)/2*b.height}};o.pot=v(q.home.x,.35*q.home.s,q.home.z+.2);q.doll.plate.getWorldPosition(P3);o.name=v(P3.x,P3.y,P3.z);const up=new T.Vector3(0,1,0).applyQuaternion(camera.quaternion).multiplyScalar(q.doll.at.h*.6),dp=q.doll.g.position;o.face=v(dp.x+up.x,.07+up.y,dp.z+up.z);q.cards.forEach((c,j)=>{o['recipe'+j]=where({type:'card',seat:i,j})});return o}
-return {audit,frameOf,spotsOf,cast,level:()=>level(true),turned,own,start,stop,skip,sync,setHand,lay,choose,pour,cheer,show,insets,hurry,reset,burst,where,hitAt,faces,resize,busy:()=>tweens.length>0,still:(t=0)=>{hurry();cubesDirty=true;draw(t)},step:(ms,show)=>{clock+=ms;runTweens();runSparks(ms/1000);if(show){cubesDirty=true;draw(clock)}}, // the last two are for the tests
+return {bare:v=>{seats.forEach(q=>[q.g,q.pot,q.doll.g,...q.cards.map(o=>o.g)].forEach(o=>{o.visible=!v}));coins.forEach(c=>{c.m.visible=!v});hand.forEach(h=>{h.g.visible=!v});arrows.forEach(r=>{r.m.visible=!v});tags.forEach(t=>{t.m.visible=!v&&!!t.s});solid.forEach(m=>{m.visible=!v});ghostMesh.visible=ghostEdge.visible=!v;rune.visible=!v},field:k=>field.set(k).then(()=>{host.style.setProperty('--dusk',field.fog);wake()}),ahead:k=>field.load(k),intro,swing:(yaw,pitch,k,lift)=>{const g=solve(view);swing(g,yaw,pitch,g.p.distanceTo(g.t)*k,lift)},audit,frameOf,spotsOf,cast,level:()=>level(true),turned,own,start,stop,skip,sync,setHand,lay,choose,pour,cheer,show,insets,hurry,reset,burst,where,hitAt,faces,resize,busy:()=>tweens.length>0,still:(t=0)=>{hurry();cubesDirty=true;draw(t)},step:(ms,show)=>{clock+=ms;runTweens();runSparks(ms/1000);if(show){cubesDirty=true;draw(clock)}}, // the last two are for the tests
  get view(){return view},info:()=>({...renderer.info.render,...renderer.info.memory})}
 }

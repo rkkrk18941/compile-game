@@ -84,10 +84,16 @@
   c.used=true;
   if(c.id===-2){p.spent=true;p.cards=p.cards.filter(t=>t!==c)}
  }
- function create(n,h,advanced){
+ function seriesGoal(n){return Number.isInteger(n)&&n>=1&&n<=5?n:1}
+ function finished(g){return !!g?.win?.length&&(!g.series||g.series.wins.some(n=>n>=g.series.goal))}
+ function create(n,h,advanced,goal=1,prior=null){
   const pool=shuffle(Array.from({length:12},(_,i)=>i+1));
   const ps=Array.from({length:n},(_,i)=>({name:i<h?(h===1?'あなた':'プレイヤー'+(i+1)):'CPU '+(i-h+1),cpu:i>=h,choice:advanced?pool.splice(0,2):[0],k:0,s:zero(),circle:zero(),hand:[],cards:[],count:[0,0,0],spent:false}));
   const game={n,h,advanced,ps,round:1,draw:shuffle(copy(deck)),discard:[],refill:0};
+  if(seriesGoal(goal)>1){
+   const carry=prior?.win?.length&&!finished(prior)&&prior.n===n&&prior.series.goal===goal;
+   game.series={goal,number:carry?prior.series.number+1:1,wins:carry?prior.series.wins.slice():Array(n).fill(0)}
+  }
   if(!advanced)ps.forEach(p=>setup(p,0));
   return game
  }
@@ -127,10 +133,12 @@
  const score=p=>[sum(p.circle),p.circle.filter(Boolean).length,-sum(p.s)];
  function compare(p,q){const a=score(p),b=score(q);return b[0]-a[0]||b[1]-a[1]||b[2]-a[2]}
  function settle(g){
+  if(g.phase==='result'&&g.win?.length)return;
   const ps=g.ps;
   g.ship=ps.map((p,i)=>{const r=ps[(i+1)%g.n];const overflow=insert(r,p,p.pot);return {sent:p.pot,overflow,other:diff(p.bonus,overflow)}});
   const top=ps.slice().sort(compare)[0];
   g.win=sum(top.circle)>=5?ps.filter(p=>!compare(p,top)).map(p=>p.name):[];
+  if(g.series&&g.win.length)ps.forEach((p,i)=>{if(!compare(p,top))g.series.wins[i]++});
   g.phase='result'
  }
  function pass(g){
@@ -140,5 +148,5 @@
  }
  const spell=parse('WW:',-9),all=[0,1,2,3,4],target=(g,i)=>g.ps[(i+1)%g.n];
  return {types,letters,cap,arc,powers,list,deck,spell,all,zero,sum,diff,add,choose,copy,shuffle,parse,rotate,blank,canTurn,options,expand,plans,use,
-  create,setup,deal,fresh,insert,force,redraw,selectCard,reveal,power,collect,score,compare,settle,pass,target}
+  seriesGoal,finished,create,setup,deal,fresh,insert,force,redraw,selectCard,reveal,power,collect,score,compare,settle,pass,target}
 });

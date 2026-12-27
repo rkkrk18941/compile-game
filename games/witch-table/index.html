@@ -9,10 +9,10 @@
 <meta property="og:description" content="右隣の作業台から素材をあふれさせて、魔法陣に5個集めよう。2〜5人、それぞれのスマホから遊べます。">
 <meta property="og:type" content="website">
 <link rel="preload" as="image" href="jacket.webp">
-<link rel="stylesheet" href="witch.css?v=20261227g">
+<link rel="stylesheet" href="witch.css?v=20261227r">
 </head>
 <body>
-<header><a href="../">‹　一覧</a><span id="brand">✦　PLAYROOM　✦</span><button data-a="all" id="everyone">全員</button><button data-a="audio" id="audio">音 OFF</button><button data-a="guide">遊び方</button></header>
+<header><a href="../">‹　一覧</a><span id="brand">✦　PLAYROOM　✦</span><button data-a="all" id="everyone">全員</button><button data-a="music" id="music" aria-label="BGMを選ぶ">♫ BGM</button><button data-a="audio" id="audio">音 OFF</button><button data-a="guide">遊び方</button></header>
 <div id="stage" hidden></div><button id="level" data-a="level" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>全体</button>
 <main id="main"></main>
 <div id="shroud" hidden><section id="dialog" role="dialog" aria-modal="true" aria-label="選択画面"></section></div>
@@ -36,8 +36,9 @@
 <p>受け取った素材は種類ごとに作業台へ。ヒキガエル・クモ・キノコは<b>各9個</b>、マンドレイクは<b>4個</b>、心臓は<b>3個</b>まで。あふれた分は送り主の魔法陣に入ります。</p>
 <p class="example">例　右隣が心臓をすでに2個持っていたら、心臓を3個送ると1個だけ収まり、残り2個が自分の得点になります。</p>
 <h3>5　勝敗を判定する</h3>
-<p>魔法陣に5個以上集めた人がいれば終了。複数なら、魔法陣の素材数が多い人、次にその種類が多い人、最後に作業台の残数が少ない人の順で比べます。まだ同じなら同時勝利です。</p>
-<p>続く場合は残りの手札を左隣へ渡し、受け取った手札が原則4枚になるまで山札から引きます。魔女の固有能力で例外があるときはカードの指示を優先します。</p>
+<p>魔法陣に5個以上集めた人がいれば、その1戦は終了。複数なら、魔法陣の素材数が多い人、次にその種類が多い人、最後に作業台の残数が少ない人の順で比べます。まだ同じなら同時勝利です。</p>
+<p><b>先取ルール</b>　1戦完結か、2〜5勝先取を選べます。同時勝利なら全員に1勝ずつ。先に指定の勝数に届いた人が優勝です。複数人が同時に到達すると同時優勝。次の対戦では席と勝数を引き継ぎ、魔女カードと手札を配り直します。</p>
+<p>まだ5個に届かなければ残りの手札を左隣へ渡し、受け取った手札が原則4枚になるまで山札から引きます。魔女の固有能力で例外があるときはカードの指示を優先します。</p>
 <a href="https://www.alderac.com/wp-content/uploads/2025/04/WhirlingWitchcraft_BaseGame_Rulebook_Optimized.pdf" target="_blank" rel="noopener">AEG 公式説明書（英語 PDF）↗</a>
 <p>個別の魔女の能力の補足は7ページにあります。</p>
 <a href="https://www.alderac.com/whirling-witchcraft/" target="_blank" rel="noopener">出版社の作品ページ ↗</a>
@@ -62,14 +63,15 @@
 <p>研究は伏せて選択し、公開後の選択は今回の番号の小さい順に処理。鍋と得点は全員の確定後にまとめて処理します。山札が尽きた場合のみ捨て札、さらに足りなければ同じ構成の山札を補います。</p>
 <a href="https://whatsericplaying.com/2021/11/29/whirling-witchcraft/" target="_blank" rel="noopener">参照したレシピの写真（英語）↗</a><br>
 <a href="https://tsuru-boardgame.com/whirling-witchcraft-kosatsu/" target="_blank" rel="noopener">参照した魔女カードの紹介 ↗</a></template>
-<script src="chara/chara.js?v=20261227g"></script>
-<script src="cast.js?v=20261227g"></script>
-<script src="engine.js?v=20261227g"></script>
-<script src="models.js?v=20261227g"></script>
-<script src="ai.js?v=20261227g"></script>
-<script src="room.js?v=20261227g"></script>
+<script src="chara/chara.js?v=20261227r"></script>
+<script src="cast.js?v=20261227r"></script>
+<script src="engine.js?v=20261227r"></script>
+<script src="models.js?v=20261227r"></script>
+<script src="ai.js?v=20261227r"></script>
+<script src="room.js?v=20261227r"></script>
 <script src="../../assets/https-room.js?v=20261101-relay2"></script>
-<script src="net.js?v=20261227g"></script>
-<script src="online.js?v=20261227g"></script>
-<script src="witch.js?v=20261227g"></script>
+<script src="net.js?v=20261227r"></script>
+<script src="online.js?v=20261227r"></script>
+<script src="sound.js?v=20261227r"></script>
+<script src="witch.js?v=20261227r"></script>
 </body></html>

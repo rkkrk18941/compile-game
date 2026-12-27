@@ -33,14 +33,14 @@
 
  /* ---- the room. opt = {seats:[{name,who,cpu,cid}], advanced, level, ask(what,seat,options,game), changed(room)} */
  function Room(opt){
-  this.opt=opt;this.no=0;this.step=0;this.todo=[];this.games=0;
+  this.opt=opt;this.goal=W.seriesGoal(opt.saved?.goal??opt.goal);this.no=0;this.step=0;this.todo=[];this.games=0;
   if(opt.saved){const o=opt.saved;Object.assign(this,{G:o.G,no:o.no,step:o.step,todo:o.todo,seats:o.seats,advanced:o.advanced,level:o.level,games:o.games})}
   else{this.seats=opt.seats.map(s=>({name:s.name,who:s.who,cpu:!!s.cpu,cid:s.cid||null,away:false}));this.advanced=!!opt.advanced;this.level=opt.level||2;this.G=null}
  }
  const R=Room.prototype;
- R.save=function(){return copy({G:this.G,no:this.no,step:this.step,todo:this.todo,seats:this.seats,advanced:this.advanced,level:this.level,games:this.games})};
+ R.save=function(){return copy({goal:this.goal,G:this.G,no:this.no,step:this.step,todo:this.todo,seats:this.seats,advanced:this.advanced,level:this.level,games:this.games})};
  R.start=function(){
-  const n=this.seats.length,G=this.G=W.create(n,n,this.advanced);G.level=this.level;this.games++;
+  const n=this.seats.length,G=this.G=W.create(n,n,this.advanced,this.goal,this.G);G.level=this.level;this.games++;
   G.ps.forEach((p,i)=>{const s=this.seats[i];p.name=s.name;p.who=s.who;p.cpu=s.cpu});
   if(this.advanced)return this.enter('witch');W.fresh(G);return this.enter('force')
  };
@@ -113,7 +113,7 @@
  R.view=function(i){
   const G=this.G,dark=DARK.includes(G.phase),knows=c=>c.seen>>i&1?card(c):0;
   return {no:this.no,step:this.step,games:this.games,todo:this.todo.slice(),me:i,on:this.seats.map(s=>s.cpu?2:s.away?1:0),
-   g:{n:G.n,advanced:G.advanced,round:G.round,level:G.level,phase:G.phase,win:G.win||[],ship:G.phase==='result'?G.ship:null,gone:G.discard.filter(c=>c.seen>>i&1).map(card),
+   g:{n:G.n,series:G.series&&copy(G.series),advanced:G.advanced,round:G.round,level:G.level,phase:G.phase,win:G.win||[],ship:G.phase==='result'?G.ship:null,gone:G.discard.filter(c=>c.seen>>i&1).map(card),
     ps:G.ps.map((p,j)=>{const {hand,cards,picked,log,choice,...rest}=p,mine=i===j;return {...rest,cards:cards.map(card),hand:hand.map(c=>mine?card(c):knows(c)).concat(!mine&&dark&&picked?[knows(picked)]:[]),picked:picked&&(mine||!dark)?card(picked):null,choice:mine?choice:[]}})}}
  };
  /* cards travel as numbers: id, own number, turned / used, who has seen it */

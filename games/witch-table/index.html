@@ -14,10 +14,25 @@
 .score .flat-piece{background:none;box-shadow:none;border:0;padding:0;vertical-align:middle;min-height:0}
 .score .flat-piece .face{width:var(--portrait);height:var(--portrait);margin:-5px 1px -1px -6px}
 .score .flat-piece [data-long]{width:calc(var(--portrait) * .6);margin-inline:1px 4px}
-#dialog .figure-sizes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
-#dialog .figure-sizes button{min-height:40px;padding:3px 0;font-size:14px;white-space:nowrap}
+.guest-size .figure-sizes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+.guest-size .figure-sizes button{min-height:40px;padding:3px 0;font-size:14px;white-space:nowrap}
 .board .score:has(.flat-piece){flex-wrap:wrap;gap:4px}
 .board .score b:has(.flat-piece){overflow-wrap:anywhere;min-width:0}
+#shroud:has(.figure-picker){align-items:end;backdrop-filter:none;background:#180a251a;padding:8px 10px max(9px,env(safe-area-inset-bottom))}
+#dialog:has(.figure-picker){width:min(100%,440px);padding:10px 14px 12px;border-radius:18px;max-height:95dvh}
+#dialog .figure-picker .pose-title{display:flex;align-items:center;justify-content:space-between;font-size:16px;line-height:1.25}
+#dialog .figure-picker .primary{min-height:35px;font-size:14px;padding:5px 16px}
+#dialog .figure-picker .field{display:flex;align-items:center;margin:7px 0 0;gap:5px}
+#dialog .figure-picker .field>b{font-size:13px;width:3.5em;flex:none}
+#dialog .figure-picker .seg{flex:1;width:auto;min-width:0;margin:0}
+#dialog .figure-picker .guest-poses button{font-size:clamp(11px,3.45vw,14px);padding:3px 0}
+#dialog .figure-picker .guest-poses .face{width:min(100%,48px);margin-bottom:2px}
+#dialog .figure-picker .figure-sizes button{min-height:38px}
+@media(max-height:480px){
+ #dialog .figure-picker .guest-poses .face{display:none}
+ #shroud:has(.figure-picker){justify-items:start}
+ #dialog:has(.figure-picker){width:min(380px,55vw)}
+}
 #dialog .pose-hint{font-size:13px;margin:0 0 12px}
 #dialog [data-a^="figuresize:"]{font-variant-numeric:tabular-nums}
 .guest-poses .seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px}
@@ -73,7 +88,7 @@ button .ico[data-symbol]{cursor:inherit}
 <h3>卓の見方</h3>
 <p>手前があなたです。左隣が<b>くれる人</b>（あなたに鍋を渡す人）、右隣が<b>あげる人</b>（あなたが鍋を渡す人）です。残りの人は、その間か奥に並びます。どの台も、タップすると近づいて見られます。</p>
 <p><b>素材の名前</b>　作業台の左端の絵をタップすると、調合中でも名前だけを確認できます。カードや予想欄の絵もタップすると名前が出ます。カードや選択ボタンは通常の操作も行います。</p>
-<p><b>ゲストの立ち絵</b>　対戦中は猫猫、ブチャラティ、ラムの立ち絵をタップすると、上半身・全身・上半身（大）の順に切り替えられます。画面上の「表示」では100％から225％までの6段階で大きさを選べます。設定は自分の端末に保存されます。</p>
+<p><b>ゲストの立ち絵</b>　対戦中に猫猫、ブチャラティ、ラムの立ち絵をタップすると、構図（上半身・全身・上半身大）と大きさ（100％〜225％）を選べます。「完了」で盤面に戻ります。設定は自分の端末に保存されます。</p>
 <p><b>動かして見る</b>　1本指でなぞるとテーブルが回り、2本指で広げると近づきます。近づいた状態では、1本指で見る場所を動かせます。「全体」で元に戻ります。</p>
 <p><b>素材を選ぶ</b>　斜線の枠があるカードをタップすると、画面の下で素材を選べます。使う素材は、作業台やカードの上で光ります。素材の下に字が出るときは、それが<b>取る場所</b>です。「作業台」は自分の台、「魔術書」は使い放題にした素材です。「できた素材」を「材料にも使う」にしているときは、「50の上」のように、カードの上からも取れます。「⇄」が付いていれば、押して変えられます。</p>
 <p><b>変える・取り消す</b>　使ったカードか、下に並ぶ「使った素材」をタップすると、材料を変えたり、取り消したりできます。なくなった素材をほかのレシピが使っていたときは、作業台から取り直します。足りなければ、そのレシピも取り消します。</p>
@@ -100,8 +115,8 @@ button .ico[data-symbol]{cursor:inherit}
 <p>レシピは全員が伏せて選びます。公開したあとは、各自がアルカナと調合を続けて行います。原作では全員のアルカナが済んでから調合に入りますが、待ち時間をなくすために変えました。また、はじめの設定では、できた素材を次のカードの材料に使えません（「できた素材」の設定で原作どおりになります）。1台で遊ぶときは、今回出した番号の小さい人から進めます。鍋と得点は、全員が渡してからまとめて処理します。山札が尽きた場合のみ捨て札、さらに足りなければ同じ構成の山札を補います。</p>
 <a href="https://whatsericplaying.com/2021/11/29/whirling-witchcraft/" target="_blank" rel="noopener">参照したレシピの写真（英語）↗</a><br>
 <a href="https://tsuru-boardgame.com/whirling-witchcraft-kosatsu/" target="_blank" rel="noopener">参照した魔女カードの紹介 ↗</a></template>
-<script src="chara/chara.js?v=20261228ram3"></script>
-<script src="cast.js?v=20261228close1"></script>
+<script src="chara/chara.js?v=20261228outfit"></script>
+<script src="cast.js?v=20261228outfit"></script>
 <script src="engine.js?v=20261228calm"></script>
 <script src="mix.js?v=20261228calm"></script>
 <script src="models.js?v=20261228calm"></script>
@@ -113,5 +128,5 @@ button .ico[data-symbol]{cursor:inherit}
 <script src="se.js?v=20261228calm"></script>
 <script src="sound.js?v=20261228calm"></script>
 <script src="ranking.js?v=20261228cat"></script>
-<script src="witch.js?v=20261228close1"></script>
+<script src="witch.js?v=20261228outfit"></script>
 </body></html>

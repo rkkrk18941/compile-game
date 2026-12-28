@@ -50,10 +50,10 @@ function storeGame(){if(N)return;try{localStorage.setItem(saveKey,JSON.stringify
 function main(html,reset=false){$('main').innerHTML=html;$('brand').innerHTML=g?g.series?'第'+g.series.number+'戦　R'+g.round+'<i>'+g.series.goal+'勝先取</i>':'第 '+g.round+' ラウンド':'✦ PLAYROOM ✦';if(reset)window.scrollTo(0,0);
  const t=document.querySelector('.hud .tally');if(t&&getComputedStyle(t).position==='absolute'){t.style.left=Math.round($('brand').getBoundingClientRect().right)+12+'px';t.style.right=Math.round(innerWidth-$('everyone').getBoundingClientRect().left)+12+'px'} // on a flat screen the wins stand in the line of the header
  const w=document.querySelector('.tally');if(w&&[...w.querySelectorAll('b')].some(b=>b.scrollWidth>b.clientWidth))w.classList.add('tight')} // a long name needs the room of the stars: ★2 instead of ★★☆
-function modal(html,wide=false){
+function modal(html,wide=false,ownClose=false){
  if($('shroud').hidden)focusBefore=document.activeElement;
  $('shroud').hidden=false;document.body.classList.add('locked');
- const d=$('dialog');d.className=wide?'wide':'';d.innerHTML=btn('close','×','close')+html;d.scrollTop=0;d.querySelector('button').focus({preventScroll:true})
+ const d=$('dialog');d.className=wide?'wide':'';d.innerHTML=(ownClose?'':btn('close','×','close'))+html;d.scrollTop=0;d.querySelector('button').focus({preventScroll:true})
 }
 function closeDialog(){$('shroud').hidden=true;document.body.classList.remove('locked');if(focusBefore&&focusBefore.isConnected)focusBefore.focus({preventScroll:true})}
 let toastTimer;
@@ -98,18 +98,23 @@ let figurePose=savedPose==='close'?2:Number(savedPose===true);
 const sizeKey='playroom.ww.portraitSize',sizes=[100,125,145,170,200,225],savedSize=stored(sizeKey);
 let portraitSize=sizes.includes(savedSize)?savedSize:125;
 const portraitScale=()=>portraitSize/100;
-function poseField(sample=false){
+function poseField(sample=false,who=null){
  if(!casting())return '';
- const k=(g?g.ps.map(p=>p.who):cfg.who).find(guest)??CAST.order.find(guest);
+ const k=who??(g?g.ps.map(p=>p.who):cfg.who).find(guest)??CAST.order.find(guest);
  if(k==null)return '';
  const choices=poseLabels.map((label,j)=>{
   const icon=sample?CAST.preview(k,'normal',j):'';
   return `<button type="button" data-a="figure:${j}" aria-pressed="${j===figurePose}" class="${j===figurePose?'sel':''}">${icon}${label}</button>`
  }).join('');
  const resize=sizes.map(n=>`<button type="button" data-a="figuresize:${n}" aria-pressed="${n===portraitSize}" class="${n===portraitSize?'sel':''}">${n}%</button>`).join('');
- return `<div class="field guest-poses"><b>ゲストの駒</b><div class="seg">${choices}</div></div>
- ${sample?`<div class="field"><b>大きさ</b><div class="seg figure-sizes">${resize}</div></div>
- <p class="pose-hint">「上半身・大」は顔と肩を大きく映します。対戦中は立ち絵のタップでも切り替えられます。奥の駒は盤面に合わせて縮小します。</p>`:''}`
+ return `<div class="field guest-poses"><b>${who==null?'ゲストの駒':'構図'}</b><div class="seg">${choices}</div></div>
+ <div class="field guest-size"><b>大きさ</b><div class="seg figure-sizes">${resize}</div></div>
+ ${sample&&who==null?`
+ <p class="pose-hint">「上半身・大」は顔と肩を大きく映します。対戦中は立ち絵をタップして、構図と大きさを選べます。奥の駒は盤面に合わせて縮小します。</p>`:''}`
+}
+function figureMenu(who){
+ if(!guest(who)||!casting())return;
+ modal(`<div class="figure-picker"><div class="pose-title"><strong>${CAST.name(who)}の立ち絵</strong>${btn('close','完了','primary')}</div>${poseField(true,who)}</div>`,false,true);
 }
 const placeField=value=>`${poseField()}<div class="field"><b>背景</b>${btn('places',placeName(value)+'　›','where')}</div>`;
 /* whether what a recipe has made may go into the next recipe, as the printed rules have it. The page starts without that: see plans() in engine.js */
@@ -164,7 +169,7 @@ function home(){
  <div class="prompt">${cpus?'<b>CPU '+AI.LEVELS[cfg.level]+'</b>　'+LEVEL_NOTE[cfg.level]+'<br>':''}<b>できた素材</b>　${chainNote(cfg.chain)}<br>${cfg.advanced?'魔女は12種から各自2枚引き、1枚を選びます。':'全員が見習い。1度だけ手札を交換できます。'}</div>
  ${btn('start',(x?'新しく始める':'対戦開始')+'　›　'+cfg.h+'人'+(cpus?' ＋ CPU '+cpus+'人':''),x?'full':'primary full')}
  <div class="fine">${cfg.h>1?'同じ端末で交代します。':''}レシピは原作の60枚です。 ${btn('guide','詳細','text')}</div>`}
- </section></div><footer><nav><a href="${pdf}" target="_blank" rel="noopener">公式説明書 PDF ↗</a><a href="https://tabletopia.com/games/whirling-witchcraft" target="_blank" rel="noopener">Tabletopia ↗</a><a href="chara/?v=20261228ram3">魔女の肖像画・ボイス・勝利ムービー ›</a><a href="stardust.html">星屑のまわし鍋 ›</a></nav>Game by Erik Andersson Sundén　·　Illustration by Weberson Santiago<br>© 2021 Alderac Entertainment Group</footer>`);
+ </section></div><footer><nav><a href="${pdf}" target="_blank" rel="noopener">公式説明書 PDF ↗</a><a href="https://tabletopia.com/games/whirling-witchcraft" target="_blank" rel="noopener">Tabletopia ↗</a><a href="chara/?v=20261228outfit">魔女の肖像画・ボイス・勝利ムービー ›</a><a href="stardust.html">星屑のまわし鍋 ›</a></nav>Game by Erik Andersson Sundén　·　Illustration by Weberson Santiago<br>© 2021 Alderac Entertainment Group</footer>`);
  wantTable()
 }
 
@@ -271,7 +276,7 @@ async function ending(gone){
  busy=!win;render(true);if(!table)showFlight();
  if(win){
   if(table){cue('win');table.cheer(g.ps.map((p,i)=>g.win.includes(p.name)?i:-1).filter(i=>i>=0))}
-  await wait(table?1500:1700);if(!gone()&&$('shroud').hidden)victory();return true
+  await wait(table?1500:1700);if(!gone()){if(!$('shroud').hidden&&$('dialog').querySelector('.figure-picker'))closeDialog();if($('shroud').hidden)victory()}return true
  }
  const scored=g.ps.some(p=>sum(p.bonus));await read(document.hidden||N&&N.queue.length>1?0:table?scored?1900:1100:scored?4200:2600);if(gone())return true;busy=false
 }
@@ -562,7 +567,7 @@ function tapped(t){
   // The icon column is safe for inspection, even while choosing ingredients.
   if(t.icon||(look===t.seat&&t.seat!==viewer())||raised!==null||(t.type==='hand'&&t.chosen===t.j))return
  }
- if(t.type==='figure'&&guest(g.ps[t.seat]?.who))return dispatch('figureflip');
+ if(t.type==='figure'&&guest(g.ps[t.seat]?.who))return figureMenu(g.ps[t.seat].who);
  if(raised!==null)return dispatch('lower');
  if(busy){table.skip();if(hasten)hasten();return}
  const v=viewer(),s=g.phase,p=now();
@@ -635,7 +640,7 @@ function flatPiece(k,m){
  return CAST.preview(k,m,figurePose)
 }
 function board(p,compact=false,mark=null){
- const icon=casting()&&guest(p.who)&&flat?`<button type="button" class="flat-piece" style="--portrait:${48*portraitScale()}px" data-a="figureflip" aria-label="${CAST.name(p.who)}の立ち絵を切り替え" data-id="${p.who}" data-m="${mood(g.ps.indexOf(p))}">${flatPiece(p.who,mood(g.ps.indexOf(p)))}</button>`:face(p);
+ const icon=casting()&&guest(p.who)&&flat?`<button type="button" class="flat-piece" style="--portrait:${48*portraitScale()}px" data-a="figuremenu:${p.who}" aria-label="${CAST.name(p.who)}の構図と大きさを選ぶ" data-id="${p.who}" data-m="${mood(g.ps.indexOf(p))}">${flatPiece(p.who,mood(g.ps.indexOf(p)))}</button>`:face(p);
  return `<div class="board ${compact?'mini':''}"><div class="score"><b>${icon}${p.name}</b><span class="circle">✧ ${sum(p.circle)} / 5</span></div>
  ${all.map(i=>`<div class="row">${sym(i)}<span class="cubes col${i}">${stockSlots(i,p.s[i],mark?mark[i]:0)}</span><b>${p.s[i]}<small>/${cap[i]}</small></b></div>`).join('')}</div>`
 }
@@ -741,9 +746,7 @@ function dispatch(key){
  if(a==='music')return WWMusic.open();
  if(a==='showcast'){cfg.cast=!!j;if(!j)WWMusic.quiet();return home()}
  if(a==='pickcast')WWMusic.speak(t,'select');
- if(a==='figureflip'){
-  dispatch('figure:'+((figurePose+1)%poseLabels.length));notice('立ち絵　'+poseLabels[figurePose]+'　'+portraitSize+'%');return
- }
+ if(a==='figuremenu')return figureMenu(j);
  if(a==='figure'||a==='figuresize'){
   const wasClose=figurePose===2;
   if(a==='figuresize'){

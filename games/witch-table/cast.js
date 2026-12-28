@@ -72,7 +72,7 @@ const WWCAST=(()=>{
   const bust={...tile,x:tile.x+.0625,w:.375,h:.1875};
   // Square crop from the original sheet. Leave the hair and shoulders in frame.
   const side=k===12?184:168;
-  const close={x:tile.x+.25-side/(2*i.naturalWidth),y:tile.y,w:side/i.naturalWidth,h:side/i.naturalHeight};
+  const close={x:tile.x+.25-(side/2+(k===6?7:0))/i.naturalWidth,y:tile.y,w:side/i.naturalWidth,h:side/i.naturalHeight};
   return [draw(i,bust),draw(i,tile),draw(i,close)]
  }
  function load(k,m){

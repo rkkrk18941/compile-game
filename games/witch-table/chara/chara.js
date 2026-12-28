@@ -41,11 +41,11 @@ window.WWCHARA[12]={
  cover:brunoPath+'.webp?v=20261228zip',movie:brunoPath+'.mp4?v=20261228zip'
 };
 
-const ramPath='encore/ram';
+const ramPath='encore/ram',outfitRev='?v=20261228outfit';
 window.WWCHARA[6]={
  name:'ラム',wide:true,lines:{},spell:'豚のように',revealAt:7.1,displayOrder:13,
- normal:ramPath+'-normal.webp',panic:ramPath+'-panic.webp',
- sleepy:ramPath+'-sleepy.webp',happy:ramPath+'-happy.webp',
- stand:ramPath+'-stand.webp',cover:ramPath+'.webp?v=20261228ram3',
+ normal:ramPath+'-normal.webp'+outfitRev,panic:ramPath+'-panic.webp'+outfitRev,
+ sleepy:ramPath+'-sleepy.webp'+outfitRev,happy:ramPath+'-happy.webp'+outfitRev,
+ stand:ramPath+'-stand.webp'+outfitRev,cover:ramPath+'.webp?v=20261228ram3',
  movie:ramPath+'.mp4?v=20261228ram3'
 };

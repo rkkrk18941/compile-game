@@ -21,3 +21,19 @@ window.WWCHARA=[
  {name:'ソレイユ',normal:'4-normal.webp',panic:'4-panic.webp',sleepy:'4-sleepy.webp',happy:'4-happy.webp',movie:'4-win.mp4?v=20261227fish',cover:'4-cover.webp',spell:'太陽の花火'},   // 4  オレンジ
  {name:'ルナ',normal:'5-normal.webp',panic:'5-panic.webp',sleepy:'5-sleepy.webp',happy:'5-happy.webp',movie:'5-win.mp4?v=20261227fish',cover:'5-cover.webp',spell:'星を結ぶ月'}    // 5  紫
 ];
+
+// 横画面のゲスト演出。各キャラに専用の映像1本と表情4種。
+for(const [id,name,spell] of [
+ ['rem','レム','月下の青薔薇'],
+ ['ram','ラム','花吹雪の刃'],
+ ['emilia','エミリア','氷花の祝福'],
+ ['reinhard','ラインハルト','天を分かつ一閃'],
+ ['maomao','猫猫','毒見の時間'],
+ ['eren','エレン','壁の向こうへ'],
+ ['mikasa','ミカサ','紅の軌跡'],
+ ['bruno','ブチャラティ','黄金のジッパー']
+]){
+ const base='encore/'+id;
+ window.WWCHARA.push({name,spell,wide:true,lines:{},cover:base+'.webp',movies:[base+'.mp4'],
+  normal:base+'-normal.webp',happy:base+'-happy.webp',panic:base+'-panic.webp',sleepy:base+'-sleepy.webp'});
+}

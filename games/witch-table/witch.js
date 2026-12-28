@@ -129,7 +129,7 @@ function home(){
  <div class="prompt">${cpus?'<b>CPU '+AI.LEVELS[cfg.level]+'</b>　'+LEVEL_NOTE[cfg.level]+'<br>':''}<b>できた素材</b>　${chainNote(cfg.chain)}<br>${cfg.advanced?'魔女は12種から各自2枚引き、1枚を選びます。':'全員が見習い。1度だけ手札を交換できます。'}</div>
  ${btn('start',(x?'新しく始める':'対戦開始')+'　›　'+cfg.h+'人'+(cpus?' ＋ CPU '+cpus+'人':''),x?'full':'primary full')}
  <div class="fine">${cfg.h>1?'同じ端末で交代します。':''}レシピは原作の60枚です。 ${btn('guide','詳細','text')}</div>`}
- </section></div><footer><nav><a href="${pdf}" target="_blank" rel="noopener">公式説明書 PDF ↗</a><a href="https://tabletopia.com/games/whirling-witchcraft" target="_blank" rel="noopener">Tabletopia ↗</a><a href="chara/?v=20261227trio">魔女の肖像画・ボイス・勝利ムービー ›</a><a href="stardust.html">星屑のまわし鍋 ›</a></nav>Game by Erik Andersson Sundén　·　Illustration by Weberson Santiago<br>© 2021 Alderac Entertainment Group</footer>`);
+ </section></div><footer><nav><a href="${pdf}" target="_blank" rel="noopener">公式説明書 PDF ↗</a><a href="https://tabletopia.com/games/whirling-witchcraft" target="_blank" rel="noopener">Tabletopia ↗</a><a href="chara/?v=20261228encore">魔女の肖像画・ボイス・勝利ムービー ›</a><a href="stardust.html">星屑のまわし鍋 ›</a></nav>Game by Erik Andersson Sundén　·　Illustration by Weberson Santiago<br>© 2021 Alderac Entertainment Group</footer>`);
  wantTable()
 }
 
@@ -262,7 +262,7 @@ function reel(ps,real){return new Promise(done=>{
  const s=$('show'),quick=matchMedia('(prefers-reduced-motion: reduce)').matches;let v=null,timer=0,over=false;
  const end=()=>{if(over)return;over=true;clearTimeout(timer);if(v){v.onended=v.onerror=v.ontimeupdate=v.onplaying=v.onwaiting=null;v.pause();v.remove()}s.hidden=true;s.innerHTML='';s.style.removeProperty('--still');closing=null;done()};
  const standIn=()=>{ // confetti, rays and the winner jumping for joy
-  if(over)return;clearTimeout(timer);if(v){v.onended=v.onerror=v.ontimeupdate=v.onplaying=v.onwaiting=null;v.pause();v.remove();v=null}s.style.removeProperty('--still');s.classList.remove('real','reveal','waiting');const say=s.querySelector('[data-a="loud"]');if(say)say.remove();
+  if(over)return;clearTimeout(timer);if(v){v.onended=v.onerror=v.ontimeupdate=v.onplaying=v.onwaiting=null;v.pause();v.remove();v=null}s.style.removeProperty('--still');s.classList.remove('real','reveal','waiting','wide');const say=s.querySelector('[data-a="loud"]');if(say)say.remove();
   s.querySelector('.screen').innerHTML='<div class="rays"></div>'+(quick?'':Array.from({length:46},(_,i)=>`<i class="bit" style="left:${(i*37)%100}%;animation-delay:${-(i*.37%3.4).toFixed(2)}s;animation-duration:${(2.6+i%5*.4).toFixed(1)}s;background:${['#ffd34d','#ff7aa8','#7fe3dc','#b6ef8e','#b9b1ff'][i%5]}"></i>`).join(''))+`<div class="heroes n${Math.min(3,ps.length)}">${ps.map(p=>CAST.tag(p.who,'happy','hero')).join('')}</div>`;
   cue('win');timer=setTimeout(end,quick?3000:6500);setTimeout(()=>{if(!over)s.onclick=end},900)
  };
@@ -270,6 +270,7 @@ function reel(ps,real){return new Promise(done=>{
  s.innerHTML=`<div class="screen"></div><div class="credit"><small>WINNER</small><b>${ps.map(p=>p.name).join('・')}<span>${g.series&&WW.finished(g)?'の総合優勝！':'の勝利！'}</span></b></div><div class="knobs">${real?btn('loud',sound?'消音':'音を出す'):''}${btn('skip','とばす　›')}</div>`;
  if(!real)return standIn();
  const k=ps[0].who,meta=window.WWCHARA?.[k]||{};
+ s.classList.toggle('wide',!!meta.wide);
  fetchMovie(k);v=film.get(k);film.delete(k);
  if(meta.cover){
   const still=new URL('chara/'+meta.cover,location.href).href;
@@ -279,7 +280,7 @@ function reel(ps,real){return new Promise(done=>{
  guard();
  v.onplaying=()=>{clearTimeout(timer);s.classList.remove('waiting')};
  v.onwaiting=()=>{s.classList.add('waiting');guard()};
- v.ontimeupdate=()=>{if(v&&v.currentTime>=4.18)s.classList.add('reveal')};
+ v.ontimeupdate=()=>{if(v&&v.currentTime>=(meta.wide?5.8:4.18))s.classList.add('reveal')};
  v.onended=end;v.onerror=standIn;
  const credit=s.querySelector('.credit');
  credit.querySelector('small').textContent=g.series&&WW.finished(g)?'CHAMPION':'VICTORY';

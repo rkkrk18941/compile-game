@@ -65,17 +65,27 @@ summary{cursor:pointer;color:#fff3dc;margin:22px 0 14px}
 .takes button{font-size:13px;padding:5px 10px;min-width:35px;min-height:35px;border-radius:18px;color:#652946;background:#fffaf0;border:1px solid #dbbda4}
 .takes button[aria-pressed=true]{background:#642345;color:#ffedc9;border-color:#642345}
 @media(max-width:365px){.takes{gap:3px}.takes button{padding:4px 7px;min-width:32px}.takes small{font-size:11px}}
+
+#guests{margin:0 0 16px;width:100%;padding:.65em;background:#ffdf9e;color:#39203a;border:0;border-radius:10px;font-weight:700}
+#covers{grid-template-columns:repeat(20,1fr)}
+#covers button{grid-column:span 4;min-width:0}
+#covers button.guest{grid-column:span 5}
+#covers .guest span{border-radius:9px;aspect-ratio:16/9}
+#covers .guest span:after{left:15%;bottom:8%;width:22px;height:22px;font-size:10px;background:#160b2a99}
+#player.wide{box-sizing:border-box;width:min(97vw,1100px)}
+#player.wide #clip{width:100%;height:auto;max-width:100%;aspect-ratio:16/9;max-height:calc(96dvh - 123px);object-fit:contain}
+@media(max-width:590px){#covers button.guest{width:calc(50% - 5px)}#player.wide #spell{font-size:14px}}
 </style></head>
 <body>
 <header><a href="../">‹　ゲームへ</a></header>
 <main>
-<div class="theatre"><div class="headline"><h1>勝利ムービー</h1><button id="watchAll">▶　5本を連続再生</button></div>
-<div id="covers"></div></div>
+<div class="theatre"><div class="headline"><h1>勝利ムービー</h1><button id="watchAll">▶　全員を連続再生</button></div>
+<button id="guests" type="button">▶　新キャラ8人を連続再生</button><div id="covers"></div></div>
 <dialog id="player" aria-labelledby="spell"><div class="headline"><b id="spell"></b><button id="dismiss" aria-label="閉じる">×</button></div>
 <video id="clip" playsinline controls preload="none"></video><p id="fault" hidden>再生できませんでした。<a href="#">動画を開く</a></p>
 <div id="selector"><button id="prev">‹　前へ</button><button id="again">再生し直す</button><button id="next">次へ　›</button></div></dialog>
-<h1 id="voices">魔女の肖像画とボイス <small>Fish Audio</small></h1>
-<p>各場面に3種類のセリフがあります。番号を選ぶと、対戦ボイスと勝利ムービーを指定して聴けます。</p>
+<h1 id="voices">キャラクターとボイス</h1>
+<p>新キャラ8人は音楽と効果音付きの勝利ムービーを楽しめます。従来の魔女5人は、番号で対戦ボイスと勝利ムービーを選べます。</p>
 <div id="slots"></div>
 <dialog id="zoom" aria-label="肖像画"><form method="dialog"><button aria-label="閉じる">×</button></form><div></div><b></b></dialog>
 <details><summary>画像・動画の登録状況と差し替え方法</summary>
@@ -106,7 +116,7 @@ summary{cursor:pointer;color:#fff3dc;margin:22px 0 14px}
 <button data-copy="ask3">この文をコピー</button>
 <p style="margin:11px 0 0">1人だけ、表情が1枚だけでも入れられます。足りない分は、ふつうの絵か仮の絵で動きます。</p></section>
 </details></main>
-<script src="chara.js?v=20261227rose"></script>
+<script src="chara.js?v=20261228encore"></script>
 <script src="../cast.js?v=20261227trio"></script>
 <script>
 'use strict';
@@ -114,8 +124,8 @@ const COLOR=['青緑','赤紫','緑','オレンジ','紫'],LABEL={normal:['ふ�
 const list=window.WWCHARA||[],exists=u=>new Promise(r=>{const i=new Image();i.onload=()=>r(true);i.onerror=()=>r(false);i.src=u});
 document.getElementById('slots').innerHTML=Array.from({length:WWCAST.count},(_,k)=>{const e=list[k]||{};
  return `<section id="witch-${k+1}" class="c${k%5}"><h2>${k+1}　${WWCAST.name(k)||COLOR[k%5]}<small>${WWCAST.name(k)?COLOR[k%5]:'名前は未定'}</small></h2><div class="four">${WWCAST.MOODS.map(m=>`<div><button class="pic" type="button" aria-label="${WWCAST.name(k)||COLOR[k%5]}の${LABEL[m][0]}を拡大">${WWCAST.tag(k,m)}</button><b>${LABEL[m][0]}</b><span>${LABEL[m][1]||'　'}</span><em class="${e[m]?'ok':'kari'}" data-file="${e[m]||''}">${e[m]?'入っています':e.normal?'ふつうで代用':'仮'}</em></div>`).join('')}</div>
- <div class="takes" role="group" aria-label="${e.name}のボイス選択"><small>ボイス</small>${['ランダム','1','2','3'].map((label,i)=>`<button data-take="${i}" aria-pressed="${!i}">${label}</button>`).join('')}</div>
- <div class="voices">${['選択','調合','得点','ピンチ'].map((label,j)=>`<button data-voice="${k+1}-${['select','brew','point','panic'][j]}" aria-pressed="false" aria-label="${e.name}の${label}ボイス">${label}</button>`).join('')}</div>
+ ${e.wide?'':`<div class="takes" role="group" aria-label="${e.name}のボイス選択"><small>ボイス</small>${['ランダム','1','2','3'].map((label,i)=>`<button data-take="${i}" aria-pressed="${!i}">${label}</button>`).join('')}</div>
+ <div class="voices">${['選択','調合','得点','ピンチ'].map((label,j)=>`<button data-voice="${k+1}-${['select','brew','point','panic'][j]}" aria-pressed="false" aria-label="${e.name}の${label}ボイス">${label}</button>`).join('')}</div>`}
  <div class="film">${WWCAST.movie(k)?`<button data-reel="${k}"><b>▶　${e.spell||"勝利ムービー"}</b>勝利ムービー　›</button>`:'<span>勝利ムービー</span><em class="kari">空き（仮の演出）</em>'}</div></section>`}).join('');
 const sample=new Audio();
 let active=null;
@@ -125,7 +135,7 @@ function stopSample(){
  active=null
 }
 sample.onended=stopSample;
-const takeFor=(k,key)=>Number(document.querySelector('#witch-'+(k+1)+' [data-take][aria-pressed=true]').dataset.take)||WWCAST.drawTake('preview.'+key);
+const takeFor=(k,key)=>Number(document.querySelector('#witch-'+(k+1)+' [data-take][aria-pressed=true]')?.dataset.take)||WWCAST.drawTake('preview.'+key);
 document.querySelectorAll('[data-take]').forEach(b=>b.onclick=()=>{
  stopSample();
  b.parentElement.querySelectorAll('button').forEach(el=>el.setAttribute('aria-pressed',String(el===b)))
@@ -150,17 +160,19 @@ document.querySelectorAll('[data-file]').forEach(async e=>{if(e.dataset.file&&!a
 
 const player=document.getElementById('player'),clip=document.getElementById('clip'),fault=document.getElementById('fault');
 const reels=list.map((e,k)=>k).filter(k=>WWCAST.movie(k));
-document.getElementById('covers').innerHTML=reels.map(k=>`<button data-reel="${k}"><span><img src="${list[k].cover||list[k].normal}" alt=""></span>${list[k].spell||'勝利ムービー'}<small>${WWCAST.name(k)}</small></button>`).join('');
+document.getElementById('covers').innerHTML=reels.map(k=>`<button class="${list[k].wide?'guest':''}" data-reel="${k}"><span><img src="${list[k].cover||list[k].normal}" alt=""></span>${list[k].spell||'勝利ムービー'}<small>${WWCAST.name(k)}</small></button>`).join('');
 let current=0,chain=false;
 function playReel(i,auto=false){
  stopSample();
  current=(i+reels.length)%reels.length;chain=auto;
  const k=reels[current],entry=list[k];fault.hidden=true;
  document.getElementById('spell').textContent=WWCAST.name(k)+'　✦　'+(entry.spell||'勝利ムービー');
+ player.classList.toggle("wide",!!entry.wide);
  clip.poster=entry.cover||entry.normal;clip.src=WWCAST.movie(k,takeFor(k,(k+1)+'-win'));fault.querySelector('a').href=clip.src;
  if(!player.open)player.showModal();clip.play().catch(()=>{ /* Native controls remain available when autoplay is restricted. */ })
 }
 document.querySelectorAll('[data-reel]').forEach(b=>b.onclick=()=>playReel(reels.indexOf(Number(b.dataset.reel))));
+document.getElementById('guests').onclick=()=>playReel(reels.findIndex(k=>list[k].wide),true);
 document.getElementById('watchAll').onclick=()=>playReel(0,true);
 document.getElementById('dismiss').onclick=()=>player.close();
 document.getElementById('prev').onclick=()=>playReel(current-1);

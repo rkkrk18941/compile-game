@@ -503,3 +503,13 @@ body:not(.t3).playing{background:linear-gradient(#1d0c26d9,#1d0c26c4),var(--plac
 .ww-book th:nth-child(2){text-align:left;max-width:8em}
 .ww-book thead{color:#fff1c2;background:#602045}.ww-book tbody tr:first-child{background:#ffe49a}
 .ww-book p{font-size:13px;line-height:1.6}.ww-book .seg{display:flex}.ww-book .seg button{flex:1}
+
+/* Widescreen films keep the entire picture and contain their own title. */
+#show.real.wide video{width:100%;height:100%;object-fit:contain}
+#show.real.wide .credit{bottom:clamp(74px,calc(50% - 28.125vw - 105px),40%);padding:0 8px}
+#show.real.wide .credit small,#show.real.wide .credit em{display:none}
+@media(min-aspect-ratio: 1/1),(max-height:510px){
+ #show.real.wide .credit{top:max(9px,env(safe-area-inset-top));left:max(10px,env(safe-area-inset-left));right:auto;bottom:auto;padding:6px 14px;border-radius:12px;background:#10071dc9}
+ #show.real.wide .credit:before{display:none}
+ #show.real.wide .credit b{font-size:clamp(14px,3vh,22px)}
+}

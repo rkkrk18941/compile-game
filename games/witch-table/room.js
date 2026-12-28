@@ -135,6 +135,18 @@
    g:{n:G.n,series:G.series&&copy(G.series),advanced:G.advanced,round:G.round,level:G.level,field:G.field,next:G.next,phase:G.phase,ranking:G.ranking&&copy(G.ranking),win:G.win||[],ship:G.phase==='result'?G.ship:null,last:G.phase==='pick'&&G.last||null,gone:G.discard.filter(c=>c.seen>>i&1).map(card),
     ps:G.ps.map((p,j)=>{const {hand,cards,picked,log,choice,...rest}=p,mine=i===j;return {...rest,cards:cards.map(card),hand:mine?hand.map(card):mix(dark&&picked?hand.concat(picked):hand),picked:picked&&(mine||!dark)?card(picked):null,choice:mine?choice:[]}})}}
  };
+ // Build a public view directly. Never serialize a hand, deck, card identity,
+ // private choice, seat ID, unrevealed recipe or the other players' seen bits.
+ R.spectate=function(){
+  const G=this.G,draft=G.phase==='witch';
+  return {round:G.round,phase:G.phase,games:this.games,no:this.no,win:(G.win||[]).slice(),
+   series:G.series&&{number:G.series.number,goal:G.series.goal,wins:G.series.wins.slice()},
+   ps:G.ps.map((p,i)=>({
+    name:p.name,who:p.who,cpu:this.seats[i].cpu,away:this.seats[i].away,ready:!this.todo.includes(i),
+    score:sum(p.circle),stock:draft?null:p.s.slice(),pot:draft?null:p.pot.slice(),
+    cards:draft?[]:p.cards.map(c=>[c.id,0,(c.flip?1:0)|(c.used?2:0),0])
+   }))}
+ };
  /* cards travel as numbers: id, own number, turned / used, who has seen it */
  const card=c=>[c.id,c.u||0,(c.flip?1:0)|(c.used?2:0),c.seen||0];
  function uncard(x){

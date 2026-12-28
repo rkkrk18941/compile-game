@@ -58,10 +58,30 @@
 #symbolTip .ico{width:28px;height:28px;background-color:#fff3d5}
 .ico[data-symbol]{cursor:help}
 button .ico[data-symbol]{cursor:inherit}
+#roommenu{color:#ffdf85;border-color:#ffd98f99}
+body:has(#roommenu:not([hidden])) header a{display:none}
+@media(max-width:480px){body:has(#roommenu:not([hidden])) #brand{white-space:normal;font-size:10px;flex:1;min-width:0;padding:0 2px}}
+.joinrow button{white-space:nowrap;padding-inline:10px}
+.watch-top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:10px 0 16px;flex-wrap:wrap}
+.watch-top small{color:var(--gold);letter-spacing:.07em}
+.watch-top button{background:#491e43;border:1px solid #ffdf8599}
+.watch-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px}
+.watch-seat{padding:14px;min-width:0}
+.watch-seat h3{display:flex;align-items:center;margin:0 0 10px;gap:7px;overflow-wrap:anywhere}
+.watch-seat .face{width:52px;height:52px;object-fit:contain}
+.watch-seat h3 strong{margin-left:auto;white-space:nowrap;color:#7f1846}
+.watch-seat p{display:flex;align-items:center;gap:7px;margin:8px 0;flex-wrap:wrap}
+.watch-seat p>b{font-size:12px;min-width:40px}
+.watch-seat .lc{display:flex;gap:5px;align-items:center;flex-wrap:wrap}
+.watch-seat .lc b{min-width:24px}
+.watch-seat .lc u{text-decoration:none}
+.watch-seat summary{cursor:pointer;font-weight:bold;color:var(--wine);padding-top:8px}
+.watch-seat.won{outline:3px solid #ffd766}
+.watch-note{font-size:13px;color:#ffefcb}
 </style>
 </head>
 <body>
-<header><a href="../" aria-label="ゲームの一覧へ">‹<i>　一覧</i></a><span id="brand">✦ PLAYROOM ✦</span><button data-a="all" id="everyone">全員</button><button data-a="places" aria-label="表示設定、キャラ変更と背景・立ち絵">表示</button><button data-a="music" id="music" aria-label="BGMを選ぶ">♫ BGM</button><button data-a="audio" id="audio">音 OFF</button><button data-a="guide">遊び方</button></header>
+<header><a href="../" aria-label="ゲームの一覧へ">‹<i>　一覧</i></a><button data-a="roommenu" id="roommenu" hidden>部屋</button><span id="brand">✦ PLAYROOM ✦</span><button data-a="all" id="everyone">全員</button><button data-a="places" aria-label="表示設定、キャラ変更と背景・立ち絵">表示</button><button data-a="music" id="music" aria-label="BGMを選ぶ">♫ BGM</button><button data-a="audio" id="audio">音 OFF</button><button data-a="guide">遊び方</button></header>
 <div id="stage" hidden></div><button id="level" data-a="level" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>全体</button>
 <main id="main"></main>
 <div id="shroud" hidden><section id="dialog" role="dialog" aria-modal="true" aria-label="選択画面"></section></div>
@@ -114,8 +134,8 @@ button .ico[data-symbol]{cursor:inherit}
 <p><b>透けた素材</b>　これから届きそうな数です。赤い枠は入りきらない分。<br><b>金の丸の数字</b>　右隣が場のレシピで使える数です。<b>×</b>は使わない素材で、台に残りやすい種類です。<br><b>光るカード</b>　今すぐ調合できます。</p>
 <p>「予想」は、見えている作業台とレシピから計算したものです。「＋？」は相手がこの回に出すカードの分で、公開されるまで分かりません。相手の手札は、あなたが前に渡したカードだけ見られます。</p>
 <h3>友達と遊ぶ</h3>
-<p><b>それぞれのスマホで</b>　タイトル画面の「友達とオンライン」で部屋をつくり、招待リンクか4文字の部屋コードを送ります。2〜5人で遊べて、空いた席にはCPUが入ります。全員が同時に選びます。アルカナと調合は続けて行うので、ほかの人のアルカナを待つことはありません。</p>
-<p>対戦は、部屋をつくった人の画面で進みます。終わるまで、その画面を開いたままにしてください。接続が切れた人の席はCPUが代わり、同じリンクから戻ると続きから遊べます。</p>
+<p><b>それぞれのスマホで</b>　タイトル画面の「友達とオンライン」で部屋をつくり、招待リンクか4文字の部屋コードを送ります。2〜5人で遊べて、空いた席にはCPUが入ります。招待リンクと部屋コードのどちらでも「観戦」を選ぶと、対戦中や満席でも3人まで観戦できます。手札と伏せたカードは見えません。全員が同時に選びます。アルカナと調合は続けて行うので、ほかの人のアルカナを待つことはありません。</p>
+<p>対戦は、部屋をつくった人の画面で進みます。終わるまで、その画面を開いたままにしてください。接続が切れた人の席はCPUが代わり、同じ端末・ブラウザで「戻る」を選ぶと元の席に戻れます。試合中の退出や招待は左上の「部屋」から。部屋主は全員の対戦を一時中断して、同じ端末で再開できます。</p>
 <p><b>1台で</b>　「1台で遊ぶ人数」を選ぶと、1台を順番に回して遊べます。カードを伏せたあとでも、次の人が始める前なら選び直せます。</p>
 <h3>CPUの強さ</h3>
 <p><b>弱い</b>　思いつきで選びます。<br><b>普通</b>　その場で良さそうな手を選びます。<br><b>強い</b>　レシピの使い方を全部調べます。<br><b>超強い</b>　両隣の動きまで読みます。<br><b>最強</b>　この先を何百通りも試してから選びます。</p>
@@ -132,12 +152,12 @@ button .ico[data-symbol]{cursor:inherit}
 <script src="mix.js?v=20261228calm"></script>
 <script src="models.js?v=20261228calm"></script>
 <script src="ai.js?v=20261228calm"></script>
-<script src="room.js?v=20261228calm"></script>
+<script src="room.js?v=20261229watch1"></script>
 <script src="../../assets/https-room.js?v=20261101-relay2"></script>
-<script src="net.js?v=20261228calm"></script>
-<script src="online.js?v=20261228live1"></script>
+<script src="net.js?v=20261229watch1"></script>
+<script src="online.js?v=20261229watch1"></script>
 <script src="se.js?v=20261228calm"></script>
 <script src="sound.js?v=20261228calm"></script>
 <script src="ranking.js?v=20261228cat"></script>
-<script src="witch.js?v=20261228live1"></script>
+<script src="witch.js?v=20261229watch1"></script>
 </body></html>

@@ -11,7 +11,7 @@
    again asks for nothing new: it looks up what the relay still has under its own sign-in and carries on with that. A room that has run
    out cannot be had again, so ours are given three hours instead of three minutes: a phone may well be away for longer than that. */
 const WWNET=(()=>{
- const ALPHA='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',GUESTS=4,LIFE=3*36e5,KEEP='gst.https-auth.',relay=()=>window.PLAYROOM_HTTPS;
+ const ALPHA='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',GUESTS=4,WATCHERS=3,LIFE=3*36e5,KEEP='gst.https-auth.',relay=()=>window.PLAYROOM_HTTPS;
  const token=n=>Array.from(crypto.getRandomValues(new Uint8Array(n)),b=>ALPHA[b%32]).join('');
  const lane=k=>({prefix:'WW'+ALPHA[k]+'R',mark:'witch-table-v1-'+ALPHA[k]+'-',authRole:'ww.host'});
  const cleanCode=s=>String(s||'').normalize('NFKC').toUpperCase().replace(/[^A-Z2-9]/g,'').replace(/[IO]/g,'').slice(0,4);
@@ -50,12 +50,15 @@ const WWNET=(()=>{
  const vacate=l=>l._releaseSeat().then(()=>{if(!l.meta.guestUid){l.disconnected=false;l.lastSeen=Date.now()}});
  async function host(code,again){
   if(!relay())throw {code:'net',detail:'relay missing'};identity('ww.host');
-  const on={},by=new Map(),links=Array.from({length:GUESTS},(_,k)=>relay().makeHost(lane(k)));let shut=false;
+  const on={},by=new Map(),links=Array.from({length:GUESTS+WATCHERS},(_,k)=>relay().makeHost(lane(k)));let shut=false;
   const emit=(e,a,b)=>{if(!shut&&on[e])on[e](a,b)};
-  links.forEach(l=>{
-   patient(l,()=>{if(l.appCid)emit('missed',l.appCid)});
-   l.on('msg',(cid,m)=>{const old=by.get(cid);if(old!==l){if(m.k!=='hello')return;by.set(cid,l);if(old)old.drop(cid)}emit('msg',cid,m)});
-   l.on('leave',cid=>{vacate(l).catch(()=>{});if(by.get(cid)===l){by.delete(cid);emit('leave',cid)}})
+  links.forEach((l,k)=>{
+   patient(l,()=>{if(l.appCid)emit('missed',k>=GUESTS?'watch:'+l.appCid:l.appCid)});
+   l.on('msg',(cid,m)=>{if(!/^[A-Z0-9]{20}$/.test(cid))return;
+    // The transport, not a client flag, determines access. Keep spectators outside the seat ID space.
+    if(k>=GUESTS)cid='watch:'+cid;
+    const old=by.get(cid);if(old!==l){if(m.k!=='hello')return;by.set(cid,l);if(old)old.drop(old.appCid)}emit('msg',cid,m)});
+   l.on('leave',cid=>{if(k>=GUESTS)cid='watch:'+cid;vacate(l).catch(()=>{});if(by.get(cid)===l){by.delete(cid);emit('leave',cid)}})
   });
   const done=await limit(Promise.allSettled(links.map(l=>again?open(l,code):l.host(code))),25000).catch(e=>[{status:'rejected',reason:e}]),bad=done.find(x=>x.status==='rejected');identity('ww.host',true);
   if(bad){links.forEach(l=>again?quiet(l):l.close());if(bad.reason&&bad.reason.detail==='relay-auth')forget('ww.host');throw bad.reason}
@@ -65,27 +68,29 @@ const WWNET=(()=>{
    if(shut)return clearInterval(keeper);
    links.forEach(l=>{
     if(l.mending||l.closed||!l.meta)return;
-    const job=Date.now()>l.meta.expiresAt+3000||l.no>3?async()=>{const cid=l.appCid;try{await open(l,code);l.lost=0}catch(e){if(e&&e.code==='taken'){l.lost=(l.lost||0)+1;if(links.every(l=>l.lost>1))emit('dead')}throw e}if(cid&&!l.meta.guestUid){l.appCid=l.remoteSession=null;l.conns={};if(by.get(cid)===l){by.delete(cid);emit('lost',cid)}}}
+    const job=Date.now()>l.meta.expiresAt+3000||l.no>3?async()=>{const cid=l.appCid&&links.indexOf(l)>=GUESTS?'watch:'+l.appCid:l.appCid;try{await open(l,code);l.lost=0}catch(e){if(e&&e.code==='taken'){l.lost=(l.lost||0)+1;if(links.every(l=>l.lost>1))emit('dead')}throw e}if(cid&&!l.meta.guestUid){l.appCid=l.remoteSession=null;l.conns={};if(by.get(cid)===l){by.delete(cid);emit('lost',cid)}}}
      :l.disconnected&&l.meta.guestUid?()=>vacate(l):null;
     if(job){l.mending=true;job().catch(()=>{}).finally(()=>{l.mending=false})}
    })
   },4000);
-  return {on:(e,f)=>{on[e]=f},send:(cid,m)=>{const l=by.get(cid);if(l)l.send(cid,m)},has:cid=>by.has(cid),
-   drop:cid=>{const l=by.get(cid);by.delete(cid);if(l)l.drop(cid)},close:()=>{shut=true;links.forEach(l=>l.close())},quiet:()=>{shut=true;links.forEach(quiet)}}
+  return {on:(e,f)=>{on[e]=f},send:(cid,m)=>{const l=by.get(cid);if(l)l.send(l.appCid,m)},has:cid=>by.has(cid),
+   drop:cid=>{const l=by.get(cid);by.delete(cid);if(l)l.drop(l.appCid)},close:()=>{shut=true;links.forEach(l=>l.close())},quiet:()=>{shut=true;links.forEach(quiet)}}
  }
 
  let last=0,parted=0;                            // the lane that worked the last time; when the last goodbye was said
- async function join(code){
+ async function join(code,watching=false){
   if(!relay())throw {code:'net',detail:'relay missing'};identity('guest');if(parted+2500>Date.now())await nap(parted+2500-Date.now());
   let error={code:'notfound'};
-  for(const k of [last,...Array.from({length:GUESTS},(_,k)=>k).filter(k=>k!==last)]){
+  const lanes=Array.from({length:watching?WATCHERS:GUESTS},(_,k)=>k+(watching?GUESTS:0));
+  if(lanes.includes(last))lanes.unshift(...lanes.splice(lanes.indexOf(last),1));
+  for(const k of lanes){
    const o=lane(k),l=relay().makeGuest({prefix:o.prefix,mark:o.mark});
    const enter=async()=>{const m=await find(l,code);if(m&&m.guestName&&m.guestUid===l.auth.uid)l.session=m.guestName;l.seq=Date.now();await l.join(code)}; // still ours: go on under the old name
    try{await limit(enter(),20000);identity('guest',true);last=k;l.bound=l.lastSeen;return l}
-   catch(e){l.close();error=e&&e.code?e:{code:'net',detail:String(e&&e.message||e)};if(error.detail==='relay-auth')forget('guest');if(error.code!=='full'){if(k&&k===last&&error.code==='notfound'){last=0;continue}throw error}}
+   catch(e){l.close();error=e&&e.code?e:{code:'net',detail:String(e&&e.message||e)};if(error.detail==='relay-auth')forget('guest');if(error.code!=='full'){if(k===last&&k!==lanes.at(-1)&&error.code==='notfound'){last=0;continue}throw error}}
   }
-  throw error
+  throw watching&&error.code==='full'?{code:'watchfull'}:error
  }
  const part=l=>{parted=Date.now();l.send({k:'bye'});setTimeout(()=>l.close(),500)};
- return {host,join,part,quiet,token,cleanCode,makeCode:()=>token(4),GUESTS}
+ return {host,join,part,quiet,token,cleanCode,makeCode:()=>token(4),GUESTS,WATCHERS}
 })();

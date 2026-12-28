@@ -418,7 +418,7 @@ function dollAt(q,counts){
  const e=edge(r);return {x:p.x+e*(BW/2-dollWidth(r)/2+.03)*p.s,z:p.z-1.66*p.s,h:DOLL*1.02*p.s,tag:2.5*p.s,tx:0,tz:.06*p.s}
 }
 function dress(d){ // the picture for its mood, once the page has it
- if(!DOLL){d.body.visible=false;return}const c=opt.face&&opt.face(d.who,d.mood);if(!c)return;const k=d.who+d.mood+(c.pose||'');d.full=c.pose==='full';d.portrait=!!c.pose;d.body.userData.tap={type:d.portrait?'figure':'name',seat:d.plate.userData.tap.seat,half:d.full?.2:c.pose==='close'?.47:.37};let t=dolls.get(k);if(!t){t=tex(c);dolls.set(k,t)}if(d.body.material.map!==t){d.body.material.map=t;d.body.material.needsUpdate=true}d.body.visible=true
+ if(!DOLL){d.body.visible=false;return}const c=opt.face&&opt.face(d.who,d.mood);if(!c)return;const k=d.who+d.mood+(c.pose||'');d.full=c.pose==='full';d.portrait=!!c.pose;d.plate.userData.tap.type=d.portrait?'figure':'name';d.body.userData.tap={type:d.portrait?'figure':'name',seat:d.plate.userData.tap.seat,half:d.full?.2:c.pose==='close'?.47:.37};let t=dolls.get(k);if(!t){t=tex(c);dolls.set(k,t)}if(d.body.material.map!==t){d.body.material.map=t;d.body.material.needsUpdate=true}d.body.visible=true
 }
 function faces(resize=false){
  seats.forEach(q=>dress(q.doll));
@@ -622,10 +622,22 @@ function cardSymbol(c,uv){
 }
 function hitAt(cx,cy){
  scene.updateMatrixWorld();const b=renderer.domElement.getBoundingClientRect();mouse.set((cx-b.left)/b.width*2-1,1-(cy-b.top)/b.height*2);ray.setFromCamera(mouse,camera);
- const list=[];hand.forEach(h=>list.push(h.g.userData.face));if(chosen<0)coins.forEach(c=>c.m.visible&&list.push(c.m));if(chosen<0)held.forEach(g=>g.userData.tap&&list.push(g.children[2]));if(chosen>=0)seats.forEach(q=>list.push(q.hit));else seats.forEach(q=>{q.cards.forEach(o=>list.push(o.g.userData.face));list.push(q.hit,q.pot.children[0]);list.push(q.doll.plate);if(q.doll.body.visible)list.push(q.doll.body)});
+ const list=[];hand.forEach(h=>list.push(h.g.userData.face));if(chosen<0)coins.forEach(c=>c.m.visible&&list.push(c.m));if(chosen<0)held.forEach(g=>g.userData.tap&&list.push(g.children[2]));seats.forEach(q=>{
+  list.push(q.hit);
+  if(chosen<0){q.cards.forEach(o=>list.push(o.g.userData.face));list.push(q.pot.children[0])}
+  // Preserve the raised card's priority, but leave exposed characters tappable.
+  if(chosen<0||q.doll.portrait){
+   list.push(q.doll.plate);
+   if(q.doll.body.visible)list.push(q.doll.body)
+  }
+ });
  for(const h of ray.intersectObjects(list,false)){
   const tap=h.object.userData.tap;
-  if(tap?.type==='figure'&&h.uv&&Math.abs(h.uv.x-.5)>tap.half)continue;
+  if(tap?.type==='figure'&&h.uv&&Math.abs(h.uv.x-.5)>tap.half){
+   // Give narrow full-length artwork a touch target of at least 44 CSS pixels.
+   const height=seats[tap.seat].doll.body.scale.x*b.height*camera.projectionMatrix.elements[5]/(-2*h.point.clone().applyMatrix4(camera.matrixWorldInverse).z);
+   if(Math.abs(h.uv.x-.5)*height>22)continue
+  }
   if(h.object.userData.tap)return {...h.object.userData.tap,chosen};const g=h.object.parent;
   if(g.userData.tap){
    const symbol=h.object===g.userData.face&&cardSymbol(g.userData.c,h.uv);

@@ -110,11 +110,19 @@ function poseField(sample=false,who=null){
  return `<div class="field guest-poses"><b>${who==null?'ゲストの駒':'構図'}</b><div class="seg">${choices}</div></div>
  <div class="field guest-size"><b>大きさ</b><div class="seg figure-sizes">${resize}</div></div>
  ${sample&&who==null?`
- <p class="pose-hint">「上半身・大」は顔と肩を大きく映します。対戦中は立ち絵をタップして、構図と大きさを選べます。奥の駒は盤面に合わせて縮小します。</p>`:''}`
+ <p class="pose-hint">「上半身・大」は顔と肩を大きく映します。対戦中は自分の立ち絵か名札をタップすると拡大します。奥の駒は盤面に合わせて縮小します。</p>`:''}`
 }
 function figureMenu(who){
  if(!guest(who)||!casting())return;
- modal(`<div class="figure-picker"><div class="pose-title"><strong>${CAST.name(who)}の立ち絵</strong>${btn('close','完了','primary')}</div>${poseField(true,who)}</div>`,false,true);
+ const seat=g?g.ps.findIndex(p=>p.who===who):-1,own=g?seat>=0&&seat===viewer():who===cfg.who[0];
+ const before=portraitSize,expression=seat<0?'normal':mood(seat);
+ // A tap on our piece enlarges it immediately. The display settings never auto-zoom.
+ if(own&&before<225)dispatch('figuresize:'+(before<200?200:225));
+ const undoSize=own&&before!==portraitSize?btn('figuresize:'+before,before+'%に戻す','zoom-back'):'';
+ modal(`<div class="figure-picker">
+  <div class="figure-zoom" data-who="${who}" data-mood="${expression}" style="--ratio:${portraitSize/225}">${CAST.preview(who,expression,figurePose)}</div>
+  <div class="pose-title"><strong>${CAST.name(who)}の立ち絵</strong>${undoSize}${btn('close','完了','primary')}</div>
+  ${poseField(true,who)}${own?'':'<small>奥の駒は盤面に合わせて縮小されます。</small>'}</div>`,false,true);
 }
 const placeField=value=>`${poseField()}<div class="field"><b>背景</b>${btn('places',placeName(value)+'　›','where')}</div>`;
 /* whether what a recipe has made may go into the next recipe, as the printed rules have it. The page starts without that: see plans() in engine.js */
@@ -122,7 +130,9 @@ const chainField=(key,value)=>`<div class="field"><b>できた素材</b><div cla
 const chainNote=value=>value?'次のカードの材料にも使えます。原作のルールです。':'次のカードの材料には使えません（原作では使えます）。';
 function placeMenu(){
  const fixed=isPlace(cfg.field),value=g?here:cfg.field,view=id=>'field/'+id+'-view.webp?v=2';
- modal('<h2>表示設定</h2>'+poseField(true)+'<h3>背景</h3>'+(N||g?'<p class="prompt">自分の画面だけ変わります。</p>':'')
+ const who=g&&!g.mask?g.ps[viewer()]?.who:cfg.who[0];
+ const enlarge=casting()&&guest(who)&&!g?.mask?btn('figuremenu:'+who,CAST.name(who)+'を拡大','full'):'';
+ modal('<h2>表示設定</h2>'+enlarge+poseField(true)+'<h3>背景</h3>'+(N||g?'<p class="prompt">自分の画面だけ変わります。</p>':'')
  +(g?`<div class="field stay"><b>次の対戦では</b><div class="seg">${btn('placestay:0','また変わる',fixed?'':'sel')}${btn('placestay:1','このまま',fixed?'sel':'')}</div></div>`:'')
  +'<div class="placelist">'+(g?'':btn('place:auto','<span class="any">'+PLACES.slice(0,4).map(([id])=>'<i style="background-image:url('+view(id)+')"></i>').join('')+'</span><b>一戦ごとに変わる</b>',fixed?'':'sel'))
  +PLACES.map(([id,t])=>btn('place:'+id,'<img src="'+view(id)+'" alt="" width="320" height="200" loading="lazy"><b>'+t+'</b>',id===value?'sel':'')).join('')+'</div>',true)
@@ -756,10 +766,15 @@ function dispatch(key){
    if(!poseLabels[j])return;
    figurePose=j;stored(poseKey,j===2?'close':j===1)
   }
-  document.querySelectorAll(`button[data-a^="${a}:"]`).forEach(b=>{
+  document.querySelectorAll(`.seg button[data-a^="${a}:"]`).forEach(b=>{
    const on=b.dataset.a===key;b.classList.toggle('sel',on);b.setAttribute('aria-pressed',String(on))
   });
   document.querySelectorAll('.flat-piece').forEach(el=>{el.style.setProperty('--portrait',48*portraitScale()+'px');el.innerHTML=flatPiece(+el.dataset.id,el.dataset.m)});
+  const zoom=document.querySelector('.figure-zoom');
+  if(zoom&&!$('shroud').hidden){
+   zoom.style.setProperty('--ratio',portraitSize/225);
+   if(a==='figure')zoom.innerHTML=CAST.preview(+zoom.dataset.who,zoom.dataset.mood,figurePose)
+  }
   if(table)table.faces(a==='figuresize'||wasClose!==(figurePose===2));
   return
  }
@@ -845,7 +860,11 @@ function dispatch(key){
  if(a==='send'){disarm();closeDialog();return complete()}
  if(a==='gift'){p.gift=j;if(j>=0)power(p,4,j);return advance()}
 }
+// Touch browsers can retarget the click after pointerup has opened the picker.
+let downOnShade=false;
+document.addEventListener('pointerdown',e=>{downOnShade=e.target===$('shroud')},true);
 document.addEventListener('click',e=>{
+ if(e.target===$('shroud')&&!downOnShade&&$('dialog').querySelector('.figure-picker'))return;
  const b=e.target.closest('button[data-a]');
  const mark=e.target.closest('[data-symbol]')||e.target.closest('.board .row,.stockrow,.piece')?.querySelector('[data-symbol]');
  if(mark){

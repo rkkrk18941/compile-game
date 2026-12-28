@@ -20,7 +20,14 @@
 .board .score b:has(.flat-piece){overflow-wrap:anywhere;min-width:0}
 #dialog .pose-hint{font-size:13px;margin:0 0 12px}
 #dialog [data-a^="figuresize:"]{font-variant-numeric:tabular-nums}
-#dialog [data-a^="figure:"] .face{display:block;margin:auto;width:60px;height:60px}
+.guest-poses .seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px}
+.guest-poses .seg button{padding:5px 0;white-space:nowrap;font-size:14px}
+#dialog .guest-poses .face{display:block;margin:0 auto 4px;width:min(100%,68px);height:auto;aspect-ratio:1}
+@media(max-width:540px){
+ .field.guest-poses{display:block;margin:10px 0}
+ .guest-poses .seg{width:100%;margin-top:5px}
+ .guest-poses .seg button{font-size:clamp(12px,3.6vw,14px)}
+}
 #symbolTip{position:fixed;z-index:40;pointer-events:none;display:flex;align-items:center;gap:6px;max-width:calc(100vw - 16px);padding:6px 12px 6px 7px;background:#321534;color:#fff6dd;border:1px solid #ffda94;border-radius:24px;box-shadow:0 3px 12px #17082266;font-size:15px;font-weight:800;line-height:1.25}
 #symbolTip[hidden]{display:none}
 #symbolTip .ico{width:28px;height:28px;background-color:#fff3d5}
@@ -66,7 +73,7 @@ button .ico[data-symbol]{cursor:inherit}
 <h3>卓の見方</h3>
 <p>手前があなたです。左隣が<b>くれる人</b>（あなたに鍋を渡す人）、右隣が<b>あげる人</b>（あなたが鍋を渡す人）です。残りの人は、その間か奥に並びます。どの台も、タップすると近づいて見られます。</p>
 <p><b>素材の名前</b>　作業台の左端の絵をタップすると、調合中でも名前だけを確認できます。カードや予想欄の絵もタップすると名前が出ます。カードや選択ボタンは通常の操作も行います。</p>
-<p><b>ゲストの立ち絵</b>　対戦中は猫猫、ブチャラティ、ラムの立ち絵をタップすると、全身と上半身を切り替えられます。画面上の「表示」では100％から225％までの6段階で大きさを選べます。設定は自分の端末に保存されます。</p>
+<p><b>ゲストの立ち絵</b>　対戦中は猫猫、ブチャラティ、ラムの立ち絵をタップすると、上半身・全身・上半身（大）の順に切り替えられます。画面上の「表示」では100％から225％までの6段階で大きさを選べます。設定は自分の端末に保存されます。</p>
 <p><b>動かして見る</b>　1本指でなぞるとテーブルが回り、2本指で広げると近づきます。近づいた状態では、1本指で見る場所を動かせます。「全体」で元に戻ります。</p>
 <p><b>素材を選ぶ</b>　斜線の枠があるカードをタップすると、画面の下で素材を選べます。使う素材は、作業台やカードの上で光ります。素材の下に字が出るときは、それが<b>取る場所</b>です。「作業台」は自分の台、「魔術書」は使い放題にした素材です。「できた素材」を「材料にも使う」にしているときは、「50の上」のように、カードの上からも取れます。「⇄」が付いていれば、押して変えられます。</p>
 <p><b>変える・取り消す</b>　使ったカードか、下に並ぶ「使った素材」をタップすると、材料を変えたり、取り消したりできます。なくなった素材をほかのレシピが使っていたときは、作業台から取り直します。足りなければ、そのレシピも取り消します。</p>
@@ -75,7 +82,7 @@ button .ico[data-symbol]{cursor:inherit}
 <p><b>場のカードを見る</b>　レシピを選んでいるときや待っているときに、場にある自分のカードをタップすると、大きく見られます。</p>
 <p><b>ラウンドの終わり</b>　全員が渡すと鍋が回り、結果が出て、そのまま次のラウンドへ進みます。画面をタップすると早送りできます。何勝先取の対戦では、全員の勝数がいつも画面の上に出ています。</p>
 <p><b>順位</b>　1戦終わるたびに、ここまでの順位が出ます。指定の勝数に届くと最終順位です。勝った数が多い人が上です。勝ち数が同じ人どうしは、勝利点を渡した回数が少ない人が上になります。数えるのは、5点以上を渡して、その相手が勝ったときです。渡した点が4点以下のときや、5点以上でも、ほかの人がもっと多く渡してそちらの相手が勝ったときは数えません。それでも同じなら、同じ順位です。タイトル画面の「通算ランキング」も、同じ決め方です。</p>
-<p><b>立ち絵</b>　「表示」からゲストの駒を上半身と全身で切り替えられます。選んだ表示はこの端末に保存されます。</p>
+<p><b>立ち絵</b>　「表示」からゲストの駒を「上半身」「全身」「上半身・大」から選べます。選んだ表示はこの端末に保存されます。</p>
 <p><b>背景</b>　12種類あり、はじめは一戦ごとに変わります。画面の上の「表示」を押すと、対戦中でもいつでも変えられます。変わるのは自分の画面だけです。「このまま」を選ぶと、次の対戦からも同じ背景になります。</p>
 <p><b>キャラ</b>　タイトル画面で「あり」にすると、席に魔女が座ります。台がパンクしそうだと焦り、素材がスカスカだと眠くなり、得点すると喜びます。対戦が終わると、勝者の席に対応する勝利ムービーが流れます。結果画面からもう一度見られます。</p>
 <p><b>透けた素材</b>　これから届きそうな数です。赤い枠は入りきらない分。<br><b>金の丸の数字</b>　右隣が場のレシピで使える数です。<b>×</b>は使わない素材で、台に残りやすい種類です。<br><b>光るカード</b>　今すぐ調合できます。</p>
@@ -94,7 +101,7 @@ button .ico[data-symbol]{cursor:inherit}
 <a href="https://whatsericplaying.com/2021/11/29/whirling-witchcraft/" target="_blank" rel="noopener">参照したレシピの写真（英語）↗</a><br>
 <a href="https://tsuru-boardgame.com/whirling-witchcraft-kosatsu/" target="_blank" rel="noopener">参照した魔女カードの紹介 ↗</a></template>
 <script src="chara/chara.js?v=20261228ram3"></script>
-<script src="cast.js?v=20261228ram3"></script>
+<script src="cast.js?v=20261228close1"></script>
 <script src="engine.js?v=20261228calm"></script>
 <script src="mix.js?v=20261228calm"></script>
 <script src="models.js?v=20261228calm"></script>
@@ -106,5 +113,5 @@ button .ico[data-symbol]{cursor:inherit}
 <script src="se.js?v=20261228calm"></script>
 <script src="sound.js?v=20261228calm"></script>
 <script src="ranking.js?v=20261228cat"></script>
-<script src="witch.js?v=20261228ram3"></script>
+<script src="witch.js?v=20261228close1"></script>
 </body></html>

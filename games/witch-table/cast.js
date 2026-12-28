@@ -70,39 +70,47 @@ const WWCAST=(()=>{
   const i=await sheets.get(k),n=Math.max(0,MOODS.indexOf(m));
   const tile={x:(n%2)/2,y:Math.floor(n/2)/2,w:.5,h:.5};
   const bust={...tile,x:tile.x+.0625,w:.375,h:.1875};
-  return [draw(i,bust),draw(i,tile)]
+  // Square crop from the original sheet. Leave the hair and shoulders in frame.
+  const side=k===12?184:168;
+  const close={x:tile.x+.25-side/(2*i.naturalWidth),y:tile.y,w:side/i.naturalWidth,h:side/i.naturalHeight};
+  return [draw(i,bust),draw(i,tile),draw(i,close)]
  }
  function load(k,m){
   const id=k+':'+m;
   if(!wait.has(id))wait.set(id,(async()=>{
-   let canvas,full;
-   if(entry(k).stand)try{[canvas,full]=await poses(k,m)}catch(e){console.warn(e.message)}
+   let canvas,full,close;
+   if(entry(k).stand)try{[canvas,full,close]=await poses(k,m)}catch(e){console.warn(e.message)}
    if(!canvas){
    let i=null,f={x:0,y:0,w:1,h:1};const u=own(k,m);if(u)try{[i,f]=await Promise.all([img(u),frame(k)])}catch(e){console.warn(String(e.message||e))}
    if(!i){i=await img(stand(k,m));f={x:0,y:0,w:1,h:1}}
    canvas=draw(i,f)
    }
    const urlOf=async c=>{const b=await new Promise(ok=>c.toBlob(ok));return b?URL.createObjectURL(b):c.toDataURL()};
-   const r={canvas,full,url:await urlOf(canvas),long:full?await urlOf(full):null};ready.set(id,r);
+   const [url,long,near]=await Promise.all([canvas,full,close].map(c=>c&&urlOf(c)));
+   const r={canvas,full,close,url,long,near};ready.set(id,r);
+   if(near)document.querySelectorAll(`img[data-near="${id}"]`).forEach(e=>{e.src=near});
    if(r.long)document.querySelectorAll(`img[data-long="${id}"]`).forEach(e=>{e.src=r.long});
    document.querySelectorAll(`img[data-face="${id}"]`).forEach(e=>{e.src=r.url});ears.forEach(g=>g(k,m,canvas));return r
   })().catch(()=>null));
   return wait.get(id)
  }
  const tag=(k,m='normal',cls='')=>{const id=k+':'+m,r=ready.get(id);if(!r)load(k,m);return `<img class="face ${cls}" data-face="${id}" src="${r?r.url:BLANK}" alt="" draggable="false">`};
- const preview=(k,m='normal')=>{
+ const preview=(k,m='normal',pose=1)=>{
+  if(pose===0)return tag(k,m);
+  const source=pose===2?'near':'long';
   const id=k+':'+m,r=ready.get(id);if(!r)load(k,m);
-  return `<img class="face" data-long="${id}" src="${r?.long||BLANK}" alt="" draggable="false">`
+  return `<img class="face" data-${source}="${id}" src="${r?.[source]||r?.url||BLANK}" alt="" draggable="false">`
  };
  // A fine parchment edge keeps small playing pieces legible against the dark tabletop.
  // Keep the gallery, selector and victory art at their original resolution.
- const canvas=(k,m,standing=false)=>{
+ const canvas=(k,m,pose=0)=>{
   const r=ready.get(k+':'+m);
   if(!r){load(k,m);return null}
-  const long=standing&&r.full,source=long||r.canvas,key=long?'standing':'piece';
+  const source=(pose===2?r.close:pose?r.full:null)||r.canvas;
+  const key=source===r.close?'detail':source===r.full?'standing':'piece';
   if(!r[key]){
    const c=document.createElement('canvas'),x=c.getContext('2d'),edge=r.full?4:6;
-   c.pose=r.full?(long?'full':'bust'):'';
+   c.pose=r.full?(pose===2?'close':pose?'full':'bust'):'';
    c.width=c.height=SIZE;
    const stamp=(dx,dy)=>x.drawImage(source,edge+dx,edge+dy,SIZE-2*edge,SIZE-2*edge);
    for(let n=0;n<12;n++){const a=n*Math.PI/6;stamp((edge-1)*Math.cos(a),(edge-1)*Math.sin(a))}

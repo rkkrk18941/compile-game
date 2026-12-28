@@ -228,7 +228,12 @@ const edge=r=>r===n-1?-1:1;                      // on which side of the recipes
 const localGuest=r=>!r&&DOLL&&snap&&opt.guest?.(snap.seats[me]?.who);
 const guestScale=()=>opt.portraitScale?.()||1;
 const extraSpace=r=>localGuest(r)?Math.max(0,guestScale()-1.45):0;
-const dollWidth=r=>DOLL+1.5*extraSpace(r);
+function dollWidth(r){
+ const base=DOLL+1.5*extraSpace(r);
+ if(!localGuest(r)||!opt.closeUp?.())return base;
+ // Broader shoulders need more lateral clearance. Keep the space for the recipes on the left.
+ return Math.max(base,DOLL*1.02*guestScale());
+}
 function cardRow(r,m){ // width of a card, cards per row, rows, for m recipes in play
  if(!DOLL){const l=m>5?2:1,per=l>1?Math.ceil(m/2):Math.max(m,3),w=Math.min(l>1?1.22:m>4?1.2:m>3?1.45-.12*short:r===0?1.6-.18*short:1.8-.25*short,(BW-.05)/per-.07);return {w,h:w*CR,lines:l,per}}
  const lines=m>4?2:1,per=lines>1?Math.ceil(m/2):Math.max(m,3),w=Math.min(m>3?1.2:r===0?1.5-.1*short:1.72-.2*short,(BW-dollWidth(r)-.05)/per-.07);return {w,h:w*CR,lines,per}
@@ -413,7 +418,7 @@ function dollAt(q,counts){
  const e=edge(r);return {x:p.x+e*(BW/2-dollWidth(r)/2+.03)*p.s,z:p.z-1.66*p.s,h:DOLL*1.02*p.s,tag:2.5*p.s,tx:0,tz:.06*p.s}
 }
 function dress(d){ // the picture for its mood, once the page has it
- if(!DOLL){d.body.visible=false;return}const c=opt.face&&opt.face(d.who,d.mood);if(!c)return;const k=d.who+d.mood+(c.pose||'');d.full=c.pose==='full';d.portrait=!!c.pose;d.body.userData.tap={type:d.portrait?'figure':'name',seat:d.plate.userData.tap.seat,half:d.full?.2:.37};let t=dolls.get(k);if(!t){t=tex(c);dolls.set(k,t)}if(d.body.material.map!==t){d.body.material.map=t;d.body.material.needsUpdate=true}d.body.visible=true
+ if(!DOLL){d.body.visible=false;return}const c=opt.face&&opt.face(d.who,d.mood);if(!c)return;const k=d.who+d.mood+(c.pose||'');d.full=c.pose==='full';d.portrait=!!c.pose;d.body.userData.tap={type:d.portrait?'figure':'name',seat:d.plate.userData.tap.seat,half:d.full?.2:c.pose==='close'?.47:.37};let t=dolls.get(k);if(!t){t=tex(c);dolls.set(k,t)}if(d.body.material.map!==t){d.body.material.map=t;d.body.material.needsUpdate=true}d.body.visible=true
 }
 function faces(resize=false){
  seats.forEach(q=>dress(q.doll));

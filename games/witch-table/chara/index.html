@@ -67,18 +67,18 @@ summary{cursor:pointer;color:#fff3dc;margin:22px 0 14px}
 @media(max-width:365px){.takes{gap:3px}.takes button{padding:4px 7px;min-width:32px}.takes small{font-size:11px}}
 
 #guests{margin:0 0 16px;width:100%;padding:.65em;background:#ffdf9e;color:#39203a;border:0;border-radius:10px;font-weight:700}
-#covers{grid-template-columns:repeat(20,1fr)}
-#covers button{grid-column:span 4;min-width:0}
-#covers button.guest{grid-column:span 5}
+#covers{grid-template-columns:repeat(15,1fr)}
+#covers button{grid-column:span 3;min-width:0}
 #covers .guest span{border-radius:9px;aspect-ratio:16/9}
 #covers .guest span:after{left:15%;bottom:8%;width:22px;height:22px;font-size:10px;background:#160b2a99}
 #player.wide{box-sizing:border-box;width:min(97vw,1100px)}
 #player.wide #clip{width:100%;height:auto;max-width:100%;aspect-ratio:16/9;max-height:calc(96dvh - 123px);object-fit:contain}
-@media(max-width:590px){#covers button.guest{width:calc(50% - 5px)}#player.wide #spell{font-size:14px}}
+@media(max-width:590px){#player.wide #spell{font-size:14px}}
 
-#covers button.guest{grid-column:span 10;display:flex;align-items:center;justify-content:center;gap:10px;margin:8px auto 0;width:100%;box-sizing:border-box;padding:10px;border:1px solid #ffdda544;background:#ffdda509;border-radius:14px}
+#covers button.guest{grid-column:span 5;display:flex;align-items:center;justify-content:center;gap:10px;margin:8px auto 0;width:100%;box-sizing:border-box;padding:10px;border:1px solid #ffdda544;background:#ffdda509;border-radius:14px}
 #covers .guest span{width:50%;flex:none;margin:0}
 #covers .guest b{font-size:clamp(15px,2.5vw,18px);white-space:nowrap}
+@media(min-width:591px){#covers button.guest{flex-direction:column;gap:8px}#covers .guest span{width:100%}}
 @media(max-width:590px){#covers button.guest{max-width:420px;margin:0 auto;gap:16px}}
 #covers .guest small{font-size:14px}
 </style></head>
@@ -91,7 +91,7 @@ summary{cursor:pointer;color:#fff3dc;margin:22px 0 14px}
 <video id="clip" playsinline controls preload="none"></video><p id="fault" hidden>再生できませんでした。<a href="#">動画を開く</a></p>
 <div id="selector"><button id="prev">‹　前へ</button><button id="again">再生し直す</button><button id="next">次へ　›</button></div></dialog>
 <h1 id="voices">キャラクターとボイス</h1>
-<p>猫猫の「間に合え！」とブチャラティの「ウソの味」を再生できます。魔女5人は、番号で対戦ボイスと勝利ムービーを選べます。</p>
+<p>猫猫の「間に合え！」、ブチャラティの「ウソの味」、ラムの「豚のように」を再生できます。魔女5人は、番号で対戦ボイスと勝利ムービーを選べます。</p>
 <div id="slots"></div>
 <dialog id="zoom" aria-label="肖像画"><form method="dialog"><button aria-label="閉じる">×</button></form><div></div><b></b></dialog>
 <details><summary>画像・動画の登録状況と差し替え方法</summary>
@@ -122,8 +122,8 @@ summary{cursor:pointer;color:#fff3dc;margin:22px 0 14px}
 <button data-copy="ask3">この文をコピー</button>
 <p style="margin:11px 0 0">1人だけ、表情が1枚だけでも入れられます。足りない分は、ふつうの絵か仮の絵で動きます。</p></section>
 </details></main>
-<script src="chara.js?v=20261228restore2"></script>
-<script src="../cast.js?v=20261228cat"></script>
+<script src="chara.js?v=20261228ram3"></script>
+<script src="../cast.js?v=20261228ram3"></script>
 <script>
 'use strict';
 const COLOR=['青緑','赤紫','緑','オレンジ','紫'],LABEL={normal:['ふつう',''],panic:['焦り','パンクしそう'],sleepy:['眠い','スカスカ'],happy:['勝ち','得点・勝利']};

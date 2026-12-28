@@ -224,11 +224,16 @@ function newSeat(i,tone){
 const rel=i=>(i-me+n)%n;
 let DOLL=opt.cast?1.62:0,STRIP=DOLL?0:.6;         // the room of the character beside the recipes, in units of the seat. Without characters the name gets a strip behind the bench.
 const edge=r=>r===n-1?-1:1;                      // on which side of the recipes: outside for the neighbours, right for the person at this screen
+// Keep the old footprint through 145%. Only the local guest needs extra room.
+const localGuest=r=>!r&&DOLL&&snap&&opt.guest?.(snap.seats[me]?.who);
+const guestScale=()=>opt.portraitScale?.()||1;
+const extraSpace=r=>localGuest(r)?Math.max(0,guestScale()-1.45):0;
+const dollWidth=r=>DOLL+1.5*extraSpace(r);
 function cardRow(r,m){ // width of a card, cards per row, rows, for m recipes in play
  if(!DOLL){const l=m>5?2:1,per=l>1?Math.ceil(m/2):Math.max(m,3),w=Math.min(l>1?1.22:m>4?1.2:m>3?1.45-.12*short:r===0?1.6-.18*short:1.8-.25*short,(BW-.05)/per-.07);return {w,h:w*CR,lines:l,per}}
- const lines=m>4?2:1,per=lines>1?Math.ceil(m/2):Math.max(m,3),w=Math.min(m>3?1.2:r===0?1.5-.1*short:1.72-.2*short,(BW-DOLL-.05)/per-.07);return {w,h:w*CR,lines,per}
+ const lines=m>4?2:1,per=lines>1?Math.ceil(m/2):Math.max(m,3),w=Math.min(m>3?1.2:r===0?1.5-.1*short:1.72-.2*short,(BW-dollWidth(r)-.05)/per-.07);return {w,h:w*CR,lines,per}
 }
-function depth(r,m){const c=cardRow(r,m),tall=!r&&snap&&opt.guest?.(snap.seats[me]?.who);return Math.max(DOLL?1.66+DOLL*1.02*(tall?1.45:1)/.9:3.1,1.62+STRIP+c.lines*(c.h+.1))} // from the middle of the bench to behind the recipes and the character
+function depth(r,m){const c=cardRow(r,m),tall=localGuest(r);return Math.max(DOLL?1.66+DOLL*1.02*(tall?Math.max(1.45,guestScale()):1)/.9:3.1,1.62+STRIP+c.lines*(c.h+.1))} // from the middle of the bench to behind the recipes and the character
 /* Where a seat's bench stands. Everybody is always in the picture: the person at this screen in front, the two neighbours next to
    each other, and whoever is left between them or, where there is no room for that, in a row of their own right behind them. */
 const lane=counts=>depth(0,counts[me])+1.32-.32*short+(trio()?.18*(1-short):0);  // how far away the line is on which the cauldrons stand
@@ -265,7 +270,7 @@ function cardAt(p,r,j,m){
   return {...at(p,BW/2+.17+(j-b*per+.5)*(w+.08),.03,l?(b-.5)*(w*CR+.08):0),w:w*p.s,yaw:0,turn:1}
  }
  if(p.zone){const w=Math.min(1.3,p.zone/m-.08);return {...at(p,BW/2-p.zone/2+(j-(m-1)/2)*(w+.08),.03,-(1.6+w*CR/2)),w:w*p.s,yaw:0,turn:1}}
- const c=cardRow(r,m),line=c.lines>1?Math.floor(j/c.per):0,k=j-line*c.per,here=c.lines>1?(line?m-c.per:c.per):m;return {...at(p,(k-(here-1)/2)*(c.w+.07)-edge(r)*DOLL/2,.03,-(1.6+STRIP+c.h/2+line*(c.h+.1))),w:c.w*p.s,yaw:0,turn:1}}
+ const c=cardRow(r,m),line=c.lines>1?Math.floor(j/c.per):0,k=j-line*c.per,here=c.lines>1?(line?m-c.per:c.per):m;return {...at(p,(k-(here-1)/2)*(c.w+.07)-edge(r)*dollWidth(r)/2,.03,-(1.6+STRIP+c.h/2+line*(c.h+.1))),w:c.w*p.s,yaw:0,turn:1}}
 
 /* own arcana icons: three coins, lit when one more icon sets them off */
 const coins=[0,1,2].map(i=>{const k=cv(160,160),t=tex(k),m=new T.Mesh(new T.CylinderGeometry(.44,.47,.1,40),[brass,new T.MeshStandardMaterial({map:t,roughness:.5,emissiveMap:t,emissive:'#ffffff',emissiveIntensity:.25}),brass]);m.rotation.y=Math.PI/2;m.castShadow=m.receiveShadow=true;m.visible=false;m.userData.tap={type:'coin',i};scene.add(m);return {m,k,x:k.getContext('2d'),t,v:-1}});
@@ -405,12 +410,16 @@ function dollAt(q,counts){
  const r=rel(q.i),p=q.place;
  if(p.side||p.zone){const a=across(counts),x=a.x+(n-2-r)*a.cell+a.col/2;return {x,z:a.front-a.dz,h:a.doll,tag:a.tag,tx:a.above?.56:0,tz:a.dz-a.tz}}
  if(!DOLL)return {x:p.x,z:p.z-(1.5+STRIP/2)*p.s,h:.01,tag:(r?3.3:2.9)*p.s,tx:0,tz:0};
- const e=edge(r);return {x:p.x+e*(BW/2-DOLL/2+.03)*p.s,z:p.z-1.66*p.s,h:DOLL*1.02*p.s,tag:2.5*p.s,tx:0,tz:.06*p.s}
+ const e=edge(r);return {x:p.x+e*(BW/2-dollWidth(r)/2+.03)*p.s,z:p.z-1.66*p.s,h:DOLL*1.02*p.s,tag:2.5*p.s,tx:0,tz:.06*p.s}
 }
 function dress(d){ // the picture for its mood, once the page has it
  if(!DOLL){d.body.visible=false;return}const c=opt.face&&opt.face(d.who,d.mood);if(!c)return;const k=d.who+d.mood+(c.pose||'');d.full=c.pose==='full';d.portrait=!!c.pose;d.body.userData.tap={type:d.portrait?'figure':'name',seat:d.plate.userData.tap.seat,half:d.full?.2:.37};let t=dolls.get(k);if(!t){t=tex(c);dolls.set(k,t)}if(d.body.material.map!==t){d.body.material.map=t;d.body.material.needsUpdate=true}d.body.visible=true
 }
-function faces(){seats.forEach(q=>dress(q.doll));wake()}
+function faces(resize=false){
+ seats.forEach(q=>dress(q.doll));
+ if(resize&&localGuest(0)){sync(snap,{instant:true});aim({instant:true})}
+ wake()
+}
 function cast(v){ // show the characters or leave them out
  if(!!v===!!DOLL)return;DOLL=v?1.62:0;STRIP=v?0:.6;rowFor='';if(!snap)return;seats.forEach(q=>{q.doll.mood=''});sync(snap,{instant:true});aim({instant:true})
 }
@@ -433,7 +442,7 @@ function moveDolls(t,dt){
   else if(m==='happy'){y=.13*Math.abs(Math.sin(w*4.6));turn=.05*Math.sin(w*4.6)}else{turn=.018*Math.sin(w*1.3);sy=1+.014*Math.sin(w*2.1)}
   if(d.pop>0){d.pop=Math.max(0,d.pop-dt*2.4);sy*=1+.22*Math.sin(d.pop*9)*d.pop}
   // Grow around the feet. Distant seats share a narrow strip with the turn summary.
-  const scale=d.portrait?Math.min(opt.portraitScale?.()||1,rel(q.i)===0?1.45:1.12):1, height=scale*a.h;
+  const scale=d.portrait?(rel(q.i)===0?guestScale():Math.min(guestScale(),1.12)):1, height=scale*a.h;
   d.body.position.y=.07;d.body.scale.set(height*(2-sy),height*sy,1);d.body.center.set(.5+x,(-y-(d.full?.105:0))/scale);d.body.material.rotation=turn;
   d.fx.forEach((f,j)=>{
    if(!f.visible)return;let u=calm?.5:(w*(m==='sleepy'?.34:m==='panic'?.95:.7)+j/3)%1,ox,oy,z,o=Math.sin(Math.PI*u);

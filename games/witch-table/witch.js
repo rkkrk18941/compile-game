@@ -94,7 +94,7 @@ function movePlace(id){ // during a game
 }
 const poseKey='playroom.ww.full',guest=k=>!!window.WWCHARA[k]?.stand;
 let fullBody=stored(poseKey)===true;
-const sizeKey='playroom.ww.portraitSize',sizes=[100,125,145],savedSize=stored(sizeKey);
+const sizeKey='playroom.ww.portraitSize',sizes=[100,125,145,170,200,225],savedSize=stored(sizeKey);
 let portraitSize=sizes.includes(savedSize)?savedSize:125;
 const portraitScale=()=>portraitSize/100;
 function poseField(sample=false){
@@ -107,7 +107,7 @@ function poseField(sample=false){
  }).join('');
  const resize=sizes.map(n=>`<button type="button" data-a="figuresize:${n}" aria-pressed="${n===portraitSize}" class="${n===portraitSize?'sel':''}">${n}%</button>`).join('');
  return `<div class="field"><b>ゲストの駒</b><div class="seg">${choices}</div></div>
- ${sample?`<div class="field"><b>大きさ</b><div class="seg">${resize}</div></div>
+ ${sample?`<div class="field"><b>大きさ</b><div class="seg figure-sizes">${resize}</div></div>
  <p class="pose-hint">対戦中はゲストの立ち絵をタップしても切り替えられます。奥の駒は盤面に合わせて縮小します。</p>`:''}`
 }
 const placeField=value=>`${poseField()}<div class="field"><b>背景</b>${btn('places',placeName(value)+'　›','where')}</div>`;
@@ -163,7 +163,7 @@ function home(){
  <div class="prompt">${cpus?'<b>CPU '+AI.LEVELS[cfg.level]+'</b>　'+LEVEL_NOTE[cfg.level]+'<br>':''}<b>できた素材</b>　${chainNote(cfg.chain)}<br>${cfg.advanced?'魔女は12種から各自2枚引き、1枚を選びます。':'全員が見習い。1度だけ手札を交換できます。'}</div>
  ${btn('start',(x?'新しく始める':'対戦開始')+'　›　'+cfg.h+'人'+(cpus?' ＋ CPU '+cpus+'人':''),x?'full':'primary full')}
  <div class="fine">${cfg.h>1?'同じ端末で交代します。':''}レシピは原作の60枚です。 ${btn('guide','詳細','text')}</div>`}
- </section></div><footer><nav><a href="${pdf}" target="_blank" rel="noopener">公式説明書 PDF ↗</a><a href="https://tabletopia.com/games/whirling-witchcraft" target="_blank" rel="noopener">Tabletopia ↗</a><a href="chara/?v=20261228restore2">魔女の肖像画・ボイス・勝利ムービー ›</a><a href="stardust.html">星屑のまわし鍋 ›</a></nav>Game by Erik Andersson Sundén　·　Illustration by Weberson Santiago<br>© 2021 Alderac Entertainment Group</footer>`);
+ </section></div><footer><nav><a href="${pdf}" target="_blank" rel="noopener">公式説明書 PDF ↗</a><a href="https://tabletopia.com/games/whirling-witchcraft" target="_blank" rel="noopener">Tabletopia ↗</a><a href="chara/?v=20261228ram3">魔女の肖像画・ボイス・勝利ムービー ›</a><a href="stardust.html">星屑のまわし鍋 ›</a></nav>Game by Erik Andersson Sundén　·　Illustration by Weberson Santiago<br>© 2021 Alderac Entertainment Group</footer>`);
  wantTable()
 }
 
@@ -316,7 +316,7 @@ function reel(ps,real){return new Promise(done=>{
  guard();
  v.onplaying=()=>{clearTimeout(timer);s.classList.remove('waiting')};
  v.onwaiting=()=>{s.classList.add('waiting');guard()};
- v.ontimeupdate=()=>{if(v&&v.currentTime>=(meta.wide?5.8:4.18))s.classList.add('reveal')};
+ v.ontimeupdate=()=>{if(v&&v.currentTime>=(meta.revealAt??(meta.wide?5.8:4.18)))s.classList.add('reveal')};
  v.onended=end;v.onerror=standIn;
  const credit=s.querySelector('.credit');
  credit.querySelector('small').textContent=g.series&&WW.finished(g)?'CHAMPION':'VICTORY';
@@ -752,7 +752,7 @@ function dispatch(key){
    const on=b.dataset.a===key;b.classList.toggle('sel',on);b.setAttribute('aria-pressed',String(on))
   });
   document.querySelectorAll('.flat-piece').forEach(el=>{el.style.setProperty('--portrait',48*portraitScale()+'px');el.innerHTML=flatPiece(+el.dataset.id,el.dataset.m)});
-  if(table)table.faces();
+  if(table)table.faces(a==='figuresize');
   return
  }
  if(a==='places')return placeMenu();

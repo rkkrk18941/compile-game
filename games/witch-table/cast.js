@@ -113,7 +113,7 @@ const WWCAST=(()=>{
  };
  const all=ks=>Promise.all(ks.flatMap(k=>MOODS.map(m=>load(k,m))));
  // Display order is independent of saved seat and ranking IDs.
- const order=Array.from({length:Math.max(5,list.length)},(_,k)=>k).filter(k=>k<5||list[k]);
+ const order=Array.from({length:Math.max(5,list.length)},(_,k)=>k).filter(k=>k<5||list[k]).sort((a,b)=>(list[a]?.displayOrder??a)-(list[b]?.displayOrder??b));
  const count=order.length;
  return {MOODS,order,count,name,movie,nextMovie,speech,voice,drawTake,own,load,tag,preview,canvas,all,listen:f=>ears.add(f)}
 })();

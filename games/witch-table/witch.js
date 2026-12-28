@@ -106,9 +106,9 @@ function poseField(sample=false){
   return `<button type="button" data-a="figure:${j}" aria-pressed="${j===+fullBody}" class="${j===+fullBody?'sel':''}">${icon}${label}</button>`
  }).join('');
  const resize=sizes.map(n=>`<button type="button" data-a="figuresize:${n}" aria-pressed="${n===portraitSize}" class="${n===portraitSize?'sel':''}">${n}%</button>`).join('');
- return `<div class="field"><b>猫猫の駒</b><div class="seg">${choices}</div></div>
+ return `<div class="field"><b>ゲストの駒</b><div class="seg">${choices}</div></div>
  ${sample?`<div class="field"><b>大きさ</b><div class="seg">${resize}</div></div>
- <p class="pose-hint">対戦中は猫猫をタップしても切り替えられます。奥の駒は盤面に合わせて縮小します。</p>`:''}`
+ <p class="pose-hint">対戦中はゲストの立ち絵をタップしても切り替えられます。奥の駒は盤面に合わせて縮小します。</p>`:''}`
 }
 const placeField=value=>`${poseField()}<div class="field"><b>背景</b>${btn('places',placeName(value)+'　›','where')}</div>`;
 /* whether what a recipe has made may go into the next recipe, as the printed rules have it. The page starts without that: see plans() in engine.js */
@@ -163,7 +163,7 @@ function home(){
  <div class="prompt">${cpus?'<b>CPU '+AI.LEVELS[cfg.level]+'</b>　'+LEVEL_NOTE[cfg.level]+'<br>':''}<b>できた素材</b>　${chainNote(cfg.chain)}<br>${cfg.advanced?'魔女は12種から各自2枚引き、1枚を選びます。':'全員が見習い。1度だけ手札を交換できます。'}</div>
  ${btn('start',(x?'新しく始める':'対戦開始')+'　›　'+cfg.h+'人'+(cpus?' ＋ CPU '+cpus+'人':''),x?'full':'primary full')}
  <div class="fine">${cfg.h>1?'同じ端末で交代します。':''}レシピは原作の60枚です。 ${btn('guide','詳細','text')}</div>`}
- </section></div><footer><nav><a href="${pdf}" target="_blank" rel="noopener">公式説明書 PDF ↗</a><a href="https://tabletopia.com/games/whirling-witchcraft" target="_blank" rel="noopener">Tabletopia ↗</a><a href="chara/?v=20261228cat">魔女の肖像画・ボイス・勝利ムービー ›</a><a href="stardust.html">星屑のまわし鍋 ›</a></nav>Game by Erik Andersson Sundén　·　Illustration by Weberson Santiago<br>© 2021 Alderac Entertainment Group</footer>`);
+ </section></div><footer><nav><a href="${pdf}" target="_blank" rel="noopener">公式説明書 PDF ↗</a><a href="https://tabletopia.com/games/whirling-witchcraft" target="_blank" rel="noopener">Tabletopia ↗</a><a href="chara/?v=20261228zip">魔女の肖像画・ボイス・勝利ムービー ›</a><a href="stardust.html">星屑のまわし鍋 ›</a></nav>Game by Erik Andersson Sundén　·　Illustration by Weberson Santiago<br>© 2021 Alderac Entertainment Group</footer>`);
  wantTable()
 }
 
@@ -634,7 +634,7 @@ function flatPiece(k,m){
  return fullBody?CAST.preview(k,m):CAST.tag(k,m)
 }
 function board(p,compact=false,mark=null){
- const icon=casting()&&guest(p.who)&&flat?`<button type="button" class="flat-piece" style="--portrait:${48*portraitScale()}px" data-a="figureflip" aria-label="猫猫の全身・上半身を切り替え" data-id="${p.who}" data-m="${mood(g.ps.indexOf(p))}">${flatPiece(p.who,mood(g.ps.indexOf(p)))}</button>`:face(p);
+ const icon=casting()&&guest(p.who)&&flat?`<button type="button" class="flat-piece" style="--portrait:${48*portraitScale()}px" data-a="figureflip" aria-label="${CAST.name(p.who)}の全身・上半身を切り替え" data-id="${p.who}" data-m="${mood(g.ps.indexOf(p))}">${flatPiece(p.who,mood(g.ps.indexOf(p)))}</button>`:face(p);
  return `<div class="board ${compact?'mini':''}"><div class="score"><b>${icon}${p.name}</b><span class="circle">✧ ${sum(p.circle)} / 5</span></div>
  ${all.map(i=>`<div class="row">${sym(i)}<span class="cubes col${i}">${stockSlots(i,p.s[i],mark?mark[i]:0)}</span><b>${p.s[i]}<small>/${cap[i]}</small></b></div>`).join('')}</div>`
 }
@@ -741,7 +741,7 @@ function dispatch(key){
  if(a==='showcast'){cfg.cast=!!j;if(!j)WWMusic.quiet();return home()}
  if(a==='pickcast')WWMusic.speak(t,'select');
  if(a==='figureflip'){
-  dispatch('figure:'+Number(!fullBody));notice('猫猫　'+(fullBody?'全身':'上半身')+'　'+portraitSize+'%');return
+  dispatch('figure:'+Number(!fullBody));notice('立ち絵　'+(fullBody?'全身':'上半身')+'　'+portraitSize+'%');return
  }
  if(a==='figure'||a==='figuresize'){
   if(a==='figuresize'){

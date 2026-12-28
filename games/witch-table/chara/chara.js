@@ -31,3 +31,12 @@ window.WWCHARA[9]={
  stand:catPath+'-stand.webp?v=20261228stand4',
  cover:catPath+'.webp?v=20261228score2',movie:catPath+'.mp4?v=20261228score2'
 };
+
+const brunoPath='encore/bruno';
+window.WWCHARA[12]={
+ name:'ブチャラティ',wide:true,lines:{},spell:'ウソの味',
+ normal:brunoPath+'-normal.webp',panic:brunoPath+'-panic.webp',
+ sleepy:brunoPath+'-sleepy.webp',happy:brunoPath+'-happy.webp',
+ stand:brunoPath+'-stand.webp?v=20261228zip',
+ cover:brunoPath+'.webp?v=20261228zip',movie:brunoPath+'.mp4?v=20261228zip'
+};

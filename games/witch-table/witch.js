@@ -11,7 +11,8 @@ let g=null,cfg={goal:1,n:4,h:1,advanced:false,level:2,names:[],who:[0,1,2,3,4]},
 try{const c=JSON.parse(localStorage.getItem(cfgKey));if(c&&c.n>1&&c.n<6&&c.h>0&&c.h<=c.n)cfg={...cfg,...c,level:Math.min(5,Math.max(1,c.level||2))}}catch{}
 /* the characters stay out of the way unless the title screen has been told to show them */
 cfg.goal=WW.seriesGoal(cfg.goal);
-const casting=()=>!!cfg.cast;
+const withFriends=()=>!!N||!!cfg.mode;
+const casting=()=>withFriends()?(cfg.onlineCast??cfg.cast??true):!!cfg.cast;
 const clean=s=>String(s||'').replace(/[<>&"'`\\]/g,'').trim().slice(0,8);
 cfg.names=(Array.isArray(cfg.names)?cfg.names:[]).map(clean);if(!Array.isArray(cfg.who)||cfg.who.length!==5||new Set(cfg.who).size!==5)cfg.who=[0,1,2,3,4];
 // Keep valid seats when loading an older selection.
@@ -98,29 +99,32 @@ let figurePose=savedPose==='close'?2:Number(savedPose===true);
 const sizeKey='playroom.ww.portraitSize',sizes=[100,125,145,170,200,225],savedSize=stored(sizeKey);
 let portraitSize=sizes.includes(savedSize)?savedSize:125;
 const portraitScale=()=>portraitSize/100;
+const myCharacter=()=>g&&!g.mask?g.ps[viewer()]?.who:N?.people?.[N.me]?.who??cfg.who[0];
+const scalable=k=>guest(k)||(withFriends()&&CAST.order.includes(k));
+const portraitPose=k=>guest(k)?figurePose:0;
 function poseField(sample=false,who=null){
  if(!casting())return '';
- const k=who??(g?g.ps.map(p=>p.who):cfg.who).find(guest)??CAST.order.find(guest);
+ const k=who??(scalable(myCharacter())?myCharacter():(g?g.ps.map(p=>p.who):cfg.who).find(guest)??CAST.order.find(guest));
  if(k==null)return '';
- const choices=poseLabels.map((label,j)=>{
+ const choices=guest(k)?poseLabels.map((label,j)=>{
   const icon=sample?CAST.preview(k,'normal',j):'';
   return `<button type="button" data-a="figure:${j}" aria-pressed="${j===figurePose}" class="${j===figurePose?'sel':''}">${icon}${label}</button>`
- }).join('');
+ }).join(''):'';
  const resize=sizes.map(n=>`<button type="button" data-a="figuresize:${n}" aria-pressed="${n===portraitSize}" class="${n===portraitSize?'sel':''}">${n}%</button>`).join('');
- return `<div class="field guest-poses"><b>${who==null?'ゲストの駒':'構図'}</b><div class="seg">${choices}</div></div>
+ return `${choices?`<div class="field guest-poses"><b>${who==null&&!withFriends()?'ゲストの駒':'構図'}</b><div class="seg">${choices}</div></div>`:''}
  <div class="field guest-size"><b>大きさ</b><div class="seg figure-sizes">${resize}</div></div>
  ${sample&&who==null?`
- <p class="pose-hint">「上半身・大」は顔と肩を大きく映します。対戦中は自分の立ち絵か名札をタップすると拡大します。奥の駒は盤面に合わせて縮小します。</p>`:''}`
+ <p class="pose-hint">${choices?'「上半身・大」は顔と肩を大きく映します。':''}対戦中は自分の立ち絵か名札をタップすると拡大します。奥の駒は盤面に合わせて縮小します。</p>`:''}`
 }
 function figureMenu(who){
- if(!guest(who)||!casting())return;
- const seat=g?g.ps.findIndex(p=>p.who===who):-1,own=g?seat>=0&&seat===viewer():who===cfg.who[0];
+ if(!scalable(who)||!casting())return;
+ const seat=g?g.ps.findIndex(p=>p.who===who):-1,own=who===myCharacter();
  const before=portraitSize,expression=seat<0?'normal':mood(seat);
  // A tap on our piece enlarges it immediately. The display settings never auto-zoom.
  if(own&&before<225)dispatch('figuresize:'+(before<200?200:225));
  const undoSize=own&&before!==portraitSize?btn('figuresize:'+before,before+'%に戻す','zoom-back'):'';
  modal(`<div class="figure-picker">
-  <div class="figure-zoom" data-who="${who}" data-mood="${expression}" style="--ratio:${portraitSize/225}">${CAST.preview(who,expression,figurePose)}</div>
+  <div class="figure-zoom" data-who="${who}" data-mood="${expression}" style="--ratio:${portraitSize/225}">${CAST.preview(who,expression,portraitPose(who))}</div>
   <div class="pose-title"><strong>${CAST.name(who)}の立ち絵</strong>${undoSize}${btn('close','完了','primary')}</div>
   ${poseField(true,who)}${own?'':'<small>奥の駒は盤面に合わせて縮小されます。</small>'}</div>`,false,true);
 }
@@ -130,9 +134,9 @@ const chainField=(key,value)=>`<div class="field"><b>できた素材</b><div cla
 const chainNote=value=>value?'次のカードの材料にも使えます。原作のルールです。':'次のカードの材料には使えません（原作では使えます）。';
 function placeMenu(){
  const fixed=isPlace(cfg.field),value=g?here:cfg.field,view=id=>'field/'+id+'-view.webp?v=2';
- const who=g&&!g.mask?g.ps[viewer()]?.who:cfg.who[0];
- const enlarge=casting()&&guest(who)&&!g?.mask?btn('figuremenu:'+who,CAST.name(who)+'を拡大','full'):'';
- modal('<h2>表示設定</h2>'+enlarge+poseField(true)+'<h3>背景</h3>'+(N||g?'<p class="prompt">自分の画面だけ変わります。</p>':'')
+ const who=myCharacter();
+ const enlarge=casting()&&scalable(who)&&!g?.mask?btn('figuremenu:'+who,CAST.name(who)+'を拡大','full'):'';
+ modal('<h2>表示設定</h2>'+(withFriends()?friendDisplay():'')+enlarge+poseField(true)+'<h3>背景</h3>'+(N||g?'<p class="prompt">自分の画面だけ変わります。</p>':'')
  +(g?`<div class="field stay"><b>次の対戦では</b><div class="seg">${btn('placestay:0','また変わる',fixed?'':'sel')}${btn('placestay:1','このまま',fixed?'sel':'')}</div></div>`:'')
  +'<div class="placelist">'+(g?'':btn('place:auto','<span class="any">'+PLACES.slice(0,4).map(([id])=>'<i style="background-image:url('+view(id)+')"></i>').join('')+'</span><b>一戦ごとに変わる</b>',fixed?'':'sel'))
  +PLACES.map(([id,t])=>btn('place:'+id,'<img src="'+view(id)+'" alt="" width="320" height="200" loading="lazy"><b>'+t+'</b>',id===value?'sel':'')).join('')+'</div>',true)
@@ -183,6 +187,10 @@ function home(){
  wantTable()
 }
 
+function redrawSetup(){
+ const code=$('roomcode')?.value;
+ home();if(code&&$('roomcode'))$('roomcode').value=code
+}
 function keep(){try{localStorage.setItem(cfgKey,JSON.stringify(cfg))}catch{}}
 document.addEventListener('input',e=>{const i=e.target.dataset&&e.target.dataset.name;if(i!==undefined){cfg.names[+i]=clean(e.target.value);keep()}});
 /* people take their seats: seat i goes to person order[i]. Persons 0 to h-1 are at this device, the others are CPUs; two people with the
@@ -192,13 +200,22 @@ function seatNames(order){
  const people=order.map((_,id)=>{const cpu=id>=g.h,who=cfg.who[id];let t=cpu?casting()&&CAST.name(who)||'CPU '+(++c):cfg.names[id]||(g.h>1?'プレイヤー'+(id+1):'あなた');const t0=t;for(let k=2;used.has(t);k++)t=t0.slice(0,7)+k;used.add(t);return {id,cpu,who,name:t}});
  g.ps.forEach((p,i)=>Object.assign(p,people[order[i]]));shown=g.ps.findIndex(p=>!p.cpu)
 }
-function castMenu(i){modal('<h2>'+(cfg.names[i]||(cfg.h>1?(i+1)+'人目':'あなた'))+'のキャラ</h2><p>台と鍋の色も、キャラに合わせて変わります。</p><div class="castlist">'+CAST.order.map(k=>btn('pickcast:'+i+':'+k,CAST.tag(k,k===cfg.who[i]?'happy':'normal')+(CAST.name(k)?'<small>'+CAST.name(k)+'</small>':''),'c'+k%5+(k===cfg.who[i]?' sel':''))).join('')+'</div>')}
+function rememberCast(i,t){
+ const k=cfg.who.indexOf(t);if(k>=0)cfg.who[k]=cfg.who[i];cfg.who[i]=t;keep()
+}
+function castMenu(i){
+ const inRoom=N?.state==='lobby',current=inRoom?myCharacter():cfg.who[i];
+ const items=CAST.order.map(k=>{
+  const used=inRoom&&N.people.some((p,j)=>j!==N.me&&p.who===k);
+  return btn('pickcast:'+i+':'+k,CAST.tag(k,k===current?'happy':'normal')+'<small>'+CAST.name(k)+'</small>'+(used?'<small>使用中</small>':''),'c'+k%5+(k===current?' sel':''),used)
+ }).join('');
+ modal('<h2>'+(cfg.names[i]||(cfg.h>1?(i+1)+'人目':'あなた'))+'のキャラ</h2><p>台と鍋の色も、キャラに合わせて変わります。</p><div class="castlist">'+items+'</div>')}
 
 /* ------------------------------------------------------------------ the 3D table, loaded while the title screen is up */
 let table=null,flat=false,loading=null;
 function wantTable(){
  if(table||flat||loading)return loading;
- return loading=import('./scene.js?v='+VER).then(m=>m.createTable($('stage'),{onTap:tapped,onScore:scored,face:(k,m)=>CAST.canvas(k,m,figurePose),closeUp:()=>figurePose===2,portraitScale,guest,cast:casting(),onView:v=>{$('level').hidden=!v},still:window.WW_STILL})).then(t=>{table=t;loading=null;goTo(g?placeFor(g.field):nextPlace(cfg.field))},e=>{console.warn('3D table not available',e);flat=true;loading=null})
+ return loading=import('./scene.js?v='+VER).then(m=>m.createTable($('stage'),{onTap:tapped,onScore:scored,face:(k,m)=>CAST.canvas(k,m,portraitPose(k)),closeUp:()=>!guest(myCharacter())||figurePose===2,portraitScale,guest:scalable,cast:casting(),onView:v=>{$('level').hidden=!v},still:window.WW_STILL})).then(t=>{table=t;loading=null;goTo(g?placeFor(g.field):nextPlace(cfg.field))},e=>{console.warn('3D table not available',e);flat=true;loading=null})
 }
 CAST.listen(()=>{if(table)table.faces()});
 function stage(on){if(on&&table&&!document.body.classList.contains('t3'))window.scrollTo(0,0);document.body.classList.toggle('t3',!!(on&&table));$('stage').hidden=!(on&&table);if(!table)return;if(on)table.start();else{table.stop();table.reset()}}
@@ -577,7 +594,7 @@ function tapped(t){
   // The icon column is safe for inspection, even while choosing ingredients.
   if(t.icon||(look===t.seat&&t.seat!==viewer())||raised!==null||(t.type==='hand'&&t.chosen===t.j))return
  }
- if(t.type==='figure'&&guest(g.ps[t.seat]?.who))return figureMenu(g.ps[t.seat].who);
+ if(t.type==='figure'&&scalable(g.ps[t.seat]?.who))return figureMenu(g.ps[t.seat].who);
  if(raised!==null)return dispatch('lower');
  if(busy){table.skip();if(hasten)hasten();return}
  const v=viewer(),s=g.phase,p=now();
@@ -647,10 +664,10 @@ function render(reset=false){
 
 /* ------------------------------------------------------------------ the flat table, for devices without 3D */
 function flatPiece(k,m){
- return CAST.preview(k,m,figurePose)
+ return CAST.preview(k,m,portraitPose(k))
 }
 function board(p,compact=false,mark=null){
- const icon=casting()&&guest(p.who)&&flat?`<button type="button" class="flat-piece" style="--portrait:${48*portraitScale()}px" data-a="figuremenu:${p.who}" aria-label="${CAST.name(p.who)}の構図と大きさを選ぶ" data-id="${p.who}" data-m="${mood(g.ps.indexOf(p))}">${flatPiece(p.who,mood(g.ps.indexOf(p)))}</button>`:face(p);
+ const icon=casting()&&scalable(p.who)&&flat?`<button type="button" class="flat-piece" style="--portrait:${48*portraitScale()}px" data-a="figuremenu:${p.who}" aria-label="${CAST.name(p.who)}の構図と大きさを選ぶ" data-id="${p.who}" data-m="${mood(g.ps.indexOf(p))}">${flatPiece(p.who,mood(g.ps.indexOf(p)))}</button>`:face(p);
  return `<div class="board ${compact?'mini':''}"><div class="score"><b>${icon}${p.name}</b><span class="circle">✧ ${sum(p.circle)} / 5</span></div>
  ${all.map(i=>`<div class="row">${sym(i)}<span class="cubes col${i}">${stockSlots(i,p.s[i],mark?mark[i]:0)}</span><b>${p.s[i]}<small>/${cap[i]}</small></b></div>`).join('')}</div>`
 }
@@ -754,6 +771,18 @@ function dispatch(key){
  if(a==='goal'){cfg.goal=WW.seriesGoal(j);return home()}
  if(a==='rank')return WWRank.open(x);
  if(a==='music')return WWMusic.open();
+ if(a==='friendcast'){
+  const dialog=!$('shroud').hidden;
+  cfg.onlineCast=!!j;keep();
+  if(!j)WWMusic.quiet();
+  if(g){
+   if(casting())CAST.all(g.ps.map(p=>p.who));
+   if(table)table.cast(casting());
+   if(!busy)render()
+  }else if(N)lobby();else redrawSetup();
+  if(dialog)placeMenu();
+  return
+ }
  if(a==='showcast'){cfg.cast=!!j;if(!j)WWMusic.quiet();return home()}
  if(a==='pickcast')WWMusic.speak(t,'select');
  if(a==='figuremenu')return figureMenu(j);
@@ -795,7 +824,7 @@ function dispatch(key){
  if(a==='mode'){cfg.mode=j;return home()}
  if(a==='level'){cfg.level=j;return home()}
  if(a==='cast')return castMenu(j);
- if(a==='pickcast'){const k=cfg.who.indexOf(t);if(k>=0)cfg.who[k]=cfg.who[j];cfg.who[j]=t;keep();closeDialog();return home()}
+ if(a==='pickcast'){if(cfg.mode)cfg.onlineCast=true;rememberCast(j,t);closeDialog();return redrawSetup()}
  if(a==='skip')return closing&&closing();
  if(a==='loud'){const v=document.querySelector('#show video');if(v){v.muted=!v.muted;document.querySelector('[data-a="loud"]').textContent=v.muted?'音を出す':'消音'}return}
  if(a==='movie')return victory(true);

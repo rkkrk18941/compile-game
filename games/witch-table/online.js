@@ -13,12 +13,17 @@ const address=code=>location.origin+location.pathname+(code?'?room='+code:'');
 const sameTab=v=>{try{if(v===undefined)return sessionStorage.getItem('ww.online');if(v)sessionStorage.setItem('ww.online',v);else sessionStorage.removeItem('ww.online')}catch{}return null};
 
 /* ------------------------------------------------------------------ the way in: a name, then a new room or a friend's */
+function friendDisplay(){
+ return `<div class="field"><b>キャラ表示</b><div class="seg">${['なし','あり'].map((label,i)=>btn('friendcast:'+i,label,+casting()===i?'sel':'')).join('')}</div></div>`
+}
 function friendsBody(){ // the second page of the title screen
  const inv=N===null&&invited(),old=lately();
- return `<div class="people"><div class="person c${cfg.who[0]%5}">${casting()?btn('cast:0',CAST.tag(cfg.who[0])+'<small>変える</small>'):''}<input data-name="0" id="myname" maxlength="8" autocomplete="off" enterkeyhint="done" aria-label="あなたの名前" placeholder="あなたの名前" value="${cfg.names[0]||''}"></div></div>
+ return `<div class="people"><div class="person c${cfg.who[0]%5}">${btn('cast:0',CAST.tag(cfg.who[0])+'<small>変える</small>')}<input data-name="0" id="myname" maxlength="8" autocomplete="off" enterkeyhint="done" aria-label="あなたの名前" placeholder="あなたの名前" value="${cfg.names[0]||''}"></div></div>
+ ${friendDisplay()}
  ${inv?`<p class="lead">部屋 <b class="code">${inv}</b> に招待されています。</p>${btn('joinroom:'+inv,'この部屋に入る　›','primary full')}<div class="or">または</div>${btn('hostroom','自分で部屋をつくる','full')}`
  :`${old?btn('backroom','部屋 '+old.code+' に戻る　›','primary full'):''}${btn('hostroom','部屋をつくる　›',old?'full':'primary full')}<div class="or">友達の部屋に入る</div>
  <div class="joinrow"><input id="roomcode" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go" aria-label="部屋コード" placeholder="部屋コード4文字">${btn('joinroom','入る')}</div>`}
+ ${poseField()}
  <p class="prompt" id="netsay">それぞれのスマホから、2〜5人で遊べます。空いた席にはCPUが入ります。</p>`
 }
 const invited=()=>WWNET.cleanCode(new URLSearchParams(location.search).get('room')).padEnd(4,' ').trim().length===4?WWNET.cleanCode(new URLSearchParams(location.search).get('room')):'';
@@ -57,7 +62,10 @@ function heard(cid,m){ // something from a guest
    else{const p=N.people[i],nm=unique(name,N.people.filter(q=>q!==p).map(q=>q.name));if(p.on&&p.name===nm)return N.hub.send(cid,{...lobbyInfo(),you:i});if(!p.on)notice(nm+'さんが戻りました');p.on=true;p.name=nm}
    return spread()
   }
-  if(m.k==='me'&&i>0){N.people[i].who=freeWho(m.who,N.people.filter((_,j)=>j!==i).map(p=>p.who));return spread()}
+  if(m.k==='me'&&i>0){
+   if(CAST.order.includes(m.who)&&!N.people.some((p,j)=>i!==j&&p.who===m.who))N.people[i].who=m.who;
+   return spread()
+  }
   return
  }
  let s=N.room.seats.findIndex(x=>x.cid===cid);
@@ -141,7 +149,15 @@ function hello(){if(!N||!N.link)return;const q=pair();N.asked=Date.now();N.link.
 function pair(){const l=N.state==='lobby'?N.people:N.shown&&g?g.ps:[],b=N.state==='lobby'?0:N.boss||0;return N.me!==b&&l[b]&&l[N.me]?[l[b].name,l[N.me].name]:null}
 function news(m){ // something from the person who opened the room
  N.heard=Date.now();N.tries=0;if(m.k==='who')return hello(); // the room was opened again and asks who is there
- if(m.k==='lobby'){N.state='lobby';N.me=m.you;Object.assign(N,{people:m.people,n:m.n,advanced:m.advanced,chain:m.chain,goal:WW.seriesGoal(m.goal),level:m.level,no:-1,step:-1,queue:[],shown:false,sent:null,half:null});remember({role:'guest',code:N.code});return lobby()}
+ if(m.k==='lobby'){
+  if(!N.people.length&&m.people[m.you]?.who!==cfg.who[0]){
+   notice('希望のキャラは使用中です。「キャラ変更」から選び直せます')
+  }
+  if(N.requestedWho!=null){
+   if(N.requestedWho!==m.people[m.you]?.who)notice('そのキャラは使用中です。別のキャラを選んでください');
+   N.requestedWho=null
+  }
+  N.state='lobby';N.me=m.you;Object.assign(N,{people:m.people,n:m.n,advanced:m.advanced,chain:m.chain,goal:WW.seriesGoal(m.goal),level:m.level,no:-1,step:-1,queue:[],shown:false,sent:null,half:null});remember({role:'guest',code:N.code});return lobby()}
  if(m.k==='view'){if(N.state!=='game'){N.state='game';remember({role:'guest',code:N.code})}if(m.again){N.sent=N.half=null;N.no=-1}return receive(m.v)}
  if(m.k==='book'){const q=pair(),lack=q?WWRank.merge(m.list,...q):[];if(lack.length)N.link.send({k:'book',list:lack});return}
  if(m.k==='no'){const why=m.why,l=N.link,code=N.code;if(why==='version'&&newer(code))return;forgetRoom();if(l)WWNET.quiet(l);home();cfg.mode=1;home();return netSay(netError({code:why}),true)}
@@ -179,8 +195,9 @@ function lobby(){
  const seg=(a,vs,v)=>vs.map(([k,t,off])=>btn(a+':'+k,t,v===k?'sel':'',off)).join('');
  const page=`<div class="landing inroom"><div class="jacket"><img width="666" height="636" src="jacket.webp" alt="WHIRLING WITCHCRAFT"></div><section class="setup paper room"><small>友達と対戦</small><h1>部屋コード <span class="code">${N.code}</span></h1>
  ${host?btn('invite','招待リンクを送る　›','primary full')+'<p class="prompt">友達がリンクを開いて名前を入れると、ここに並びます。対戦が終わるまで、この画面を開いたままにしてください。</p>':'<p class="prompt">'+N.people[0].name+'さんが始めるのを待っています。</p>'}
- <div class="seats">${N.people.map((p,i)=>`<div class="seatrow c${p.who%5}">${casting()?CAST.tag(p.who):''}<b>${p.name}</b><span>${i===N.me?'あなた':!p.on?'接続待ち':i?'参加中':'部屋をつくった人'}</span>${i===N.me&&casting()?btn('cast:0','変える','small'):host&&i?btn('kick:'+i,'×','small','').replace('data-a','aria-label="'+p.name+'さんを外す" data-a'):''}</div>`).join('')}${Array.from({length:cpus},(_,k)=>`<div class="seatrow empty"><b>空席</b><span>${host?'友達を待つか、CPUが入ります':'友達かCPU'}</span></div>`).join('')}</div>
+ <div class="seats">${N.people.map((p,i)=>`<div class="seatrow c${p.who%5}">${casting()?CAST.tag(p.who):''}<b>${p.name}</b><span>${i===N.me?'あなた':!p.on?'接続待ち':i?'参加中':'部屋をつくった人'}</span>${i===N.me?btn('cast:0','キャラ変更','small'):host&&i?btn('kick:'+i,'×','small','').replace('data-a','aria-label="'+p.name+'さんを外す" data-a'):''}</div>`).join('')}${Array.from({length:cpus},(_,k)=>`<div class="seatrow empty"><b>空席</b><span>${host?'友達を待つか、CPUが入ります':'友達かCPU'}</span></div>`).join('')}</div>
  ${N.n>2?'<p class="prompt">席順はくじで決まり、一戦ごとに変わります。</p>':''}
+ ${friendDisplay()}
  ${placeField(cfg.field)}
  ${host?goalField('roomgoal',N.goal):'<p class="prompt">対戦形式　'+(N.goal>1?N.goal+'勝先取':'1戦完結')+'</p>'}
  ${host?chainField('roomchain',N.chain)+'<p class="prompt note">'+chainNote(N.chain)+'</p>':'<p class="prompt">できた素材　'+(N.chain?'材料にも使う':'渡すだけ')+'。'+chainNote(N.chain)+'</p>'}
@@ -192,7 +209,7 @@ function lobby(){
  if(page!==lobby.page||!document.querySelector('.inroom')){lobby.page=page;main(page)}
 }
 async function invite(){
- const url=address(N.code),text='ワーリング・ウィッチクラフトで遊ぼう！ 部屋コード '+N.code;
+ const url=address(N.code)+'&v='+VER,text='ワーリング・ウィッチクラフトで遊ぼう！ 部屋コード '+N.code;
  if(navigator.share)try{return await navigator.share({title:'ワーリング・ウィッチクラフト',text,url})}catch(e){if(e&&e.name==='AbortError')return}
  try{await navigator.clipboard.writeText(text+'\n'+url);notice('招待リンクをコピーしました')}catch{modal('<h2>招待リンク</h2><p>長押しでコピーして、友達に送ってください。</p><p class="copy">'+url+'</p>')}
 }
@@ -302,7 +319,15 @@ function onlineDo(a,x,j,t){
  if(a==='leaveroom'){confirmBox(N.role==='host'?'部屋を閉じますか':'部屋を出ますか',N.role==='host'?'友達も対戦から抜けます。':N.state==='game'?'あなたの席はCPUが代わります。':'また同じリンクから入れます。','leavenow',N.role==='host'?'閉じる':'出る');return true}
  if(a==='leavenow'){closeDialog();leaveRoom();return true}
  if(a==='menu'){return onlineDo('leaveroom')}
- if(a==='pickcast'){const k=cfg.who.indexOf(t);if(k>=0)cfg.who[k]=cfg.who[0];cfg.who[0]=t;keep();closeDialog();if(N.role==='guest')N.link&&N.link.send({k:'me',who:t});else{N.people[0].who=freeWho(t,N.people.slice(1).map(p=>p.who));spread()}return true}
+ if(a==='pickcast'){
+  if(N.state!=='lobby'||!CAST.order.includes(t))return true;
+  if(N.people.some((p,i)=>i!==N.me&&p.who===t)){castMenu(0);notice('そのキャラは使用中です');return true}
+  if(N.role==='guest'&&(!N.link||N.down)){notice('再接続してから選んでください');return true}
+  cfg.onlineCast=true;rememberCast(0,t);closeDialog();
+  if(N.role==='guest'){N.requestedWho=t;N.link.send({k:'me',who:t})}
+  else{N.people[0].who=t;spread()}
+  return true
+ }
  if(N.role==='host'){
   if(a==='invite'){invite();return true}
   if(a==='roomn'){N.n=Math.max(j,N.people.length);spread();return true}

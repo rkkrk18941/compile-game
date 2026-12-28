@@ -418,7 +418,7 @@ function dollAt(q,counts){
  const e=edge(r);return {x:p.x+e*(BW/2-dollWidth(r)/2+.03)*p.s,z:p.z-1.66*p.s,h:DOLL*1.02*p.s,tag:2.5*p.s,tx:0,tz:.06*p.s}
 }
 function dress(d){ // the picture for its mood, once the page has it
- if(!DOLL){d.body.visible=false;return}const c=opt.face&&opt.face(d.who,d.mood);if(!c)return;const k=d.who+d.mood+(c.pose||'');d.full=c.pose==='full';d.portrait=!!c.pose;d.plate.userData.tap.type=d.portrait?'figure':'name';d.body.userData.tap={type:d.portrait?'figure':'name',seat:d.plate.userData.tap.seat,half:d.full?.2:c.pose==='close'?.47:.37};let t=dolls.get(k);if(!t){t=tex(c);dolls.set(k,t)}if(d.body.material.map!==t){d.body.material.map=t;d.body.material.needsUpdate=true}d.body.visible=true
+ if(!DOLL){d.body.visible=false;d.portrait=false;d.plate.userData.tap.type='name';return}const c=opt.face&&opt.face(d.who,d.mood);if(!c)return;const k=d.who+d.mood+(c.pose||'');d.full=c.pose==='full';d.portrait=!!c.pose||!!opt.guest?.(d.who);d.plate.userData.tap.type=d.portrait?'figure':'name';d.body.userData.tap={type:d.portrait?'figure':'name',seat:d.plate.userData.tap.seat,half:d.full?.2:c.pose==='bust'?.37:.47};let t=dolls.get(k);if(!t){t=tex(c);dolls.set(k,t)}if(d.body.material.map!==t){d.body.material.map=t;d.body.material.needsUpdate=true}d.body.visible=true
 }
 function faces(resize=false){
  seats.forEach(q=>dress(q.doll));

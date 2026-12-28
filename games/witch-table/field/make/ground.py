@@ -1,4 +1,5 @@
 # the grounds of the places: python3 ground.py wood forest lava ice grave tower stars sea sakura candy cloud desert clock
+# They stay quiet: straight joints, wide plain faces, few things. No ripples, no melted shapes, no nets of veins, no swarms of dots or holes, nothing that looks like vermin
 import sys,os,numpy as np,cv2,math
 from noise import *
 import noise,sprites as sp
@@ -30,59 +31,56 @@ def wood():
     for k in range(26):
         X,Y=r.random(2)*n;R=r.uniform(4,17);dx=(x-X+n/2)%n-n/2;dy=(y-Y+n/2)%n-n/2;d=np.sqrt(dx*dx+dy*dy);a=(1-smooth(R*.8,R,d))*.34;c=hexc(['#7a4bb0','#2f8f86','#a8324f','#d9b06a'][k%4]);img=mix(img,img*.55+c*.45,a)
     save(OUT+'atelier.webp',img,80);save(OUT+'atelier-n.webp',normal(blur(H,.8),2.4),80,size=512)
-def forest():
-    seed(21);n=N;r=noise.rng;big=unit(fbm(n,1.5,2.4));mid=fbm(n,5,1.9);fine=fbm(n,30,.7);t=.5*big+.12*mid+.09*fine+.22
-    img=ramp(np.clip(t,0,1),[(0,'#0d1a1c'),(.3,'#16302a'),(.55,'#254a33'),(.8,'#3c6a3a'),(1,'#5d8a45')]);H=big*.5+mid*.10+fine*.05
-    soil=smooth(.15,.75,mid-.4*fine)*smooth(.62,.35,big);img=mix(img,ramp(np.clip(.5+.2*fine,0,1),[(0,'#15100f'),(1,'#46352a')]),soil*.75)
-    S=[sp.leaf(),sp.leaf(w=.26),sp.oak(),sp.clover(3),sp.clover(4),sp.fern(),sp.pebble(r),sp.pebble(r),sp.flower(5),sp.flower(6,'#ffd0f0'),sp.twig(r),sp.twig(r),sp.tuft(r),sp.tuft(r,22)]
-    def put(k,cnt,s0,s1,cols,sh=(2,3,2.2,.5),hv=.55,al=1):
-        for _ in range(cnt):stamp(img,S[k if isinstance(k,int) else k[int(r.integers(len(k)))]],*(r.random(2)*n),r.uniform(0,360),r.uniform(s0,s1),hexc(cols[int(r.integers(len(cols)))])*r.uniform(.75,1.1),al,sh,H,hv)
-    put([12,13],760,.30,.62,['#1d3f2c','#28543a','#336443','#1a3a38','#3f7043'],(1,2,2,.35),.35,.92)
-    put([3,4],330,.13,.24,['#3f7d4c','#4f9455','#357055','#6aa65c'])
-    put(5,64,.42,.75,['#2f6a45','#3b7d4a','#286052'])
-    put([0,1,2],300,.13,.26,['#4a6b36','#6f7d3a','#7a5a34','#8a6a3c','#3f6a40','#5c4632'])
-    put([6,7],70,.09,.25,['#6d7a80','#59656e','#808a84'],(2,3,2.5,.6),.8)
-    put([10,11],26,.5,.95,['#4a3428','#5a4030','#3a2a26'],(2,3,2,.55),.7)
-    put([8,9],44,.10,.16,['#e8f0ff','#cfd8ff','#ffd7ee'],(1,2,2,.4))
-    img*=(.80+.34*unit(fbm(n,1.5,2.2)))[...,None];save(OUT+'forest.webp',img,76);save(OUT+'forest-n.webp',normal(blur(H,1),3.2),78,size=512)
-def lava():
-    seed(31);n=N;r=noise.rng;pts=scatter(n,400,122);w1=fbm(n,2,3.0,hi=30)*17+fbm(n,14,2.4,hi=90)*3;w2=fbm(n,2,3.0,hi=30)*17+fbm(n,14,2.4,hi=90)*3;a,b,i,_=cells(n,pts,w1,w2);e=(b-a)*.5
-    gap=1.3+3.3*unit(fbm(n,3,2.6,hi=30))**2+.55*fbm(n,20,2.0,hi=120);tone=r.uniform(0,1,len(pts))[i];lift=r.uniform(.3,1,len(pts))[i];big=unit(fbm(n,2,2.4));g=fbm(n,8,1.7);f=fbm(n,50,.7);pit=smooth(1.5,2.6,fbm(n,26,1.0))
-    t=np.clip(.30+.20*tone+.12*g+.055*f+.14*big-.18*pit,0,1);img=ramp(t,[(0,'#0c080c'),(.35,'#20161d'),(.65,'#382932'),(1,'#665250')])
-    top=smooth(gap,gap+13,e);H=top*(.55+.45*lift)+g*.05-pit*.12+f*.02
-    img*=(.42+.58*top)[...,None];heat=np.exp(-np.maximum(e-gap,0)/8.);img+=heat[...,None]*np.array([.62,.15,.03])*.55;img+=(np.exp(-np.maximum(e-gap,0)/2.6))[...,None]*np.array([.9,.38,.07])*.55
-    al=smooth(gap-1.6,gap+.6,e);small=np.abs(fbm(n,5,2.0));vein=(1-smooth(.012,.05,small))*smooth(.62,.8,unit(fbm(n,2,2.2)))*(e>gap+3);img=mix(img,np.ones_like(img)*np.array([1,.45,.1]),vein*.75)
-    save(OUT+'lava.webp',img,78,al);save(OUT+'lava-n.webp',normal(blur(H,1),4.2),80,size=512)
-    # what glows underneath
-    m=512;seed(32);p=scatter(m,60,58);d1=fbm(m,2,2.2)*16;d2=fbm(m,2,2.2)*16;a,b,_,_=cells(m,p,d1,d2);c=unit(.55*unit(b-a)+.45*unit(fbm(m,3,2.0)));save(OUT+'lava-flow.webp',ramp(1-c,[(0,'#c22d05'),(.35,'#f0560c'),(.62,'#ff9a1f'),(.85,'#ffd65a'),(1,'#fff6c0')]),80)
-def ice():
-    seed(41);n=N;r=noise.rng;big=unit(fbm(n,1.5,3.2,hi=30));mid=fbm(n,4,2.6,hi=80);t=np.clip(.12+.5*big+.06*mid,0,1);img=ramp(t,[(0,'#071d3a'),(.3,'#0e3459'),(.6,'#1a567f'),(.85,'#3582a6'),(1,'#6fb4cb')])
-    x,y=grid(n);H=np.zeros((n,n),np.float32)
-    for cnt,mind,amp,wid,op,sd in ((13,250,44,2.4,.95,1),(44,132,26,1.35,.62,2),(150,70,14,.8,.34,3)):
-        p=scatter(n,cnt,mind);d1=fbm(n,2,2.9,hi=26)*amp+fbm(n,12,2.4,hi=110)*2.6;d2=fbm(n,2,2.9,hi=26)*amp+fbm(n,12,2.4,hi=110)*2.6;a,b,i,_=cells(n,p,d1,d2);e=(b-a)*.5;keep=smooth(.2,.6,unit(fbm(n,2,3.0,hi=12)));w=wid*(.55+.9*unit(fbm(n,4,2.4,hi=60)));line=np.exp(-(e/w)**2);veil=np.exp(-e/(w*10))*.26;img=mix(img,np.ones_like(img)*hexc('#e9fbff'),np.clip(line*op*keep+veil*op*keep,0,1));H-=line*.5*keep
-        shade=r.uniform(-.05,.05,len(p))[i];img+=shade[...,None]*.8
-    for k in range(34): # bubbles caught in the ice, one above the other
-        X,Y=r.random(2)*n
-        for q in range(int(r.integers(3,9))):
-            X+=r.normal(0,17);Y+=r.normal(0,17);R=r.uniform(2.5,11);dx=(x-X+n/2)%n-n/2;dy=(y-Y+n/2)%n-n/2;d=np.sqrt(dx*dx+dy*dy);m=d<R*1.6
-            a=(1-smooth(R*.86,R,d));rim=np.exp(-((d-R*.88)/(R*.13+.6))**2);v=np.clip(a*.20+rim*.55,0,1)*r.uniform(.45,.9);img=np.where(m[...,None],mix(img,np.ones_like(img)*hexc('#f3feff'),v),img)
-    s=unit(fbm(n,2,3.6,hi=14))*.93+.07*unit(fbm(n,9,2.4,hi=70));snow=smooth(.66,.86,s)*.92;f=fbm(n,60,.5);white=ramp(np.clip(.72+.05*f+.5*(s-.72),0,1),[(0,'#7fa9cc'),(.55,'#c5def0'),(1,'#f7fcff')]);img=mix(img,white,snow*.93);H+=snow*(.35+.8*(s-.6))+f*.012*snow
-    spark=(f>3.05)&(snow>.5);img[spark]=1;save(OUT+'ice.webp',img,80);save(OUT+'ice-n.webp',normal(blur(H,1.4),4.0),80,size=512)
-def grave():
-    seed(51);n=N;r=noise.rng;big=unit(fbm(n,1.5,2.4));mid=fbm(n,6,1.8);fine=fbm(n,36,.7);t=np.clip(.22+.42*big+.10*mid+.07*fine,0,1);img=ramp(t,[(0,'#120c1c'),(.35,'#271b33'),(.65,'#3c2c44'),(1,'#5f4a56')]);H=big*.4+mid*.12+fine*.05
-    S=[sp.tuft(r,15,.95,.6),sp.tuft(r,20,.9,.45),sp.tuft(r,12,.95,.8),sp.maple(),sp.oak(),sp.leaf(),sp.pebble(r),sp.pebble(r),sp.twig(r),sp.twig(r)]
-    def put(k,cnt,s0,s1,cols,sh=(2,3,2.2,.5),hv=.55,al=1,where=None):
-        c=0
-        while c<cnt:
-            p=r.random(2)*n
-            if where is not None and where[int(p[1])%n,int(p[0])%n]<r.random():continue
-            stamp(img,S[k[int(r.integers(len(k)))]],*p,r.uniform(0,360),r.uniform(s0,s1),hexc(cols[int(r.integers(len(cols)))])*r.uniform(.75,1.12),al,sh,H,hv);c+=1
-    gr=smooth(.35,.65,unit(fbm(n,2,2.2)))
-    put([0,1,2],900,.28,.62,['#34305a','#2c3a58','#443a68','#2a4452','#52406c'],(1,3,2.4,.42),.4,.95,gr*.92+.08)
-    put([6,7],120,.10,.34,['#5c5468','#6e6678','#4a4458'],(2,3,3,.6),.85)
-    put([8,9],30,.5,1.0,['#33242e','#43303a'],(2,3,2,.55),.7)
-    put([3,4,5],270,.15,.30,['#c9571d','#a83a1c','#d98a2b','#8a2c2c','#7a4522','#b8691f'],(2,4,2.6,.62),.65)
-    img*=(.78+.36*unit(fbm(n,1.5,2.2)))[...,None];save(OUT+'grave.webp',img,76);save(OUT+'grave-n.webp',normal(blur(H,1),3.0),78,size=512)
+def nap(n): # short grass, combed one way, a little ruffled
+    a=fbm(n,26,1.5,hi=220,ax=1.0,ay=.34);w=fbm(n,3,3.0,hi=14)*9;return warp(a,w,np.roll(w,n//3,0)*.5)
+def forest(): # moss, and here and there a leaf
+    seed(21);n=N;r=noise.rng;big=unit(fbm(n,1.5,2.8,hi=8));mid=fbm(n,5,2.2,hi=60);fine=nap(n);t=.40*big+.045*mid+.048*fine+.27
+    img=ramp(np.clip(t,0,1),[(0,'#0d1a1c'),(.3,'#16302a'),(.55,'#254a33'),(.8,'#37603a'),(1,'#527d42')]);H=big*.5+mid*.08+fine*.05
+    S=[sp.leaf(),sp.leaf(w=.26),sp.leaf(w=.44),sp.clover(3),sp.fern(),sp.pebble(r),sp.flower(5)]
+    def put(k,cnt,s0,s1,cols,sh=(2,3,2.2,.42),hv=.5,al=1,gap=0):
+        for x,y in (scatter(n,cnt,gap) if gap else r.random((cnt,2))*n):stamp(img,S[k[int(r.integers(len(k)))]],x,y,r.uniform(0,360),r.uniform(s0,s1),hexc(cols[int(r.integers(len(cols)))])*r.uniform(.85,1.08),al,sh,H,hv)
+    put([4],20,.55,.80,['#2f6a45','#37754a','#2a6250'],gap=170);put([3],26,.26,.36,['#458552','#4f9455','#3d7a55'],gap=150);put([0,2],20,.28,.38,['#5d7a3c','#7d7a3e','#4a7a48','#3f7050'],gap=170);put([5],7,.26,.38,['#6d7a80','#59656e'],(3,4,3,.5),.8,1,260);put([6],8,.17,.22,['#e8f0ff','#dfe6ff'],(1,2,2,.4),.5,1,250)
+    img*=(.86+.22*unit(fbm(n,1.5,2.8,hi=6)))[...,None];save(OUT+'forest.webp',img,78);save(OUT+'forest-n.webp',normal(blur(H,1.2),2.4),92,size=512)
+def lava(): # wide plates of basalt with six straight sides, and the glow between them
+    seed(31);n=N;r=noise.rng;cols,rows=4,4;pts=[]
+    for j in range(rows):
+        for i in range(cols):pts.append(((i+.5*(j%2)+.25)*n/cols+r.uniform(-13,13),(j+.5)*n/rows+r.uniform(-13,13)))
+    a,b,i,i2=cells(n,pts);P=np.asarray(pts);x,y=grid(n);A,B=P[i],P[i2];dv=(B-A+n/2)%n-n/2;ox=(x-A[...,0]+n/2)%n-n/2;oy=(y-A[...,1]+n/2)%n-n/2;L=np.hypot(dv[...,0],dv[...,1]);e=(L/2-(ox*dv[...,0]+oy*dv[...,1])/L).astype(np.float32) # true distance to the joint
+    big=unit(fbm(n,1.5,3.2,hi=6));soft=fbm(n,4,2.8,hi=26);fine=fbm(n,90,.7);tone=r.uniform(-1,1,len(pts))[i];hot=unit(fbm(n,1,3.6,hi=4))
+    gap=3.4;t=np.clip(.44+.07*tone+.09*(big-.5)+.02*soft+.014*fine-.05*(ox*.5+oy*.6)/(n/cols),0,1);img=ramp(t,[(0,'#120c12'),(.35,'#251b23'),(.65,'#3d2f38'),(1,'#66545a')]);top=smooth(gap,gap+9,e);H=top*.9+soft*.02
+    img+=(np.clip((np.roll(top,1,1)-np.roll(top,-1,1)+np.roll(top,1,0)-np.roll(top,-1,0))*-1.4,-1,1)*.05)[...,None]
+    q=.30+.70*hot;heat=np.exp(-np.maximum(e-gap,0)/15.)*q;img+=heat[...,None]*np.array([.52,.13,.03])*.62;img+=(np.exp(-np.maximum(e-gap,0)/3.4)*q)[...,None]*np.array([.85,.34,.07])*.42
+    al=smooth(gap-1.5,gap+.7,e);save(OUT+'lava.webp',np.clip(img,0,1),90,al);save(OUT+'lava-n.webp',normal(blur(H,1.2),3.0),92,size=512)
+    m=512;seed(32);c=unit(blur(fbm(m,2,3.2,hi=8),3));save(OUT+'lava-flow.webp',ramp(1-c,[(0,'#d23a08'),(.40,'#f56a14'),(.75,'#ffa32a'),(1,'#ffd25a')]),84)
+def flake(c,R,w,seed_,arms=6):
+    """a crystal of frost: six arms, all alike, with side branches that get shorter outwards"""
+    R0=np.random.default_rng(seed_);br=[(t,l) for t,l in ((.22,.20),(.38,.30),(.54,.25),(.70,.17),(.84,.09))]
+    for i in range(arms):
+        c.save();c.rotate(i*2*math.pi/arms);c.set_line_width(w);c.move_to(0,0);c.line_to(0,-R);c.stroke()
+        for t,l in br:
+            for s in (-1,1):
+                c.set_line_width(w*.8);c.move_to(0,-R*t);c.line_to(s*R*l*math.sin(math.pi/3),-R*t-R*l*math.cos(math.pi/3));c.stroke()
+        c.restore()
+    for q in (.115,.165):
+        c.set_line_width(w*.8);c.new_path()
+        for i in range(6):a=i*math.pi/3+math.pi/6;(c.line_to if i else c.move_to)(math.sin(a)*R*q,-math.cos(a)*R*q)
+        c.close_path();c.stroke()
+def ice(): # clear ice over deep water; great crystals of frost lie in it
+    import cairocffi as cairo
+    seed(41);n=N;r=noise.rng;big=unit(fbm(n,1,4.0,hi=4),1,99);soft=fbm(n,3,3.2,hi=14);t=np.clip(.26+.34*big+.016*soft,0,1);img=ramp(t,[(0,'#0c2a4e'),(.3,'#154673'),(.6,'#236793'),(.85,'#3f8bb4'),(1,'#73b6d2')])
+    f=cairo.ImageSurface(cairo.FORMAT_A8,n,n);c=cairo.Context(f);c.set_line_cap(cairo.LINE_CAP_ROUND);c.set_line_join(cairo.LINE_JOIN_ROUND);c.set_source_rgba(1,1,1,1)
+    for ox in (-n,0,n):
+        for oy in (-n,0,n):
+            c.save();c.translate(n*.5+ox,n*.5+oy);flake(c,n*.36,5,1);c.restore();c.save();c.translate(ox,oy);c.rotate(math.pi/6);flake(c,n*.24,4,2);c.restore()
+    f.flush();G=np.frombuffer(bytes(f.get_data()),np.uint8).reshape(n,f.get_stride())[:,:n].astype(np.float32)/255;fade=.55+.45*unit(fbm(n,1.5,3.4,hi=5));g=np.clip(G*.42+blur(G,7)*.50,0,1)*fade;img=mix(img,np.ones_like(img)*hexc('#e4f5ff'),g);H=G*.35
+    save(OUT+'ice.webp',np.clip(img,0,1),94);save(OUT+'ice-n.webp',normal(blur(H,1.6),1.6),92,size=512)
+def grave(): # dark grass, a few big leaves
+    seed(51);n=N;r=noise.rng;big=unit(fbm(n,1.5,2.8,hi=8));mid=fbm(n,6,2.2,hi=60);fine=nap(n);t=np.clip(.27+.32*big+.045*mid+.050*fine,0,1);img=ramp(t,[(0,'#150f20'),(.35,'#271b33'),(.65,'#3a2a44'),(1,'#5a4656')]);H=big*.4+mid*.10+fine*.05
+    S=[sp.maple(),sp.maple(),sp.leaf(w=.42),sp.pebble(r)]
+    def put(k,cnt,s0,s1,cols,sh=(2,3,2.2,.42),hv=.5,al=1,gap=0):
+        for x,y in (scatter(n,cnt,gap) if gap else r.random((cnt,2))*n):stamp(img,S[k[int(r.integers(len(k)))]],x,y,r.uniform(0,360),r.uniform(s0,s1),hexc(cols[int(r.integers(len(cols)))])*r.uniform(.85,1.1),al,sh,H,hv)
+    put([3],7,.28,.44,['#5c5468','#6e6678'],(3,4,3,.55),.85,1,260);put([0,1,2],34,.30,.46,['#c9571d','#a83a1c','#d98a2b','#8a2c2c','#b8691f'],(2,4,2.8,.55),.6,1,132)
+    img*=(.84+.26*unit(fbm(n,1.5,2.8,hi=6)))[...,None];save(OUT+'grave.webp',img,78);save(OUT+'grave-n.webp',normal(blur(H,1.2),2.4),92,size=512)
 def tower():
     import cairocffi as cairo
     seed(61);n=2048;r0=noise.rng;x,y=grid(n);X=(x-n/2+.5)/(n/2);Y=(y-n/2+.5)/(n/2);r=np.sqrt(X*X+Y*Y);th=np.arctan2(Y,X)%(2*np.pi)
@@ -134,162 +132,132 @@ def stars(): # the sky of the tower, all around: 2 : 1
     for k in range(2600):
         X,Y=r.random()*w,r.random()*h;s=r.pareto(2.4)*.45+.35;s=min(s,3.6);q=int(4+s*4);ys=np.arange(-q,q+1);yy,xx=np.meshgrid(ys,ys,indexing='ij');g=np.exp(-(xx**2+yy**2)/(2*(s*.62)**2));g=g+.35*np.exp(-np.abs(xx)/(.35*s)-np.abs(yy)/(s*1.6))*(s>1.7)+.35*np.exp(-np.abs(yy)/(.35*s)-np.abs(xx)/(s*1.6))*(s>1.7);col=hexc(['#ffffff','#cfe0ff','#ffe9c4','#ffd0f0'][int(r.integers(4))]);Yi=(int(Y)+ys);ok=(Yi>=0)&(Yi<h);W=np.ix_(Yi[ok],(int(X)+ys)%w);img[W]=np.clip(img[W]+(g[ok]*min(1,.35+s*.4))[...,None]*col,0,1)
     save(OUT+'stars.webp',img,80)
-def sea():
-    seed(71);n=N;r=noise.rng;x,y=grid(n);big=unit(fbm(n,1.5,3.0,hi=40));w=fbm(n,2,3.0,hi=24)*26;w2=fbm(n,3,2.6,hi=60)*6;v=(y*8/n+x*2/n)*1.0+(w+w2)/ (n/8);s=v-np.floor(v);rip=np.where(s<.68,s/.68,(1-s)/.32);rip=rip*rip*(3-2*rip);am=.35+.65*unit(fbm(n,2,2.8,hi=16));fine=fbm(n,120,.4);mid=fbm(n,8,2.0)
-    t=np.clip(.26+.30*rip*am+.26*big+.03*fine+.04*mid,0,1);img=ramp(t,[(0,'#0a2c3f'),(.35,'#1f5d66'),(.65,'#4f8f83'),(.85,'#8fb896'),(1,'#d4ddb0')]);H=rip*am+fine*.02
-    S=[sp.pebble(r),sp.pebble(r),sp.pebble(r),shell(),starfish(),sp.twig(r),shell2()]
-    def put(k,cnt,s0,s1,cols,sh=(2,3,2.4,.5),hv=.8,al=1):
-        for _ in range(cnt):stamp(img,S[k[int(r.integers(len(k)))]],*(r.random(2)*n),r.uniform(0,360),r.uniform(s0,s1),hexc(cols[int(r.integers(len(cols)))])*r.uniform(.8,1.1),al,sh,H,hv)
-    put([0,1,2],210,.05,.16,['#5c8f92','#80a8a0','#c2c6a4','#48707c','#9a8f9a']);put([3,6],34,.16,.30,['#f6d9c4','#f2b7ae','#e9e3cf','#d9b6e0']);put([4],11,.32,.48,['#e8764f','#d9566b','#e8a04a']);put([5],14,.3,.55,['#2c5a5c','#24484e'])
-    save(OUT+'sea.webp',img,78);save(OUT+'sea-n.webp',normal(blur(H,1.2),2.6),78,size=512)
-    m=512;seed(72);q=np.zeros((m,m),np.float32)
-    for k in range(2):
-        p=scatter(m,70,52);d1=fbm(m,2,2.8,hi=20)*15;d2=fbm(m,2,2.8,hi=20)*15;a,b,_,_=cells(m,p,d1,d2);q+=np.exp(-(b-a)/5.5)**1.25
-    q=blur(np.clip(q,0,1.4),1.1);q/=q.max();save(OUT+'sea-light.webp',np.repeat((q**1.15)[...,None],3,-1),70)
-def tor(n,x,y,X,Y): # the way from a point, across the edges
-    return (x-X+n/2)%n-n/2,(y-Y+n/2)%n-n/2
-def sakura(): # raked gravel at night, mossy islands with stones, and what the wind has brought from the cherry trees
-    seed(81);n=N;r=noise.rng;x,y=grid(n);big=unit(fbm(n,1.5,2.6));fine=fbm(n,150,.3);mid=fbm(n,18,1.4)
-    isl=[(212,262,118,.72,.5),(742,176,72,1.25,2.1),(640,700,136,1.18,-.5),(120,800,62,.9,1.1)];d=np.full((n,n),1e9,np.float32);wob=fbm(n,3,2.8,hi=22)
-    for X,Y,R,e,a in isl:
-        dx,dy=tor(n,x,y,X,Y);u=dx*math.cos(a)+dy*math.sin(a);v=(-dx*math.sin(a)+dy*math.cos(a))*e;d=np.minimum(d,np.sqrt(u*u+v*v)-R-wob*(3+5*np.exp(-np.abs(np.sqrt(u*u+v*v)-R)/20)))
-    P=32.;ringed=d<P*4.4;ph=np.where(ringed,d/P+.25,(y+6*np.sin(x*2*np.pi/n*2)+4*np.sin(x*2*np.pi/n*5+1))/P);seam=np.exp(-((d-P*4.4)/3.2)**2)
-    rake=.5+.5*np.cos(ph*2*np.pi);rake=rake**.8;H=rake*.75+fine*.035
-    t=np.clip(.20+.38*rake+.11*big+.062*fine+.03*mid-.16*seam,0,1);img=ramp(t,[(0,'#1c1a34'),(.3,'#3a3658'),(.55,'#625c80'),(.8,'#928aa8'),(1,'#c9c0d2')])
-    # moss
-    m=smooth(5,-4,d);mt=np.clip(.45+.12*fbm(n,9,1.7)+.10*fbm(n,46,.7)+.18*smooth(0,-60,d),0,1);moss=ramp(mt,[(0,'#0d1f1d'),(.35,'#1c3f30'),(.65,'#37683f'),(1,'#7aa256')]);img*=(1-.5*np.exp(-np.maximum(d,0)/7)*(d>0))[...,None];img=mix(img,moss,m);H=H*(1-m)+m*(1.0+.35*smooth(0,-34,d)+.12*fbm(n,46,.7))
-    tuf=[sp.tuft(r,18,.95,.5),sp.tuft(r,13,.9,.7)];peb=[sp.pebble(r) for _ in range(4)]
-    for _ in range(620):
-        p=r.random(2)*n
-        if d[int(p[1])%n,int(p[0])%n]<-6:stamp(img,tuf[int(r.integers(2))],*p,r.uniform(0,360),r.uniform(.14,.3),hexc(['#2f5a38','#48793f','#5f8f4a','#244a3a'][int(r.integers(4))])*r.uniform(.8,1.15),.9,(1,2,2,.35),H,.3)
-    for X,Y,q in ((196,238,.98),(258,300,.6),(738,170,.74),(610,690,1.12),(706,742,.72),(570,762,.5),(118,798,.66)):stamp(img,peb[int(q*100)%4],X,Y,r.uniform(0,360),q,hexc('#7f7a92'),1,(4,7,7,.75),H,1.7)
-    # petals: thick in the lee of the islands, thin elsewhere
-    pt,bl=sp.petal(),sp.blossom();thick=np.clip(.16+.75*smooth(.52,.86,unit(fbm(n,2.4,2.6)))+.35*np.exp(-np.abs(d-12)/26),0,1);c=0
-    while c<760:
-        p=r.random(2)*n
-        if thick[int(p[1])%n,int(p[0])%n]<r.random():continue
-        stamp(img,pt,*p,r.uniform(0,360),r.uniform(.10,.165),hexc(['#ffb7cf','#ff9dbf','#ffd3e0','#f58ab0','#ffc6d8'][int(r.integers(5))])*r.uniform(.78,1.02),1,(1,3,1.8,.55),H,.35);c+=1
-    for _ in range(46):stamp(img,bl,*(r.random(2)*n),r.uniform(0,360),r.uniform(.17,.26),hexc(['#ffd0e0','#ffbdd4','#ffe3ec'][int(r.integers(3))])*r.uniform(.85,1),1,(2,4,2.4,.6),H,.5)
-    img*=(.80+.30*unit(fbm(n,1.5,2.4)))[...,None];save(OUT+'sakura.webp',img,76);save(OUT+'sakura-n.webp',normal(blur(H,1.1),3.2),78,size=512)
-def candy(): # a floor of chocolate, icing that has run over it, and everything that fell off the shelves
-    seed(91);n=N;r=noise.rng;x,y=grid(n);k=6;w=n/k;cx=np.floor(x/w).astype(int)%k;cy=np.floor(y/w).astype(int)%k;fx=(x%w)/w;fy=(y%w)/w;e=np.minimum(np.minimum(fx,1-fx),np.minimum(fy,1-fy))*w
-    kind=(cx+cy)%2;tone=r.uniform(-.06,.06,(k,k))[cy,cx];big=unit(fbm(n,1.5,2.6));mid=fbm(n,10,2.0);fine=fbm(n,90,.6)
-    slab=smooth(1.5,9,e);inner=smooth(24,31,e);groove=np.exp(-((e-24)/3.4)**2);H=slab*.8+inner*.42-groove*.10+mid*.02
-    t=np.clip(.34+tone+.10*big+.045*mid+.03*fine,0,1);dark=ramp(t,[(0,'#1a0a0a'),(.35,'#38190f'),(.65,'#5c2d1b'),(1,'#8a4e2e')]);pink=ramp(t,[(0,'#4a1632'),(.35,'#862c54'),(.65,'#b24a72'),(1,'#e08aa4')]);img=np.where((kind==1)[...,None],dark,mix(dark,pink,((cx*7+cy*5)%4==0)*.9+0.))
-    img*=(.30+.70*slab)[...,None];hx=np.clip((np.roll(H,2,1)-np.roll(H,-2,1)+np.roll(H,2,0)-np.roll(H,-2,0))*.9,-1,1);img=np.clip(img*(1-.55*np.clip(hx,0,1)[...,None])+np.clip(-hx,0,1)[...,None]*np.array([.30,.17,.13]),0,1)
-    # a small star pressed into every piece
-    st=sp.star5()
-    for i in range(k):
-        for j in range(k):stamp(img,st,(i+.5)*w,(j+.5)*w,(i*31+j*47)%72,.36,hexc('#2a110d' if (i+j)%2 else '#3a1420'),.55);stamp(img,st,(i+.5)*w+1.6,(j+.5)*w+2.2,(i*31+j*47)%72,.33,hexc('#8a5236' if (i+j)%2 else '#94506a'),.42)
-    # icing: pools that have run over the pieces and stopped
-    for lo,cut,c0,c1,c2 in ((2.3,.735,'#b59a92','#fbeadb','#ffffff'),(2.0,.755,'#8f2c5a','#f0709f','#ffc4da')):
-        f=unit(blur(fbm(n,lo,3.6,hi=11),3)+.10*fbm(n,9,3.0,hi=22));s=np.clip((f-cut)/.10,0,1);body=smooth(.0,.10,s);dome=np.sqrt(np.clip(s*2-s*s,0,1));img*=(1-.55*blur(np.roll(np.roll(body,5,0),4,1),5))[...,None]
-        lit=np.clip(.50+(np.roll(dome,4,1)-np.roll(dome,-4,1)+np.roll(dome,4,0)-np.roll(dome,-4,0))*-.55+.03*mid,0,1);gl=np.exp(-((s-.42)/.13)**2)*np.clip((np.roll(dome,-4,1)-np.roll(dome,4,1)+np.roll(dome,-4,0)-np.roll(dome,4,0))*2.2,0,1)
-        img=mix(img,ramp(lit,[(0,c0),(.5,c1),(1,c2)])*.80+gl[...,None]*.25,body);H=np.maximum(H*(1-body*.5),body*(1.0+.9*dome))
-    cap,bal,hrt,st2=sp.capsule(),sp.ball_(),sp.heart(),sp.star5();C=['#ff5a7a','#ffd34d','#5fd0ff','#8fe07a','#ffffff','#c58bff','#ff9a3c'];co,sw=sp.cookie(r),sp.sweet()
-    for _ in range(560):stamp(img,cap,*(r.random(2)*n),r.uniform(0,360),r.uniform(.085,.12),hexc(C[int(r.integers(7))])*r.uniform(.8,1),1,(1,3,1.6,.6),H,.9)
-    for _ in range(90):stamp(img,bal,*(r.random(2)*n),0,r.uniform(.06,.12),hexc(['#f4e6c8','#ffc0d6','#d9e6ff'][int(r.integers(3))]),1,(2,3,2,.6),H,1.2)
-    for _ in range(26):stamp(img,[hrt,st2][int(r.integers(2))],*(r.random(2)*n),r.uniform(0,360),r.uniform(.13,.19),hexc(C[int(r.integers(7))])*.95,1,(2,4,2.4,.6),H,1.1)
-    P=scatter(n,11,250)
-    for i,p in enumerate(P):
-        if i%2:stamp(img,sw,*p,r.uniform(0,360),r.uniform(.40,.50),hexc(['#ff5a7a','#5fc8ff','#ffc23a','#a77bff','#7fd87a'][i//2%5]),1,(4,8,6,.6),H,1.8)
-        else:stamp(img,co,*p,r.uniform(0,360),r.uniform(.40,.52),None,1,(4,8,6,.65),H,1.6)
-    save(OUT+'candy.webp',np.clip(img,0,1)*.93,77);save(OUT+'candy-n.webp',normal(blur(H,1.0),2.6),78,size=512)
-def cloud(): # a sea of clouds after sunset, with gaps; and the land that is seen through them
-    seed(101);n=N;r=noise.rng;swell=unit(fbm(n,1.5,3.2,hi=7));col_=np.zeros((n,n,3),np.float32);A=np.zeros((n,n),np.float32);Hh=np.zeros((n,n),np.float32);L=np.array([-.52,-.60,.61],np.float32)
-    puffs=[]
-    for cnt,mind,R0,R1,z0 in ((130,64,74,118,0),(230,48,46,84,.30),(300,40,28,54,.52)):
-        for X,Y in scatter(n,cnt,mind):
-            w=swell[int(Y)%n,int(X)%n]
-            if w<.30+.10*z0+r.uniform(-.05,.05):continue
-            puffs.append((z0+.9*w+r.uniform(-.06,.06),X,Y,r.uniform(R0,R1)*(.55+.62*w),w))
-    puffs.sort()
-    for z,X,Y,R,w in puffs:
-        q=int(R)+3;ix,iy=int(X),int(Y);ys,xs=np.mgrid[-q:q+1,-q:q+1].astype(np.float32);u=xs/R;v=ys/R;d2=u*u+v*v;d=np.sqrt(d2);nz=np.sqrt(np.clip(1-d2*.80,0,1));al=smooth(1.0,.62,d)*.93;la=np.clip(u*L[0]+v*L[1]+nz*L[2],-.3,1)
-        t=np.clip(.05+.34*la+.36*z+.06*nz,0,1);c=ramp(t,[(0,'#26275c'),(.22,'#3a3a80'),(.42,'#5d519c'),(.60,'#8c6aae'),(.76,'#cd8fb4'),(.89,'#f3b8b0'),(1,'#ffe6c6')])
-        W=np.ix_(((ys[:,0]+iy)%n).astype(int),((xs[0]+ix)%n).astype(int));sh=np.ix_(((ys[:,0]+iy+R*.16)%n).astype(int),((xs[0]+ix+R*.13)%n).astype(int));col_[sh]*=(1-.20*smooth(1.0,.5,d))[...,None]
-        col_[W]=col_[W]*(1-al[...,None])+c*al[...,None];A[W]=np.maximum(A[W],al*smooth(1.0,.72,d));Hh[W]=Hh[W]*(1-al)+al*(z+nz*R/90)
-    # frayed by the wind: no edge stays round
-    dx=fbm(n,4,2.5,hi=34)*13+fbm(n,24,2.0,hi=120)*3.4;dy=fbm(n,4,2.5,hi=34)*13+fbm(n,24,2.0,hi=120)*3.4;col_=warp(col_,dx,dy);A=warp(A,dx,dy);Hh=warp(Hh,dx,dy);wisp=unit(fbm(n,5,2.6,hi=60));A=np.clip(A*(.80+.5*wisp),0,1)
-    A=blur(A,1.6);img=np.clip(blur(col_,.9),0,1);img*=(.93+.14*wisp)[...,None];mist=blur(A,16);img=mix(np.ones_like(img)*hexc('#4a4690'),img,smooth(.1,.6,A));al=np.clip(smooth(.08,.75,A)+.42*mist*(1-A),0,1)
-    save(OUT+'cloud.webp',img,82,al);save(OUT+'cloud-n.webp',normal(blur(Hh,2.4),1.6),80,size=512)
-    m=512;seed(102);r=noise.rng;h=unit(fbm(m,2,2.6));f=unit(fbm(m,6,1.8));img=ramp(np.clip(h*.8+f*.2,0,1),[(0,'#06142e'),(.40,'#0a2340'),(.44,'#12333f'),(.7,'#183f42'),(1,'#2a5650')]);dens=smooth(.5,.8,unit(fbm(m,4,2.2)))*(h>.45)
-    c=0
-    while c<900:
-        p=r.random(2)*m
-        if dens[int(p[1])%m,int(p[0])%m]<r.random():continue
-        q=r.uniform(.5,1.1);X,Y=int(p[0]),int(p[1]);ys,xs=np.mgrid[-3:4,-3:4];g=np.exp(-(xs*xs+ys*ys)/(2*q*q));w=np.ix_((ys[:,0]+Y)%m,(xs[0]+X)%m);img[w]=np.clip(img[w]+g[...,None]*hexc(['#ffc46a','#ffe2a0','#ff9a4a'][int(r.integers(3))])*r.uniform(.5,1),0,1);c+=1
-    save(OUT+'cloud-land.webp',img,80)
-def desert(): # wind-blown sand over the tiled floor of a palace nobody remembers
+def sea(): # smooth sand under clear water
+    seed(71);n=N;r=noise.rng;big=unit(fbm(n,1.5,3.4,hi=6));soft=fbm(n,3,3.2,hi=16);fine=fbm(n,120,.5);t=np.clip(.34+.30*big+.03*soft+.014*fine,0,1);img=ramp(t,[(0,'#0f3a4c'),(.35,'#266a72'),(.65,'#4f9488'),(.85,'#86b898'),(1,'#c4d8ac')]);H=big*.3+soft*.05+fine*.01
+    S=[sp.pebble(r),sp.pebble(r),shell(),starfish(),shell2()]
+    def put(k,cnt,s0,s1,cols,gap,sh=(3,4,3,.45),hv=.8):
+        for x,y in scatter(n,cnt,gap):stamp(img,S[k[int(r.integers(len(k)))]],x,y,r.uniform(0,360),r.uniform(s0,s1),hexc(cols[int(r.integers(len(cols)))])*r.uniform(.85,1.05),1,sh,H,hv)
+    put([0,1],14,.12,.22,['#5c8f92','#80a8a0','#a8b89c','#48707c'],180);put([2,4],9,.28,.38,['#f6d9c4','#f2b7ae','#e9e3cf','#d9b6e0'],260);put([3],2,.42,.52,['#e8885f','#e8a04a'],480)
+    save(OUT+'sea.webp',img,94);save(OUT+'sea-n.webp',normal(blur(H,1.4),1.8),92,size=512)
+def lay(n,rects,r=10):
+    """slabs that cover the picture, across the edges too. rects in pixels: x, y, width, height. Gives the distance to the edge of the slab (its corners rounded by r), which slab it is, and the place inside it, -1 to 1"""
+    e=np.zeros((n,n),np.float32);k=np.zeros((n,n),int);u=np.zeros((n,n),np.float32);v=np.zeros((n,n),np.float32)
+    for i,(x,y,w,h) in enumerate(rects):
+        gx=np.arange(w,dtype=np.float32)+.5;gy=np.arange(h,dtype=np.float32)+.5;ex=np.minimum(gx,w-gx)[None,:].repeat(h,0);ey=np.minimum(gy,h-gy)[:,None].repeat(w,1);d=np.where((ex<r)&(ey<r),r-np.hypot(np.maximum(r-ex,0),np.maximum(r-ey,0)),np.minimum(ex,ey))
+        W=np.ix_((np.arange(h)+y)%n,(np.arange(w)+x)%n);e[W]=d;k[W]=i;u[W]=(gx/w*2-1)[None,:];v[W]=(gy/h*2-1)[:,None]
+    return e,k,u,v
+def courses(m,sizes,seed_,tries=4000):
+    """a pavement of m x m units: slabs of several sizes, with as few points as possible where four corners meet, and no joint that runs on for long"""
+    R=np.random.default_rng(seed_);best=None
+    for _ in range(tries):
+        g=-np.ones((m,m),int);out=[];ok=True
+        while ok:
+            f=np.argwhere(g<0)
+            if not len(f):break
+            y,x=f[0];o=R.permutation(len(sizes));ok=False
+            for q in o:
+                w,h=sizes[q];Y,X=(np.arange(h)+y)%m,(np.arange(w)+x)%m
+                if (g[np.ix_(Y,X)]<0).all():g[np.ix_(Y,X)]=len(out);out.append((int(x),int(y),w,h));ok=True;break
+        if (g<0).any():continue
+        a,b,c,d=g,np.roll(g,-1,1),np.roll(g,-1,0),np.roll(np.roll(g,-1,0),-1,1);cross=((a!=b)&(c!=d)&(a!=c)&(b!=d)).sum()
+        H=(g!=np.roll(g,-1,0));V=(g!=np.roll(g,-1,1)).T;run=0
+        for L in (H,V):
+            for row in L:
+                t=np.concatenate([row,row]);z=c0=0
+                for s in t:
+                    c0=c0+1 if s else 0;z=max(z,c0)
+                run=max(run,min(z,m))
+        small=sum(w*h<2 for _,_,w,h in out);s=cross*3+max(0,run-5)*2+small*2+len(out)*.12
+        if best is None or s<best[0]:best=(s,out)
+    return best
+def edge_light(e,w=5):
+    """a thin light on the upper and left edges of the slabs, a shade on the others"""
+    H=smooth(0,w,e);return np.clip(((np.roll(H,1,1)-np.roll(H,-1,1))+(np.roll(H,1,0)-np.roll(H,-1,0)))*-1.0,-1,1)
+def sakura(): # a pavement of dark dressed stone at night, and the few petals that have come this far
+    seed(81);n=N;r=noise.rng;m=8;_,R=courses(m,[(3,2),(3,2),(2,2),(2,3),(2,1),(1,2),(2,2)],7);q=n//m;rects=[(x*q,y*q,w*q,h*q) for x,y,w,h in R]
+    e,k,u,v=lay(n,rects,9);big=unit(fbm(n,1.5,3.2,hi=6));soft=fbm(n,4,3.0,hi=24);fine=fbm(n,90,.8)
+    tone=r.uniform(-1,1,len(rects))[k];t=np.clip(.44+.085*tone+.10*(big-.5)+.018*soft+.012*fine-.035*(u*.5+v*.6),0,1)
+    img=ramp(t,[(0,'#1d1b38'),(.30,'#37355a'),(.55,'#565380'),(.80,'#7d7aa6'),(1,'#a9a6c8')])
+    img+=edge_light(e-3,4)[...,None]*.055;joint=1-smooth(2.0,4.2,e);img=mix(img,np.ones_like(img)*hexc('#191732'),joint*.92);H=smooth(1,9,e)*.9+soft*.02
+    pt=sp.petal();C=['#ffb7cf','#ff9dbf','#ffd3e0','#f9a3c0','#ffc6d8'];pts=[]
+    for g in range(15): # small companies of two to five
+        X,Y=r.random(2)*n
+        for _ in range(int(r.integers(2,6))):pts.append((X+r.normal(0,46),Y+r.normal(0,40)))
+    for X,Y in pts:stamp(img,pt,X,Y,r.uniform(0,360),r.uniform(.15,.21),hexc(C[int(r.integers(5))])*r.uniform(.88,1.02),1,(2,4,2.6,.5),H,.3)
+    save(OUT+'sakura.webp',img,93);save(OUT+'sakura-n.webp',normal(blur(H,1.2),2.4),92,size=512)
+def candy(): # one big bar of chocolate, two kinds in turn, a star or a heart pressed into every piece
+    seed(91);n=N;r=noise.rng;k=6;P=[(round(i*n/k),round(j*n/k),round((i+1)*n/k)-round(i*n/k),round((j+1)*n/k)-round(j*n/k)) for j in range(k) for i in range(k)];e,q,u,v=lay(n,P,20);cx,cy=q%k,q//k;big=unit(fbm(n,1.5,3.2,hi=5));soft=fbm(n,3,3.0,hi=14)
+    kind=(cx+cy)%2;tone=r.uniform(-.035,.035,k*k)[q];t=np.clip(.46+tone+.07*(big-.5)+.012*soft-.05*(u*.5+v*.6),0,1)
+    milk=ramp(t,[(0,'#2a130d'),(.35,'#4a2619'),(.6,'#6d3d29'),(1,'#a06a48')]);pink=ramp(t,[(0,'#55243a'),(.35,'#8c4560'),(.6,'#b9667f'),(1,'#eba9b6')]);img=np.where((kind==1)[...,None],milk,pink)
+    slab=smooth(3,16,e);inner=smooth(27,36,e);H=slab*.9+inner*.45;hx=np.clip(((np.roll(H,2,1)-np.roll(H,-2,1))+(np.roll(H,2,0)-np.roll(H,-2,0)))*.8,-1,1);img=img*(1-.42*np.clip(hx,0,1)[...,None])+np.clip(-hx,0,1)[...,None]*np.array([.20,.13,.11]);img*=(.34+.66*smooth(1.5,9,e))[...,None]
+    st,hr=sp.star5(),sp.heart();w=n/k
+    for j in range(k):
+        for i in range(k):
+            m=(i+j)%2;f=st if m else hr;stamp(img,f,(i+.5)*w-1.5,(j+.5)*w-2,0,.34,hexc('#3b1d12' if m else '#7a3a52'),.55);stamp(img,f,(i+.5)*w+1.5,(j+.5)*w+2,0,.34,hexc('#9a6444' if m else '#e09aac'),.50);stamp(img,f,(i+.5)*w,(j+.5)*w,0,.33,hexc('#62361f' if m else '#ae5d78'),.80)
+    save(OUT+'candy.webp',np.clip(img,0,1)*.96,92);save(OUT+'candy-n.webp',normal(blur(H,1.6),2.4),92,size=512)
+def blur3(a,s):
+    return np.stack([blur(a[...,i],s) for i in range(3)],-1)
+def cloud(): # a floor of glass in a golden lattice, high up; and the evening sky under it
     import cairocffi as cairo
-    seed(111);n=N;r=noise.rng;x,y=grid(n);big=unit(fbm(n,1.5,2.8,hi=30));w=fbm(n,2,3.0,hi=24)*20;w2=fbm(n,6,2.4,hi=70)*3.0
-    v=(y*26/n+x*4/n)+(w+w2)/(n/26)*1.0;s=v-np.floor(v);rip=np.where(s<.7,s/.7,(1-s)/.3);rip=rip*rip*(3-2*rip);am=.30+.70*unit(fbm(n,2,2.8,hi=14));fine=fbm(n,170,.2);mid=fbm(n,8,2.0)
-    t=np.clip(.27+.23*rip*am+.24*big+.045*fine+.04*mid,0,1);sand=ramp(t,[(0,'#402530'),(.28,'#7d4c36'),(.52,'#b97d49'),(.78,'#e4ae6c'),(1,'#fbdba0')]);Hs=rip*am*.5+big*.5+fine*.02
-    # the tiles: eight-pointed stars and crosses
-    k=4;f=cairo.ImageSurface(cairo.FORMAT_ARGB32,n,n);c=cairo.Context(f);W=n/k
-    def star(X,Y,R,q=.765,m=8,rot=0):
-        for i in range(2*m):a=rot+i*math.pi/m;R1=R if i%2==0 else R*q;(c.line_to if i else c.move_to)(X+math.cos(a)*R1,Y+math.sin(a)*R1)
-        c.close_path()
-    sp.col(c,'#c9a868');c.paint()
-    for i in range(-1,k+1):
-        for j in range(-1,k+1):
-            X,Y=(i+.5)*W,(j+.5)*W
-            for a,b in ((0,0),(.5,.5)):
-                Q,Z=X+a*W,Y+b*W;star(Q,Z,W*.353,.7654,8,math.pi/8*0);sp.col(c,'#1d4f7c' if not a else '#1f7f7c');c.fill();star(Q,Z,W*.27,.7654);sp.col(c,'#e4cf9c');c.fill();star(Q,Z,W*.235,.7654);sp.col(c,'#16375f' if not a else '#125a60');c.fill();star(Q,Z,W*.17,.42,8);sp.col(c,'#e0a63c');c.fill();c.arc(Q,Z,W*.05,0,7);sp.col(c,'#b8443a');c.fill()
-            for a,b in ((.5,0),(0,.5)):
-                Q,Z=X+a*W,Y+b*W;star(Q,Z,W*.115,.5,4,math.pi/4);sp.col(c,'#b8443a');c.fill();star(Q,Z,W*.06,.5,4);sp.col(c,'#f0d080');c.fill()
-    f.flush();T=np.frombuffer(bytes(f.get_data()),np.uint8).reshape(n,f.get_stride()//4,4)[:,:n,[2,1,0]].astype(np.float32)/255
-    # laid in small square stones, cracked, worn
-    q=n/104.;jx=fbm(n,5,2.4,hi=40)*1.6;jy=fbm(n,5,2.4,hi=40)*1.6;u=((x+jx)%q)/q;z=((y+jy)%q)/q;g=np.minimum(np.minimum(u,1-u),np.minimum(z,1-z))*q;ix=(np.floor((x+jx)/q).astype(int)%104);iy=(np.floor((y+jy)/q).astype(int)%104);cxp=((ix+.5)*q).astype(int)%n;cyp=((iy+.5)*q).astype(int)%n
-    st=T[cyp,cxp]*(.80+.36*r.random((104,104)).astype(np.float32)[iy,ix])[...,None];st*=(.42+.58*smooth(.2,1.5,g))[...,None];st*=(.78+.10*mid+.05*fine+.2*big)[...,None];lost=r.random((104,104))[iy,ix]<.05;st=np.where(lost[...,None],hexc('#4a3430')*(.8+.1*fine)[...,None],st)
-    pts=scatter(n,26,150);a,b,_,_=cells(n,pts,fbm(n,3,2.4)*12,fbm(n,3,2.4)*12);cr=np.exp(-((b-a)/2.4)**2);st*=(1-.75*cr)[...,None];Hm=smooth(0,1.8,g)*.28-cr*.4
-    bare=smooth(.50,.60,unit(fbm(n,2,2.8,hi=26))*.80+.12*(1-rip*am)+.05*unit(fine));shade=blur(bare,7);img=mix(sand,st*(.62+.38*shade)[...,None],bare);H=Hs*(1-bare)*1.3+(1-bare)*.6+Hm*bare
-    peb=[sp.pebble(r) for _ in range(3)];co=sp.coin()
-    for _ in range(120):stamp(img,peb[int(r.integers(3))],*(r.random(2)*n),r.uniform(0,360),r.uniform(.05,.15),hexc(['#8a6250','#b08560','#6a4a44'][int(r.integers(3))]),1,(2,3,2.4,.55),H,.9)
-    for _ in range(26):stamp(img,co,*(r.random(2)*n),r.uniform(0,360),r.uniform(.12,.17),hexc('#ffc94a'),1,(2,3,2,.6),H,.9)
-    img*=(.80+.26*unit(fbm(n,1.5,2.4)))[...,None];save(OUT+'desert.webp',img*.95,76);save(OUT+'desert-n.webp',normal(blur(H,1.1),3.4),78,size=512)
-WIN=((292,300,196),(772,742,214),(800,232,118),(268,772,126)) # the round windows in the floor of the clock tower, in pixels; fields.js has the same numbers
-def clock(): # copper plates, rivets, brass inlays; through the round windows one sees the works
+    seed(101);n=N;r=noise.rng;x,y=grid(n);k=3;p=n/k;a=(x+y)%p;b=(x-y)%p;da=np.minimum(a,p-a)/math.sqrt(2);db=np.minimum(b,p-b)/math.sqrt(2);d=np.minimum(da,db)
+    line=1-smooth(2.6,4.2,d);soft=fbm(n,2,3.2,hi=8)
+    ia=np.floor((x+y)/p).astype(int);ib=np.floor((x-y)/p).astype(int);tone=r.uniform(0,1,(64,64))[ia%k,ib%k]
+    # the light that lies across every pane: one broad band, very faint
+    s=((a/p)+(1-b/p))*.5;band=np.exp(-((s-.36)/.10)**2)*.9+np.exp(-((s-.60)/.035)**2)*.5
+    sheen=np.clip(.085+.035*tone+.075*band*smooth(4,22,d)+.012*soft,0,1);gold=ramp(np.clip(.55+.16*soft,0,1),[(0,'#8a5f2c'),(.5,'#d9ac5c'),(1,'#ffeab0')])
+    glass=np.ones((n,n,3),np.float32)*hexc('#f3ecff');img=mix(glass,gold,line);al=np.clip(sheen*(1-line)+line,0,1)
+    # a small star where the lines cross
+    f=cairo.ImageSurface(cairo.FORMAT_A8,n,n);c=cairo.Context(f)
+    for i in range(-1,2*k+1):
+        for j in range(-1,2*k+1):
+            if (i+j)%2:continue
+            X,Y=i*p/2,j*p/2
+            for q in range(8):R=25 if q%2==0 else 7.5;w=q*math.pi/4;(c.line_to if q else c.move_to)(X+math.cos(w)*R,Y+math.sin(w)*R)
+            c.close_path();c.fill()
+    f.flush();G=np.frombuffer(bytes(f.get_data()),np.uint8).reshape(n,f.get_stride())[:,:n].astype(np.float32)/255;img=mix(img,ramp(np.clip(.72+.1*soft,0,1),[(0,'#a87838'),(.6,'#f0c878'),(1,'#fff2c8')]),G);al=np.maximum(al,G);sh=blur(np.maximum(line,G),6)*.32;al2=np.clip(al+(1-al)*sh,0,1);img=np.where((al2>1e-3)[...,None],(img*al[...,None]+hexc('#2a2358')*((al2-al)[...,None]))/np.maximum(al2,1e-3)[...,None],img)
+    H=np.maximum(line,G);save(OUT+'cloud.webp',img,86,al2);save(OUT+'cloud-n.webp',normal(blur(H,1.6),1.2),92,size=512)
+    m=768;seed(105);h=unit(fbm(m,1,4.2,hi=3),1,99);g=unit(fbm(m,1,4.2,hi=3),1,99);img=ramp(np.clip(.10+.80*h,0,1),[(0,'#3b3f8e'),(.30,'#5d58ac'),(.55,'#8f6fc0'),(.78,'#cf8fc0'),(1,'#f3b9b4')])
+    w=unit(blur(fbm(m,1.6,3.8,hi=6,ax=1.7,ay=.62),7),2,99);veil=smooth(.52,1.0,w);img=mix(img,np.ones_like(img)*hexc('#ffe6e4'),veil*.34);save(OUT+'cloud-land.webp',blur3(img,5),95)
+def desert(): # a floor of sandstone, small stones of lapis at the corners, sand that has come in over it
+    seed(111);n=N;r=noise.rng;x,y=grid(n);k=4;w=n/k;fx=(x%w)-w/2;fy=(y%w)-w/2;cx=np.floor(x/w).astype(int)%k;cy=np.floor(y/w).astype(int)%k;ex=w/2-np.abs(fx);ey=w/2-np.abs(fy);c=33.;dg=(ex+ey-c)/math.sqrt(2) # cut corners
+    e=np.minimum(np.minimum(ex,ey),dg);dia=np.where(dg<0,-dg,0);big=unit(fbm(n,1.5,3.2,hi=5));soft=fbm(n,4,3.0,hi=20);fine=fbm(n,110,.6)
+    tone=r.uniform(-1,1,(k,k))[cy,cx];t=np.clip(.47+.05*tone+.08*(big-.5)+.018*soft+.014*fine-.03*(fx/w+fy/w),0,1);img=ramp(t,[(0,'#4a2c24'),(.30,'#7d5238'),(.55,'#ab7a4c'),(.80,'#d3a56c'),(1,'#f3d6a0')])
+    H=smooth(0,8,e)*.8+soft*.02;img+=(np.clip((np.roll(H,1,1)-np.roll(H,-1,1)+np.roll(H,1,0)-np.roll(H,-1,0))*-1.2,-1,1)*.06)[...,None]
+    # an engraved frame, and a small square turned on its corner in every second slab
+    fr=np.exp(-((e-22)/1.7)**2);img*=(1-.30*fr)[...,None];img+=(np.exp(-((e-25)/1.3)**2)*.05)[...,None]
+    # lapis
+    inl=smooth(3.0,4.6,dia)*(dg<0);lt=np.clip(.5+.05*soft+.12*(big-.5),0,1);lap=ramp(lt,[(0,'#10244a'),(.5,'#23507f'),(1,'#5b93bd')]);img=mix(img,lap,inl)
+    joint=np.where(dg<0,1-smooth(1.6,3.2,dia),1-smooth(1.6,3.4,e));img=mix(img,np.ones_like(img)*hexc('#4b2d25'),joint*.85)
+    # sand: soft, without waves or an outline
+    f=unit(fbm(n,1,4.2,hi=3),1,99);sand=smooth(.30,1.0,f)*.62;img=mix(img,ramp(np.clip(.56+.10*(big-.5)+.012*fine,0,1),[(0,'#8a5c3a'),(.6,'#c2935e'),(1,'#f2d39a')]),sand);H=H*(1-sand*.8)
+    save(OUT+'desert.webp',np.clip(img,0,1)*.94,92);save(OUT+'desert-n.webp',normal(blur(H,1.3),2.2),92,size=512)
+def clock(): # a dark floor of boards; the great dial that lies on it is a picture of its own
+    seed(121);n=N;r=noise.rng;x,y=grid(n);rows=6;h=n/rows;row=np.floor(y/h).astype(int)%rows;v=(y%h)/h;big=unit(fbm(n,1.5,3.2,hi=5));soft=fbm(n,4,3.0,hi=20);grain=fbm(n,24,1.7,ax=40,hi=420)
+    cut=(np.arange(rows)*389%n);j=np.minimum((x-cut[row])%n,(cut[row]-x)%n);j2=np.minimum((x-cut[row]-n*.5)%n,(cut[row]+n*.5-x)%n);e=np.minimum(np.minimum(v,1-v)*h,np.minimum(j,j2));side=((x-cut[row])%n<n*.5).astype(int)
+    tone=r.uniform(-1,1,(rows,2));t=np.clip(.40+.05*tone[row,side]+.07*(big-.5)+.045*grain+.012*soft,0,1);img=ramp(t,[(0,'#1d0e10'),(.35,'#3d1f1b'),(.6,'#5d3226'),(1,'#96603f')]);img*=(.45+.55*smooth(1.2,5,e))[...,None];H=smooth(0,6,e)*.7+grain*.02
+    save(OUT+'clock.webp',img,88);save(OUT+'clock-n.webp',normal(blur(H,1),2.0),92,size=512);dial()
+def dial(): # the face of a great clock let into the floor: green enamel, brass, twelve figures; the boards run away from it like rays
     import cairocffi as cairo
-    seed(121);n=N;r=noise.rng;x,y=grid(n);k=4;w=n/k;big=unit(fbm(n,1.5,2.6));mid=fbm(n,8,2.0);fine=fbm(n,120,.5);brush=fbm(n,30,1.2,ax=1,ay=9,hi=420);cx=np.floor(x/w).astype(int)%k;cy=np.floor(y/w).astype(int)%k
-    fx=x%w;fy=y%w;e=np.minimum(np.minimum(fx,w-fx),np.minimum(fy,w-fy));tone=r.uniform(-.09,.09,(k,k))[cy,cx]
-    t=np.clip(.36+tone+.14*(big-.5)+.05*mid+.035*fine+.045*brush,0,1);img=ramp(t,[(0,'#140c12'),(.3,'#33201f'),(.55,'#5a3527'),(.8,'#8f5836'),(1,'#d49a5e')]);H=smooth(0,6,e)*.7+.02*brush
-    green=smooth(.60,.86,unit(fbm(n,3,2.2))*.75+.35*np.exp(-e/20));img=mix(img,ramp(np.clip(.45+.14*mid+.08*fine,0,1),[(0,'#12302f'),(.5,'#2b6460'),(1,'#7fb8a4')]),green*.62)
-    img*=(.30+.70*smooth(0,5,e))[...,None];img+=(np.exp(-((e-7)/1.6)**2)*.10)[...,None]
-    f=cairo.ImageSurface(cairo.FORMAT_A8,n,n);c=cairo.Context(f);c.set_line_cap(cairo.LINE_CAP_ROUND)
-    for i in range(k):
-        for j in range(k):
-            c.save();c.translate((i+.5)*w,(j+.5)*w);q=w/2-24;c.set_line_width(2.6);c.move_to(-q+18,-q)
-            for a in range(4):c.line_to(q-18,-q);c.curve_to(q-18,-q+10,q-10,-q+18,q,-q+18);c.rotate(math.pi/2);c.move_to(-q+18,-q)
-            c.stroke();c.restore()
-    for X,Y,R in WIN: # numerals around the two big ones, minute marks around all
-        for ax in (-n,0,n):
-            for ay in (-n,0,n):
-                c.save();c.translate(X+ax,Y+ay);c.set_line_width(3)
-                for i in range(60):
-                    a=i*math.pi/30;l=11 if i%5==0 else 5;c.move_to(math.cos(a)*(R+27),math.sin(a)*(R+27));c.line_to(math.cos(a)*(R+27+l),math.sin(a)*(R+27+l));c.stroke()
-                c.arc(0,0,R+44,0,7);c.stroke()
-                if R>150:
-                    c.arc(0,0,R+84,0,7);c.stroke();c.select_font_face('Serif',cairo.FONT_SLANT_NORMAL,cairo.FONT_WEIGHT_BOLD);c.set_font_size(32)
-                    for i,s in enumerate(('XII','I','II','III','IIII','V','VI','VII','VIII','IX','X','XI')):c.save();c.rotate(i*math.pi/6);xb,yb,tw,th,_,_=c.text_extents(s);c.move_to(-tw/2-xb,-(R+53));c.show_text(s);c.restore()
-                c.restore()
-    f.flush();st=f.get_stride();G=np.frombuffer(bytes(f.get_data()),np.uint8).reshape(n,st)[:,:n].astype(np.float32)/255
-    al=np.ones((n,n),np.float32);rim=np.zeros((n,n),np.float32);inside=np.zeros((n,n),np.float32);dome=np.zeros((n,n),np.float32);glass=np.zeros((n,n),np.float32);bolt=np.zeros((n,n),np.float32)
-    for X,Y,R in WIN:
-        dx,dy=tor(n,x,y,X,Y);d=np.hypot(dx,dy);th=np.arctan2(dy,dx);W=20.;ri=smooth(R-1,R+1,d)*(1-smooth(R+W-1,R+W+1,d));rim=np.maximum(rim,ri);dome=np.maximum(dome,ri*np.sqrt(np.clip(1-((d-R-W/2)/(W/2))**2,0,1)));ins=1-smooth(R-1,R+1,d);inside=np.maximum(inside,ins)
-        glass=np.maximum(glass,ins*(.07+.26*np.exp(-((d-R*.9)/(R*.075))**2)*np.clip(-np.cos(th-.9),0,1)**2+.12*np.exp(-((dx*.8+dy*.6+R*.28)/(R*.10))**2)*(d<R*.86)));m=10 if R<150 else 16;u=(th/(2*np.pi)*m)%1-.5;bolt=np.maximum(bolt,(np.hypot(u*2*np.pi/m*(R+W/2),d-R-W/2)<4.6)*1.)
-        img*=(1-.45*np.exp(-np.maximum(d-R-W,0)/9)*(d>R+W))[...,None]
-    gb=np.clip(.52+.24*mid+.14*fine+.3*dome-.2,0,1);brass=ramp(gb,[(0,'#5a3a18'),(.5,'#b58440'),(1,'#ffe6a0')]);img=mix(img,brass,np.clip(G*.86,0,1)*(1-inside));img=mix(img,brass*(.55+.6*dome)[...,None],rim);img=mix(img,np.ones_like(img)*hexc('#3a2412'),blur(bolt,.8)*.85);H=np.maximum(H*(1-rim),rim*(.8+.9*dome)+blur(bolt,1)*.5)+G*.10*(1-inside)
-    img=mix(img,np.ones_like(img)*hexc('#ffe9c0'),inside);al=np.where(inside>.5,np.maximum(glass,1-inside),1.);al=np.maximum(al,1-inside)
-    # rivets along the seams
-    ri=sp.ball_()
-    for i in range(k):
-        for j in range(k):
-            for a in range(6):
-                for (X,Y) in ((i*w+13,(j+(a+.5)/6)*w),((i+(a+.5)/6)*w,j*w+13)):
-                    if all(np.hypot(*tor(n,X,Y,Q,Z))>R+30 for Q,Z,R in WIN):stamp(img,ri,X,Y,0,.085,hexc('#c48a56'),1,(1,3,2,.6),H,1.3)
-    save(OUT+'clock.webp',np.clip(img,0,1),78,al);save(OUT+'clock-n.webp',normal(blur(H,1.0),3.0),80,size=512)
-    m=512;seed(122);h=unit(fbm(m,2,2.6));d=np.hypot(*tor(m,*grid(m),256,256));img=ramp(np.clip(.25+.55*h,0,1),[(0,'#1a0a08'),(.4,'#5a2410'),(.7,'#b4561c'),(1,'#ffb04a')]);save(OUT+'clock-glow.webp',img,80)
+    seed(122);n=1536;x,y=grid(n);X=(x-n/2+.5)/(n/2);Y=(y-n/2+.5)/(n/2);r=np.hypot(X,Y);th=np.arctan2(Y,X)%(2*np.pi);R0=noise.rng;big=unit(fbm(n,1.5,3.2,hi=5));soft=fbm(n,5,3.0,hi=30);px=2/n;q=1/.655 # everything below was drawn for a floor of .655
+    k=24;u=(th/(2*np.pi)*k+.5);i=np.floor(u).astype(int)%k;fr=u-np.floor(u);dj=np.minimum(fr,1-fr)*2*np.pi/k*r/px;ax=i*2*np.pi/k;al=X*np.cos(ax)+Y*np.sin(ax);ac=-X*np.sin(ax)+Y*np.cos(ax)
+    gr=cv2.remap(fbm(1024,24,1.7,ax=40,hi=420),((al*460+i*131)%1024).astype(np.float32),((ac*460+i*77)%1024).astype(np.float32),cv2.INTER_LINEAR,borderMode=cv2.BORDER_WRAP);tone=R0.uniform(-1,1,k)[i]
+    img=ramp(np.clip(.45+.06*tone+.09*(big-.5)+.045*gr+.012*soft,0,1),[(0,'#1d0e10'),(.35,'#3d1f1b'),(.6,'#5d3226'),(1,'#96603f')])*(.55+.45*smooth(1.2,4.5,dj))[...,None]
+    et=np.clip(.46+.08*(big-.5)+.02*soft,0,1);green=ramp(et,[(0,'#0c1f1f'),(.5,'#1d4440'),(1,'#4a8a7a')]);en=smooth(.300*q-px,.300*q+px,r)*(1-smooth(.452*q-px,.452*q+px,r));img=mix(img,green,en);img=mix(img,green,1-smooth(.118*q-px,.118*q+px,r))
+    f=cairo.ImageSurface(cairo.FORMAT_A8,n,n);c=cairo.Context(f);c.translate(n/2,n/2);c.scale(n/2*q,n/2*q);c.set_source_rgba(1,1,1,1);c.set_line_join(cairo.LINE_JOIN_ROUND);c.set_line_cap(cairo.LINE_CAP_ROUND)
+    for a,w in ((.118,.010),(.290,.006),(.303,.012),(.449,.012),(.462,.006),(.642,.016)):c.new_path();c.arc(0,0,a,0,7);c.set_line_width(w);c.stroke()
+    for i in range(60):
+        c.save();c.rotate(i*math.pi/30);c.set_line_width(.0075 if i%5==0 else .003);c.set_line_cap(cairo.LINE_CAP_BUTT);c.move_to(0,-.312);c.line_to(0,-.334 if i%5 else -.340);c.stroke();c.restore()
+    c.select_font_face('DejaVu Serif',cairo.FONT_SLANT_NORMAL,cairo.FONT_WEIGHT_BOLD);c.set_font_size(.068)
+    for i,s in enumerate(('XII','I','II','III','IV','V','VI','VII','VIII','IX','X','XI')):
+        c.save();c.rotate(i*math.pi/6);xb,yb,tw,h,_,_=c.text_extents(s);c.move_to(-tw/2-xb,-.372);c.show_text(s);c.restore()
+    for i in range(12):
+        c.save();c.rotate(i*math.pi/6);L=.272 if i%3==0 else .218;w=.017 if i%3==0 else .011;c.move_to(0,-L);c.line_to(w,-.150);c.line_to(0,-.130);c.line_to(-w,-.150);c.close_path();c.fill()
+        c.translate(0,-.550);c.move_to(0,-.030);c.line_to(.014,0);c.line_to(0,.030);c.line_to(-.014,0);c.close_path();c.fill();c.restore()
+    for i in range(16):
+        a=i*math.pi/8-math.pi/2;w=.088 if i%4==0 else .058 if i%2==0 else .026;(c.line_to if i else c.move_to)(math.cos(a)*w,math.sin(a)*w)
+    c.close_path();c.fill();f.flush();G=np.frombuffer(bytes(f.get_data()),np.uint8).reshape(n,f.get_stride())[:,:n].astype(np.float32)/255;gc=ramp(np.clip(.56+.05*soft+.14*np.sin(th*2+r*3.3)+.10*(big-.5),0,1),[(0,'#6a4a20'),(.5,'#c0924a'),(1,'#ffe3a0')])
+    img*=(1-.40*np.clip(np.roll(np.roll(G,3,0),2,1)-G,0,1))[...,None];b=cv2.GaussianBlur(G,(0,0),1.0);li=np.clip((np.roll(b,-1,0)-np.roll(b,1,0)+np.roll(b,-1,1)-np.roll(b,1,1))*.5,-1,1);img=mix(img,gc*(1+.45*li)[...,None],G*.95)
+    save(OUT+'clock-dial.webp',np.clip(img,0,1),80,1-smooth(.650*q-3*px,.650*q,r))
 def shell():
     f,c=sp.canvas();import cairocffi as cairo
     c.move_to(0,.8);c.curve_to(-.5,.5,-.95,-.1,-.8,-.45);c.curve_to(-.5,-.95,.5,-.95,.8,-.45);c.curve_to(.95,-.1,.5,.5,0,.8);c.set_source(sp.lin(0,.8,0,-.9,(0,'#9a9a9a'),(1,'#ffffff')));c.fill_preserve();sp.col(c,'#6a6a6a',.6);c.set_line_width(.03);c.stroke()
@@ -304,8 +272,7 @@ def starfish():
     f,c=sp.canvas()
     for i in range(5):
         c.save();c.rotate(i*2*math.pi/5);c.move_to(-.24,.05);c.curve_to(-.2,-.4,-.13,-.75,0,-.92);c.curve_to(.13,-.75,.2,-.4,.24,.05);c.close_path();c.set_source(sp.lin(-.2,0,.2,0,(0,'#b0b0b0'),(.5,'#ffffff'),(1,'#a0a0a0')));c.fill()
-        sp.col(c,'#fff6e8',.85)
-        for k in range(5):c.arc(0,-.15-k*.14,.035-.004*k,0,7);c.fill()
+        sp.col(c,'#fff6e8',.45);c.set_line_width(.045);c.move_to(0,-.12);c.line_to(0,-.66);c.stroke()
         c.restore()
     return sp.done(f)
 if __name__=='__main__':

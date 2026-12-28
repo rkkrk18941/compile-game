@@ -33,8 +33,8 @@ let restored=new R.Room({saved:r.save()});rank.record(R.open(restored.view(1)),f
 assert.equal(rank.read().length,2);assert.equal(rank.totals(rank.read(),true).length,3);
 restored.start();assert(!restored.G.ranking);assert.equal(restored.G.series.number,2);
 assert.deepEqual([...rank.totals(rank.read(),false)].map(x=>x.rank),[1,1,3,3,5,5]);
-ctx.window.WWCHARA.push({name:'Test',movies:['1.mp4','2.mp4','3.mp4','4.mp4','5.mp4'],lines:{brew:Array.from({length:10},(_,i)=>i+'.mp3')}});
-for(const [fn,n] of [[()=>cast.nextMovie(5),5],[()=>cast.speech(5,'brew'),10],[()=>cast.nextMovie(0),3]]){
+const extra=ctx.window.WWCHARA.push({name:'Test',movies:['1.mp4','2.mp4','3.mp4','4.mp4','5.mp4'],lines:{brew:Array.from({length:10},(_,i)=>i+'.mp3')}})-1;
+for(const [fn,n] of [[()=>cast.nextMovie(extra),5],[()=>cast.speech(extra,'brew'),10],[()=>cast.nextMovie(0),3]]){
  let prev='';for(let run=0;run<100;run++){let seen=new Set();for(let i=0;i<n;i++){let v=fn();assert(v);assert.notEqual(v,prev);seen.add(v);prev=v}assert.equal(seen.size,n)}
 }
 assert.equal(cast.speech(0,'start'),'');assert.match(cast.speech(2,'brew'),/3-brew/);

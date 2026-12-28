@@ -29,7 +29,7 @@ window.WWCHARA[9]={
  normal:catPath+'-normal.webp',panic:catPath+'-panic.webp',
  sleepy:catPath+'-sleepy.webp',happy:catPath+'-happy.webp',
  stand:catPath+'-stand.webp?v=20261228stand4',
- cover:catPath+'.webp?v=20261228score2',movie:catPath+'.mp4?v=20261228maovoice'
+ cover:catPath+'.webp?v=20261228score2',movie:catPath+'.mp4?v=20261228wash1'
 };
 
 const brunoPath='encore/bruno';

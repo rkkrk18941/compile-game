@@ -22,18 +22,20 @@ window.WWCHARA=[
  {name:'ルナ',normal:'5-normal.webp',panic:'5-panic.webp',sleepy:'5-sleepy.webp',happy:'5-happy.webp',movie:'5-win.mp4?v=20261227fish',cover:'5-cover.webp',spell:'星を結ぶ月'}    // 5  紫
 ];
 
-// 横画面のゲスト演出。各キャラに専用の映像1本と表情4種。
-for(const [id,name,spell] of [
- ['rem','レム','月下の青薔薇'],
- ['ram','ラム','花吹雪の刃'],
- ['emilia','エミリア','氷花の祝福'],
- ['reinhard','ラインハルト','天を分かつ一閃'],
- ['maomao','猫猫','間に合え！'],
- ['eren','エレン','壁の向こうへ'],
- ['mikasa','ミカサ','紅の軌跡'],
- ['bruno','ブチャラティ','黄金のジッパー']
+// 横画面のゲスト演出。各キャラに専用の映像3本と表情4種。
+for(const [id,name,spell,second,third] of [
+ ['rem','レム','月下の青薔薇','苺をひとつ','水面の願い'],
+ ['ram','ラム','花吹雪の刃','内緒の相棒','芋むきの達人'],
+ ['emilia','エミリア','氷花の祝福','白鳥の円舞曲','雪解けの朝'],
+ ['reinhard','ラインハルト','天を分かつ一閃','流星を砕く','草原の騎士'],
+ ['maomao','猫猫','間に合え！','夜光茸の森','紫の証拠'],
+ ['eren','エレン','壁の向こうへ','裏切りの雨','扉の先の海'],
+ ['mikasa','ミカサ','紅の軌跡','風を追って','ひと針の約束'],
+ ['bruno','ブチャラティ','黄金のジッパー','特急列車の奇襲','運命のコイン']
 ]){
  const base='encore/'+id,rev='?v=20261228score2';
- window.WWCHARA.push({name,spell,wide:true,lines:{},cover:base+'.webp'+rev,movies:[base+'.mp4'+rev],
+ window.WWCHARA.push({name,spell,wide:true,lines:{},cover:base+'.webp'+rev,spells:[spell,second,third],
+  movies:['','-2','-3'].map(part=>base+part+'.mp4'+rev),
+  covers:['','-2','-3'].map(part=>base+part+'.webp'+rev),
   normal:base+'-normal.webp'+rev,happy:base+'-happy.webp'+rev,panic:base+'-panic.webp'+rev,sleepy:base+'-sleepy.webp'+rev});
 }

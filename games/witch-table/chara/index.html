@@ -75,17 +75,31 @@ summary{cursor:pointer;color:#fff3dc;margin:22px 0 14px}
 #player.wide{box-sizing:border-box;width:min(97vw,1100px)}
 #player.wide #clip{width:100%;height:auto;max-width:100%;aspect-ratio:16/9;max-height:calc(96dvh - 123px);object-fit:contain}
 @media(max-width:590px){#covers button.guest{width:calc(50% - 5px)}#player.wide #spell{font-size:14px}}
+
+.marathon{display:flex;gap:10px;margin-bottom:18px}
+.marathon button,#guests{flex:1;border-radius:10px;margin:0;font-size:14px;padding:12px 4px}
+#fresh{background:#ffda91;color:#361730;font-weight:700}
+#guests{background:#fde0ad12;color:#ffdda5;border:1px solid #ffdda588}
+#covers .trio{grid-column:span 5;display:flex;flex-direction:column;gap:4px;padding-top:10px;min-width:0}
+#covers .trio strong{font-family:serif;color:#ffdaa3;font-size:16px;text-align:center;margin:0 0 3px}
+#covers .trio button{width:100%;font-size:13px;line-height:1.55}
+#covers .trio .choose{display:flex;text-align:left;align-items:center;gap:5px;padding:7px 4px;border-top:1px solid #eedcbb29;border-radius:0}
+#covers .trio .choose small{font:11px/1 monospace;color:#ecc08a}
+#covers .trio .choose:hover,#covers .trio .choose:focus-visible{background:#ffffff10}
+.film.tracks{display:grid;gap:1px;overflow:hidden}
+.film.tracks button{border-radius:0;padding:12px}
+@media(max-width:590px){#covers .trio{width:calc(50% - 5px)}#covers .trio .choose{font-size:12px;min-height:39px}#covers .trio strong{font-size:14px}.marathon button,#guests{font-size:13px}}
 </style></head>
 <body>
 <header><a href="../">‹　ゲームへ</a></header>
 <main>
 <div class="theatre"><div class="headline"><h1>勝利ムービー</h1><button id="watchAll">▶　全員を連続再生</button></div>
-<button id="guests" type="button">▶　新キャラ8人を連続再生</button><div id="covers"></div></div>
+<div class="marathon"><button id="fresh" type="button">▶　新作16本</button><button id="guests" type="button">▶　ゲスト全24本</button></div><div id="covers"></div></div>
 <dialog id="player" aria-labelledby="spell"><div class="headline"><b id="spell"></b><button id="dismiss" aria-label="閉じる">×</button></div>
 <video id="clip" playsinline controls preload="none"></video><p id="fault" hidden>再生できませんでした。<a href="#">動画を開く</a></p>
 <div id="selector"><button id="prev">‹　前へ</button><button id="again">再生し直す</button><button id="next">次へ　›</button></div></dialog>
 <h1 id="voices">キャラクターとボイス</h1>
-<p>新キャラ8人は音楽と効果音付きの勝利ムービーを楽しめます。従来の魔女5人は、番号で対戦ボイスと勝利ムービーを選べます。</p>
+<p>ゲスト8人の勝利ムービーは各3本。対戦では3本が一巡するまで重複せず、ランダムに流れます。従来の魔女5人は、番号で対戦ボイスと勝利ムービーを選べます。</p>
 <div id="slots"></div>
 <dialog id="zoom" aria-label="肖像画"><form method="dialog"><button aria-label="閉じる">×</button></form><div></div><b></b></dialog>
 <details><summary>画像・動画の登録状況と差し替え方法</summary>
@@ -116,8 +130,8 @@ summary{cursor:pointer;color:#fff3dc;margin:22px 0 14px}
 <button data-copy="ask3">この文をコピー</button>
 <p style="margin:11px 0 0">1人だけ、表情が1枚だけでも入れられます。足りない分は、ふつうの絵か仮の絵で動きます。</p></section>
 </details></main>
-<script src="chara.js?v=20261228score2"></script>
-<script src="../cast.js?v=20261228score2"></script>
+<script src="chara.js?v=20261228trio3"></script>
+<script src="../cast.js?v=20261228trio3"></script>
 <script>
 'use strict';
 const COLOR=['青緑','赤紫','緑','オレンジ','紫'],LABEL={normal:['ふつう',''],panic:['焦り','パンクしそう'],sleepy:['眠い','スカスカ'],happy:['勝ち','得点・勝利']};
@@ -126,7 +140,7 @@ document.getElementById('slots').innerHTML=WWCAST.order.map((k,position)=>{const
  return `<section id="witch-${k+1}" class="c${k%5}"><h2>${position+1}　${WWCAST.name(k)||COLOR[k%5]}<small>${WWCAST.name(k)?COLOR[k%5]:'名前は未定'}</small></h2><div class="four">${WWCAST.MOODS.map(m=>`<div><button class="pic" type="button" aria-label="${WWCAST.name(k)||COLOR[k%5]}の${LABEL[m][0]}を拡大">${WWCAST.tag(k,m)}</button><b>${LABEL[m][0]}</b><span>${LABEL[m][1]||'　'}</span><em class="${e[m]?'ok':'kari'}" data-file="${e[m]||''}">${e[m]?'入っています':e.normal?'ふつうで代用':'仮'}</em></div>`).join('')}</div>
  ${e.wide?'':`<div class="takes" role="group" aria-label="${e.name}のボイス選択"><small>ボイス</small>${['ランダム','1','2','3'].map((label,i)=>`<button data-take="${i}" aria-pressed="${!i}">${label}</button>`).join('')}</div>
  <div class="voices">${['選択','調合','得点','ピンチ'].map((label,j)=>`<button data-voice="${k+1}-${['select','brew','point','panic'][j]}" aria-pressed="false" aria-label="${e.name}の${label}ボイス">${label}</button>`).join('')}</div>`}
- <div class="film">${WWCAST.movie(k)?`<button data-reel="${k}"><b>▶　${e.spell||"勝利ムービー"}</b>勝利ムービー　›</button>`:'<span>勝利ムービー</span><em class="kari">空き（仮の演出）</em>'}</div></section>`}).join('');
+ ${e.spells?`<div class="film tracks">${e.spells.map((title,t)=>`<button data-reel="${k}" data-cut="${t+1}"><b>▶　${title}</b>0${t+1}　›</button>`).join('')}</div>`:`<div class="film">${WWCAST.movie(k)?`<button data-reel="${k}"><b>▶　${e.spell||"勝利ムービー"}</b>勝利ムービー　›</button>`:'<span>勝利ムービー</span><em class="kari">空き（仮の演出）</em>'}</div>`}</section>`}).join('');
 const sample=new Audio();
 let active=null;
 function stopSample(){
@@ -160,25 +174,39 @@ document.querySelectorAll('[data-file]').forEach(async e=>{if(e.dataset.file&&!a
 
 const player=document.getElementById('player'),clip=document.getElementById('clip'),fault=document.getElementById('fault');
 const reels=WWCAST.order.filter(k=>WWCAST.movie(k));
-document.getElementById('covers').innerHTML=reels.map(k=>`<button class="${list[k].wide?'guest':''}" data-reel="${k}"><span><img src="${list[k].cover||list[k].normal}" alt=""></span>${list[k].spell||'勝利ムービー'}<small>${WWCAST.name(k)}</small></button>`).join('');
-let current=0,chain=false;
+const guests=reels.filter(k=>list[k].wide);
+const guestCuts=guests.flatMap(k=>list[k].movies.map((_,i)=>({k,take:i+1})));
+const allCuts=[...reels.filter(k=>!list[k].wide).map(k=>({k})),...guestCuts];
+document.getElementById('covers').innerHTML=reels.map(k=>{
+ const e=list[k],name=WWCAST.name(k);
+ if(!e.spells)return `<button data-reel="${k}"><span><img src="${e.cover||e.normal}" alt=""></span>${e.spell||'勝利ムービー'}<small>${name}</small></button>`;
+ return `<div class="trio"><button class="guest" data-reel="${k}" aria-label="${name}の3本を連続再生"><span><img src="${e.covers[1]}" alt=""></span><strong>${name}</strong></button>${e.spells.map((title,t)=>`<button class="choose" data-reel="${k}" data-cut="${t+1}" aria-label="${name}　${title}"><small>0${t+1}</small>${title}</button>`).join('')}</div>`
+}).join('');
+let current=0,chain=false,queue=allCuts;
 function playReel(i,auto=false){
  stopSample();
- current=(i+reels.length)%reels.length;chain=auto;
- const k=reels[current],entry=list[k];fault.hidden=true;
- document.getElementById('spell').textContent=WWCAST.name(k)+'　✦　'+(entry.spell||'勝利ムービー');
+ current=(i+queue.length)%queue.length;chain=auto;
+ const item=queue[current],k=item.k,entry=list[k];fault.hidden=true;
+ const take=item.take||takeFor(k,(k+1)+'-win');
+ document.getElementById('spell').textContent=WWCAST.name(k)+'　✦　'+(entry.spells?.[take-1]||entry.spell||'勝利ムービー');
  player.classList.toggle("wide",!!entry.wide);
- clip.poster=entry.cover||entry.normal;clip.src=WWCAST.movie(k,takeFor(k,(k+1)+'-win'));fault.querySelector('a').href=clip.src;
- if(!player.open)player.showModal();clip.play().catch(()=>{ /* Native controls remain available when autoplay is restricted. */ })
+ clip.poster=entry.covers?.[take-1]||entry.cover||entry.normal;clip.src=WWCAST.movie(k,take);fault.querySelector('a').href=clip.src;
+ if(!player.open)player.showModal();clip.play().catch(()=>{})
 }
-document.querySelectorAll('[data-reel]').forEach(b=>b.onclick=()=>playReel(reels.indexOf(Number(b.dataset.reel))));
-document.getElementById('guests').onclick=()=>playReel(reels.findIndex(k=>list[k].wide),true);
-document.getElementById('watchAll').onclick=()=>playReel(0,true);
+function marathon(items){queue=items;playReel(0,true)}
+document.querySelectorAll('[data-reel]').forEach(b=>b.onclick=()=>{
+ const k=Number(b.dataset.reel),take=Number(b.dataset.cut);
+ if(list[k].wide&&!take)return marathon(guestCuts.filter(item=>item.k===k));
+ queue=allCuts;playReel(queue.findIndex(item=>item.k===k&&(!take||item.take===take)))
+});
+document.getElementById('fresh').onclick=()=>marathon(guestCuts.filter(item=>item.take>1));
+document.getElementById('guests').onclick=()=>marathon(guestCuts);
+document.getElementById('watchAll').onclick=()=>marathon(allCuts);
 document.getElementById('dismiss').onclick=()=>player.close();
-document.getElementById('prev').onclick=()=>playReel(current-1);
-document.getElementById('next').onclick=()=>playReel(current+1);
-document.getElementById('again').onclick=()=>playReel(current,chain);
-clip.onended=()=>{if(chain&&current+1<reels.length&&player.open)playReel(current+1,true)};
+document.getElementById('prev').onclick=()=>playReel(current-1,chain);
+document.getElementById('next').onclick=()=>playReel(current+1,chain);
+document.getElementById('again').onclick=()=>{clip.currentTime=0;clip.play().catch(()=>{})};
+clip.onended=()=>{if(chain&&current+1<queue.length&&player.open)playReel(current+1,true)};
 clip.onerror=()=>{if(player.open&&clip.hasAttribute('src'))fault.hidden=false};
 player.onclose=()=>{chain=false;clip.pause();clip.removeAttribute('src');clip.load()};
 player.onclick=e=>{if(e.target===player&&e.clientX<player.getBoundingClientRect().left)player.close()};

@@ -129,7 +129,7 @@ function home(){
  <div class="prompt">${cpus?'<b>CPU '+AI.LEVELS[cfg.level]+'</b>　'+LEVEL_NOTE[cfg.level]+'<br>':''}<b>できた素材</b>　${chainNote(cfg.chain)}<br>${cfg.advanced?'魔女は12種から各自2枚引き、1枚を選びます。':'全員が見習い。1度だけ手札を交換できます。'}</div>
  ${btn('start',(x?'新しく始める':'対戦開始')+'　›　'+cfg.h+'人'+(cpus?' ＋ CPU '+cpus+'人':''),x?'full':'primary full')}
  <div class="fine">${cfg.h>1?'同じ端末で交代します。':''}レシピは原作の60枚です。 ${btn('guide','詳細','text')}</div>`}
- </section></div><footer><nav><a href="${pdf}" target="_blank" rel="noopener">公式説明書 PDF ↗</a><a href="https://tabletopia.com/games/whirling-witchcraft" target="_blank" rel="noopener">Tabletopia ↗</a><a href="chara/?v=20261228score2">魔女の肖像画・ボイス・勝利ムービー ›</a><a href="stardust.html">星屑のまわし鍋 ›</a></nav>Game by Erik Andersson Sundén　·　Illustration by Weberson Santiago<br>© 2021 Alderac Entertainment Group</footer>`);
+ </section></div><footer><nav><a href="${pdf}" target="_blank" rel="noopener">公式説明書 PDF ↗</a><a href="https://tabletopia.com/games/whirling-witchcraft" target="_blank" rel="noopener">Tabletopia ↗</a><a href="chara/?v=20261228trio3">魔女の肖像画・ボイス・勝利ムービー ›</a><a href="stardust.html">星屑のまわし鍋 ›</a></nav>Game by Erik Andersson Sundén　·　Illustration by Weberson Santiago<br>© 2021 Alderac Entertainment Group</footer>`);
  wantTable()
 }
 
@@ -272,8 +272,10 @@ function reel(ps,real){return new Promise(done=>{
  const k=ps[0].who,meta=window.WWCHARA?.[k]||{};
  s.classList.toggle('wide',!!meta.wide);
  fetchMovie(k);v=film.get(k);film.delete(k);
- if(meta.cover){
-  const still=new URL('chara/'+meta.cover,location.href).href;
+ const variant=meta.movies?.findIndex((_,i)=>CAST.movie(k,i+1)===v.src);
+ const cover=meta.covers?.[variant]||meta.cover;
+ if(cover){
+  const still=new URL('chara/'+cover,location.href).href;
   s.style.setProperty('--still','url("'+still+'")');v.poster=still
  }
  const guard=()=>{clearTimeout(timer);timer=setTimeout(standIn,11000)};
@@ -284,7 +286,7 @@ function reel(ps,real){return new Promise(done=>{
  v.onended=end;v.onerror=standIn;
  const credit=s.querySelector('.credit');
  credit.querySelector('small').textContent=g.series&&WW.finished(g)?'CHAMPION':'VICTORY';
- const sub=document.createElement('em');sub.textContent=[CAST.name(k),meta.spell].filter(Boolean).join('　✦　');credit.append(sub);
+ const sub=document.createElement('em');sub.textContent=[CAST.name(k),meta.spells?.[variant]||meta.spell].filter(Boolean).join('　✦　');credit.append(sub);
  try{v.currentTime=0}catch{}v.muted=!sound;s.querySelector('.screen').append(v);
  if(v.error)return standIn();
  v.play().catch(()=>{if(over||!v)return;v.muted=true;s.querySelector('[data-a="loud"]').textContent='音を出す';v.play().catch(standIn)})

@@ -17,6 +17,11 @@
 #dialog .pose-hint{font-size:13px;margin:0 0 12px}
 #dialog [data-a^="figuresize:"]{font-variant-numeric:tabular-nums}
 #dialog [data-a^="figure:"] .face{display:block;margin:auto;width:60px;height:60px}
+#symbolTip{position:fixed;z-index:40;pointer-events:none;display:flex;align-items:center;gap:6px;max-width:calc(100vw - 16px);padding:6px 12px 6px 7px;background:#321534;color:#fff6dd;border:1px solid #ffda94;border-radius:24px;box-shadow:0 3px 12px #17082266;font-size:15px;font-weight:800;line-height:1.25}
+#symbolTip[hidden]{display:none}
+#symbolTip .ico{width:28px;height:28px;background-color:#fff3d5}
+.ico[data-symbol]{cursor:help}
+button .ico[data-symbol]{cursor:inherit}
 </style>
 </head>
 <body>
@@ -25,6 +30,7 @@
 <main id="main"></main>
 <div id="shroud" hidden><section id="dialog" role="dialog" aria-modal="true" aria-label="選択画面"></section></div>
 <div id="show" hidden></div>
+<div id="symbolTip" role="status" aria-atomic="true" hidden></div>
 <div id="toast" role="status"></div><canvas id="sparks" aria-hidden="true"></canvas>
 <template id="guide"><article id="rules">
 <small>WHIRLING WITCHCRAFT</small>
@@ -55,6 +61,7 @@
 </article>
 <h3>卓の見方</h3>
 <p>手前があなたです。左隣が<b>くれる人</b>（あなたに鍋を渡す人）、右隣が<b>あげる人</b>（あなたが鍋を渡す人）です。残りの人は、その間か奥に並びます。どの台も、タップすると近づいて見られます。</p>
+<p><b>素材の名前</b>　作業台の左端の絵をタップすると、調合中でも名前だけを確認できます。カードや予想欄の絵もタップすると名前が出ます。カードや選択ボタンは通常の操作も行います。</p>
 <p><b>猫猫の立ち絵</b>　対戦中は猫猫をタップすると、全身と上半身を切り替えられます。画面上の「表示」では大きさも選べます。設定は自分の端末に保存されます。</p>
 <p><b>動かして見る</b>　1本指でなぞるとテーブルが回り、2本指で広げると近づきます。近づいた状態では、1本指で見る場所を動かせます。「全体」で元に戻ります。</p>
 <p><b>素材を選ぶ</b>　斜線の枠があるカードをタップすると、画面の下で素材を選べます。使う素材は、作業台やカードの上で光ります。素材の下に字が出るときは、それが<b>取る場所</b>です。「作業台」は自分の台、「魔術書」は使い放題にした素材です。「できた素材」を「材料にも使う」にしているときは、「50の上」のように、カードの上からも取れます。「⇄」が付いていれば、押して変えられます。</p>
@@ -95,5 +102,5 @@
 <script src="se.js?v=20261228calm"></script>
 <script src="sound.js?v=20261228calm"></script>
 <script src="ranking.js?v=20261228cat"></script>
-<script src="witch.js?v=20261228pose"></script>
+<script src="witch.js?v=20261228names"></script>
 </body></html>

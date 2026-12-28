@@ -596,14 +596,29 @@ function resize(){
 
 /* ------------------------------------------------------------------ tapping */
 const ray=new T.Raycaster(),mouse=new T.Vector2();
+// Card art is drawn in units of its width. UVs stay aligned at all camera angles.
+function cardSymbol(c,uv){
+ if(!c||!uv)return;
+ const x=uv.x-.5,y=(uv.y-.5)*CR;
+ for(const [items,spots] of [[c.a,inSpots],[c.b,outSpots]]){
+  if(!items)continue;
+  const i=spots(items).findIndex(q=>Math.max(Math.abs(q.x-x),Math.abs(q.y-y))<=q.s/2);
+  if(i>=0)return items[i]
+ }
+}
 function hitAt(cx,cy){
  scene.updateMatrixWorld();const b=renderer.domElement.getBoundingClientRect();mouse.set((cx-b.left)/b.width*2-1,1-(cy-b.top)/b.height*2);ray.setFromCamera(mouse,camera);
- const list=[];hand.forEach(h=>list.push(h.g.userData.face));if(chosen<0)coins.forEach(c=>c.m.visible&&list.push(c.m));if(chosen<0)held.forEach(g=>g.userData.tap&&list.push(g.children[2]));if(chosen<0)seats.forEach(q=>{q.cards.forEach(o=>list.push(o.g.userData.face));list.push(q.hit,q.pot.children[0]);list.push(q.doll.plate);if(q.doll.body.visible)list.push(q.doll.body)});
+ const list=[];hand.forEach(h=>list.push(h.g.userData.face));if(chosen<0)coins.forEach(c=>c.m.visible&&list.push(c.m));if(chosen<0)held.forEach(g=>g.userData.tap&&list.push(g.children[2]));if(chosen>=0)seats.forEach(q=>list.push(q.hit));else seats.forEach(q=>{q.cards.forEach(o=>list.push(o.g.userData.face));list.push(q.hit,q.pot.children[0]);list.push(q.doll.plate);if(q.doll.body.visible)list.push(q.doll.body)});
  for(const h of ray.intersectObjects(list,false)){
   const tap=h.object.userData.tap;
   if(tap?.type==='figure'&&h.uv&&Math.abs(h.uv.x-.5)>tap.half)continue;
-  if(h.object.userData.tap)return {...h.object.userData.tap,chosen};const g=h.object.parent;if(g.userData.tap)return {...g.userData.tap,chosen};
-  const s=seats.find(q=>q.hit===h.object||q.pot===g);if(s){if(s.pot===g)return {type:'pot',seat:s.i};const p=s.place;return {type:'row',seat:s.i,t:clamp(Math.round((h.point.z-p.z)/p.s/PZ)+2,0,4)}}
+  if(h.object.userData.tap)return {...h.object.userData.tap,chosen};const g=h.object.parent;
+  if(g.userData.tap){
+   const symbol=h.object===g.userData.face&&cardSymbol(g.userData.c,h.uv);
+   return {...g.userData.tap,chosen,...(symbol?{symbol}:{})}
+  }
+  const s=seats.find(q=>q.hit===h.object||q.pot===g);if(s){if(s.pot===g)return {type:'pot',seat:s.i};const local=s.g.worldToLocal(h.point.clone());
+   return {type:'row',seat:s.i,icon:local.x<=-2.5,t:clamp(Math.round(local.z/PZ)+2,0,4)}}
  }
  return {type:'none',chosen}
 }
@@ -616,7 +631,7 @@ skin.addEventListener('pointermove',e=>{
  p.x=e.clientX;p.y=e.clientY;if(!moved){if(from&&Math.hypot(p.x-from.x,p.y-from.y)>10)moved=true;else return}
  if(own.zoom>1.02)shift(x,y,p.x,p.y);else orbit(p.x-x,p.y-y)
 });
-const lifted=e=>{const tap=fingers.size===1&&fingers.has(e.pointerId)&&!moved&&from&&performance.now()-from.t<900;fingers.delete(e.pointerId);if(!fingers.size)from=null;if(tap&&e.type==='pointerup'&&opt.onTap)opt.onTap(hitAt(e.clientX,e.clientY))};
+const lifted=e=>{const tap=fingers.size===1&&fingers.has(e.pointerId)&&!moved&&from&&performance.now()-from.t<900;fingers.delete(e.pointerId);if(!fingers.size)from=null;if(tap&&e.type==='pointerup'&&opt.onTap)opt.onTap({...hitAt(e.clientX,e.clientY),x:e.clientX,y:e.clientY})};
 skin.addEventListener('pointerup',lifted);skin.addEventListener('pointercancel',lifted);
 skin.addEventListener('wheel',e=>{e.preventDefault();if(chosen<0&&!aloft)zoomAt(e.deltaY>0?.9:1.11,e.clientX,e.clientY)},{passive:false});
 /* screen position of a bench row or a card, for the tests and for the little score labels */

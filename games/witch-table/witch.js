@@ -20,7 +20,20 @@ cfg.who=cfg.who.map(k=>CAST.order.includes(k)?k:spare.shift());
 
 /* ------------------------------------------------------------------ small pieces of HTML */
 const btn=(a,t,cls='',disabled=false)=>`<button type="button" class="${cls}" data-a="${a}" ${disabled?'disabled':''}>${t}</button>`;
-const sym=(i,s='')=>`<i class="ico ${s} ${i>=5?'sig':''}" style="background-position:${i>=5?(i-5)*50:i*25}% center" title="${i>=5?arc[i-5]:types[i]}" role="img" aria-label="${i>=5?arc[i-5]:types[i]}"></i>`;
+const sym=(i,s='')=>`<i data-symbol="${i}" class="ico ${s} ${i>=5?'sig':''}" style="background-position:${i>=5?(i-5)*50:i*25}% center" title="${i>=5?arc[i-5]:types[i]}" role="img" aria-label="${i>=5?arc[i-5]:types[i]}"></i>`;
+let symbolTimer;
+function showSymbol(indexes,x,y){
+ const tip=$('symbolTip');
+ if(!tip||!indexes.length)return;
+ const label=i=>i>=5?arc[i-5]:types[i];
+ if(!indexes.every(i=>Number.isInteger(i)&&i>=0&&i<8))return;
+ tip.innerHTML=indexes.length===5?'？　好きな素材を1種類':indexes.map(i=>sym(i)+'<span>'+label(i)+'</span>').join('<small>または</small>');
+ tip.hidden=false;
+ const w=tip.offsetWidth,h=tip.offsetHeight;
+ tip.style.left=Math.max(8,Math.min(innerWidth-w-8,x-w/2))+'px';
+ tip.style.top=Math.max(8,Math.min(innerHeight-h-8,y>h+30?y-h-24:y+26))+'px';
+ clearTimeout(symbolTimer);symbolTimer=setTimeout(()=>{tip.hidden=true},2000)
+}
 const pieces=(v,empty='なし')=>v.map((n,i)=>n?`<span class="piece">${sym(i)}${n}</span>`:'').join('')||`<span class="muted">${empty}</span>`;
 const translated=(s,none)=>Array.from(s,c=>c==='*'?'<b class="wild">？</b>':`<span class="unit">${options(c).map(i=>sym(i)).join('<em>／</em>')}</span>`).join('')||'<small>'+none+'</small>';
 const mark=c=>c.marks.map((m,i)=>m&&sum(c.marks)>3?'<em>'+m+'</em>'+sym(i+5):sym(i+5).repeat(m)).join('');
@@ -543,6 +556,11 @@ function resultBody(){
 function scored(i,n){const q=table.where({type:'circle',seat:i}),e=document.createElement('div');e.className='plus';e.textContent='＋'+n;e.style.left=q.x+'px';e.style.top=q.y+'px';$('stage').append(e);setTimeout(()=>e.remove(),1500);cue('score')}
 function tapped(t){
  if(!g||!$('shroud').hidden||g.mask)return;
+ if(t.type==='row'||t.symbol){
+  showSymbol(t.type==='row'?[t.t]:options(t.symbol),t.x,t.y);
+  // The icon column is safe for inspection, even while choosing ingredients.
+  if(t.icon||(look===t.seat&&t.seat!==viewer())||raised!==null||(t.type==='hand'&&t.chosen===t.j))return
+ }
  if(t.type==='figure'&&guest(g.ps[t.seat]?.who))return dispatch('figureflip');
  if(raised!==null)return dispatch('lower');
  if(busy){table.skip();if(hasten)hasten();return}
@@ -821,6 +839,12 @@ function dispatch(key){
 }
 document.addEventListener('click',e=>{
  const b=e.target.closest('button[data-a]');
+ const mark=e.target.closest('[data-symbol]')||e.target.closest('.board .row,.stockrow,.piece')?.querySelector('[data-symbol]');
+ if(mark){
+  const box=mark.getBoundingClientRect();
+  showSymbol([+mark.dataset.symbol],box.left+box.width/2,box.top+box.height/2);
+  if(!b||b.dataset.a.startsWith('look:'))return
+ }
  if(hasten&&!(b&&/^(audio|music|guide|place|figure)/.test(b.dataset.a)))hasten();
  if(e.target===$('shroud'))return dismiss();
  if(!b||b.disabled||(!$('shroud').hidden&&!$('dialog').contains(b)))return;

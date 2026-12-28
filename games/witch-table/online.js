@@ -99,7 +99,7 @@ function startRoom(){ // from the lobby into a game
 }
 const newRoom=o=>new WWROOM.Room({...o,host:myCid(),field:()=>takePlace(),ahead:()=>nextPlace(),ask,doArcana:AI.doArcana,doBrew:AI.doBrew,changed:roomChanged});
 function roomChanged(room){ // the game went on: everybody gets their own view of it
- if(!N||N.role!=='host')return;WWRank.tally(room.G,casting());const me=N.people[0].cid;room.seats.forEach((s,i)=>{if(!s.cid)return;if(s.cid===me)receive(room.view(i));else if(!s.away)N.hub.send(s.cid,{k:'view',v:room.view(i)})});saveRoom()
+ if(!N||N.role!=='host')return;const me=N.people[0].cid;room.seats.forEach((s,i)=>{if(!s.cid)return;if(s.cid===me)receive(room.view(i));else if(!s.away)N.hub.send(s.cid,{k:'view',v:room.view(i)})});saveRoom()
 }
 async function reopen(o){ // the page of the person who opened the room was loaded again
  pressed(true,'部屋 '+o.code+' を開き直しています…');const t=run;let hub,code=o.code;

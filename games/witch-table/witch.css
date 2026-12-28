@@ -486,20 +486,18 @@ header i{font-style:normal}#brand{white-space:nowrap}#brand i:before{content:"\3
 body:not(.t3).playing{background:linear-gradient(#1d0c26d9,#1d0c26c4),var(--place,none) center/cover fixed}
 
 
-/* the ranking: the table after a game, and the book */
-.ww-rank{margin:6px 0 10px;border-radius:13px;background:#fff9e9b0;padding:5px 8px 9px;font-size:13px;font-variant-numeric:tabular-nums}
-.ww-rhead,.ww-rrow{display:grid;grid-template-columns:2.3em minmax(0,1fr) 5em 3em;align-items:center;gap:0 4px;min-height:27px;padding:1px 5px 1px 6px;border-bottom:1px solid #78445020;border-left:4px solid var(--h,transparent);text-align:right;line-height:1.2}
-.match .ww-rhead,.match .ww-rrow{grid-template-columns:2.3em minmax(0,1fr) 5em 3.6em 2.7em}
-.ww-rhead{min-height:22px;font-size:11.5px;color:#79365b}.ww-rhead b{grid-column:span 2}
-.ww-rhead b,.ww-rrow b,.ww-book th{text-align:left;overflow-wrap:anywhere}
-.ww-rrow{border-radius:6px 0 0 6px}.ww-rrow.me{background:#ffe49a99}
-.ww-rrow span{color:#854320;text-align:left;font-weight:800;white-space:nowrap}
-.ww-rrow small{font-size:10px;font-weight:700;margin-right:3px}.ww-rrow b small{margin:0 0 0 4px;color:#714656;white-space:nowrap}.ww-rrow b .champ{color:#fff3cf;background:#a8323f;border-radius:5px;padding:1px 5px}
-.ww-rrow u{text-decoration:none;font-weight:700;color:#5b3a4d}.ww-rrow em{font-style:normal;font-weight:900;font-size:15px}
-.ww-rank .ww-rnote{font-size:11.5px;line-height:1.5;color:#764435;margin:6px 2px}
-.ww-rank button.full,.setup button.ww-open{margin:4px 0;padding:7px 10px;min-height:36px;font-size:13px}
-.rdUp{color:#00664c}.rdDown{color:#ae2145}.rdFlat{color:#72625e}
-@media(max-width:344px){.ww-rank{padding:5px 4px 9px}.ww-rank .ww-rhead,.ww-rank .ww-rrow{font-size:12px;gap:0 2px}.ww-rrow small{font-size:9px;margin-right:2px}}
+/* the places after a game, and the book */
+.ww-rank{margin:6px 0 10px;border-radius:13px;background:#fff9e9b0;padding:5px 8px 8px;font-size:14px;font-variant-numeric:tabular-nums}
+.ww-rhead{display:flex;justify-content:space-between;align-items:center;min-height:23px;padding:0 6px;font-size:12px;color:#79365b}
+.ww-rrow{display:grid;grid-template-columns:3.1em minmax(0,1fr) auto 2.7em;align-items:center;gap:0 5px;min-height:30px;padding:1px 7px 1px 6px;border-top:1px solid #78445020;border-left:4px solid var(--h);border-radius:6px 0 0 6px;line-height:1.2;text-align:right}
+.ww-rrow.me{background:#ffe49a80}
+.ww-rrow span{justify-self:start;min-width:2.7em;padding:2px 0;border-radius:99px;text-align:center;font-size:13px;font-weight:900;color:#854320;white-space:nowrap}
+.ww-rrow .p1{background:linear-gradient(#ffe48c,#e6a92f);color:#572b00}.ww-rrow .p2{background:linear-gradient(#f3f5f8,#b7bdc9);color:#363d4b}.ww-rrow .p3{background:linear-gradient(#f2c7a2,#c98653);color:#4b2305}
+.ww-rrow b,.ww-book th{text-align:left;overflow-wrap:anywhere}.ww-rrow small{font-size:10px;margin-left:4px;color:#714656;white-space:nowrap}
+.ww-rrow strong{color:#ae2145}.ww-rrow em{font-style:normal;font-weight:900;white-space:nowrap}
+.ww-rank .ww-rnote{font-size:11.5px;line-height:1.5;color:#764435;margin:6px 4px 0}
+@media(max-height:600px){.ww-rank{padding-top:3px;font-size:13px}.ww-rhead{min-height:20px}.ww-rrow{min-height:26px}.ww-rrow span{padding:1px 0;font-size:12px}}
+.setup button.ww-open{margin:4px 0;padding:7px 10px;min-height:36px;font-size:13px}
 .ww-book table{width:100%;border-spacing:0;margin:12px 0;font-size:clamp(12px,3.6vw,15px);font-variant-numeric:tabular-nums}
 .ww-book th,.ww-book td{padding:8px 3px;border-bottom:1px solid #6f371f30;text-align:center}
 .ww-book th:nth-child(2){text-align:left;max-width:8em}

@@ -3,13 +3,13 @@
    Online: the host's browser runs the engine and the CPUs; every guest sends its moves and gets back its own view.
    Whatever happens arrives as (events, view): the presenter replays the events one by one (engine.reduceView), then
    settles on the view. One rule runs through the whole interface: the first tap only looks, the second one commits. */
-import { COLORS, COLOR_NAME, SEATS, cardFace, cardVars, wagonSVG, markSVG, faceSVG, FACE_IDS, icon, postmark } from './art.js?v=20261229';
-import { loadThree, createScene } from './scene.js?v=20261229';
-import { createLabels } from './labels.js?v=20261229';
-import { CAST, castBy, lineOf, STAMPS } from './cast.js?v=20261229';
-import { createSound } from './sound.js?v=20261229';
-import { createFx } from './fx.js?v=20261229';
-import * as REC from './records.js?v=20261229';
+import { COLORS, COLOR_NAME, SEATS, cardFace, cardVars, wagonSVG, markSVG, faceSVG, FACE_IDS, icon, postmark } from './art.js?v=20261230';
+import { loadThree, createScene } from './scene.js?v=20261230';
+import { createLabels } from './labels.js?v=20261230';
+import { CAST, castBy, lineOf, STAMPS } from './cast.js?v=20261230';
+import { createSound } from './sound.js?v=20261230';
+import { createFx } from './fx.js?v=20261230';
+import * as REC from './records.js?v=20261230';
 
 const M = window.TTR_MAP, E = window.TTR_ENG, AI = window.TTR_AI, P = window.TTR_PLAN, N = window.TTR_NET;
 const $ = (s) => document.querySelector(s), $$ = (s) => [...document.querySelectorAll(s)];
@@ -31,6 +31,7 @@ function pref(k, v) { prefs[k] = v; store.set(k === 'speed' ? 'pace' : k, v); }
 if (TEST && params.get('speed')) prefs.speed = Number(params.get('speed')) || 1;
 if (TEST && params.get('q')) prefs.quality = params.get('q') === 'low' ? 'low' : 'high';
 const LEVEL_NAME = { 1: 'やさしい', 2: 'ふつう', 3: 'つよい', 4: '最強' };
+const LEVEL_NOTE = { 1: 'よく寄り道をします。はじめての人に。', 2: 'チケットを素直につなぎにきます。', 3: '長い線路と近道を取り合う、手ごわい相手。', 4: '1手ごとに終点まで何十回も試し打ちして決めます。' };
 const COUNT_NOTE = { 2: '2本ならんだ線路は、どちらか1本しか使えません。', 3: '2本ならんだ線路は、どちらか1本しか使えません。', 4: '2本ならんだ線路は、別々の人が1本ずつ使えます。', 5: '2本ならんだ線路は、別々の人が1本ずつ使えます。' };
 const MAX_SEATS = 5, LOCO = 8, GRAY = 9, DECK = 5;
 const RM = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -442,7 +443,7 @@ function beginMatch(m, v) {
   stopAttract(); match = m; queue.length = 0; presenting = false; ff = false; skip = false; setPace();
   ui = freshUi(); m.busySay = 0;
   closeLayer(); hideScreens(); hideCoach(); document.body.classList.remove('counting'); $('#finale').hidden = true; $('#moment').hidden = true; $('#bubbles').innerHTML = ''; $('#stampPad').hidden = true; $('#fly').innerHTML = ''; fx.clear();
-  document.body.classList.add('ingame'); musicTab(false); snd.setMood('game');
+  document.body.classList.add('ingame'); musicTab(false); snd.setMood('game'); stayAwake(true);
   view = v; flapText = ''; slots.forEach((s) => { s._away = false; });
   scene.setSeatColors(m.players.map((pl) => pl.color));
   scene.pose({ free: false, lean: 0, orbit: 0 }); layout(); renderAll(); renderLog();
@@ -492,7 +493,7 @@ function cpuChoose(v, level, style) {
   if (!workerFailed && typeof Worker !== 'undefined') {
     try {
       if (!worker) {
-        worker = new Worker('cpu-worker.js?v=20261229');
+        worker = new Worker('cpu-worker.js?v=20261230');
         worker.onmessage = (e) => { const r = workerWait.get(e.data.id); if (r) { workerWait.delete(e.data.id); r(e.data.a); } };
         worker.onerror = () => { workerFailed = true; workerWait.forEach((r) => r(undefined)); workerWait.clear(); };
       }
@@ -527,7 +528,7 @@ async function cpuStep(m, levelFor) {
   if (m.cpuBusy || !m.alive || m.s.phase !== 'play') return;
   const p = m.s.turn, pl = m.players[p]; m.cpuBusy = true; renderBar();
   const t0 = performance.now(), a = await cpuChoose(E.viewFor(m.s, p), levelFor || pl.cpu || 2, pl.style);
-  const rest = dur(m.s.step ? 260 : 620) - (performance.now() - t0); if (rest > 0) await sleep(rest);
+  const rest = dur(m.s.step ? 240 : 520) - (performance.now() - t0); if (rest > 0) await sleep(rest);
   m.cpuBusy = false;
   if (match !== m || !m.alive || m.s.phase !== 'play' || m.s.turn !== p || (pl.kind === 'guest' && pl.here !== false && !pl.sub)) return;
   let r = a ? E.apply(m.s, Object.assign({}, a, { p })) : { ok: false };
@@ -822,12 +823,18 @@ async function shareResult() {
   try { await navigator.clipboard.writeText(text + '\n' + url); toast('結果をコピーしました', 'good'); } catch (e) { toast('コピーできませんでした', 'bad'); }
 }
 
+/* ================================================================ the whole screen, and a screen that stays on */
+const canFull = !!(document.fullscreenEnabled || document.webkitFullscreenEnabled), isFull = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+function goFull(on) { try { const d = document.documentElement, p = on ? (d.requestFullscreen ? d.requestFullscreen({ navigationUI: 'hide' }) : d.webkitRequestFullscreen()) : (document.exitFullscreen ? document.exitFullscreen() : document.webkitExitFullscreen()); if (p && p.catch) p.catch(() => {}); } catch (e) { /* not allowed here */ } }
+let lamp = null;
+async function stayAwake(on) { try { if (!on) { if (lamp) { const l = lamp; lamp = null; await l.release(); } return; } if (navigator.wakeLock && !document.hidden && (!lamp || lamp.released)) lamp = await navigator.wakeLock.request('screen'); } catch (e) { /* battery saver: the phone decides */ } }
+
 /* ================================================================ menus */
 function openMenu() {
   const inGame = !!(match && view);
-  const l = openLayer(sheet('メニュー', '<div class="stack">' + (inGame ? '<button class="btn" id="mnTix">行き先チケットを見る</button><button class="btn" id="mnLog">できごと</button>' : '') + '<button class="btn" id="mnRules">あそびかた</button><button class="btn" id="mnRec">旅の記録</button><button class="btn" id="mnSet">設定</button>' + (inGame ? '<button class="btn plain" id="mnQuit">タイトルへもどる</button>' : '') + '</div>'));
+  const l = openLayer(sheet('メニュー', '<div class="stack">' + (inGame ? '<button class="btn" id="mnTix">行き先チケットを見る</button><button class="btn" id="mnLog">できごと</button>' : '') + '<button class="btn" id="mnRules">あそびかた</button><button class="btn" id="mnRec">旅の記録</button><button class="btn" id="mnSet">設定</button>' + (canFull ? '<button class="btn" id="mnFull">' + (isFull() ? '全画面をやめる' : '全画面で遊ぶ') + '</button>' : '') + (inGame ? '<button class="btn plain" id="mnQuit">タイトルへもどる</button>' : '') + '</div>'));
   const on = (id, f) => { const el = l.querySelector(id); if (el) el.onclick = () => { snd.play('tap'); closeLayer(); f(); }; };
-  on('#mnTix', openMyTickets); on('#mnLog', () => openLayer(sheet('できごと', log.length ? logHTML(80) : '<p class="note">まだ何も起きていません。</p>', null, { max: '80%' }))); on('#mnRules', openRules); on('#mnRec', openRecords); on('#mnSet', openSettings);
+  on('#mnTix', openMyTickets); on('#mnLog', () => openLayer(sheet('できごと', log.length ? logHTML(80) : '<p class="note">まだ何も起きていません。</p>', null, { max: '80%' }))); on('#mnRules', openRules); on('#mnRec', openRecords); on('#mnSet', openSettings); on('#mnFull', () => goFull(!isFull()));
   on('#mnQuit', () => {
     if (!match || (match.mode === 'cpu' && view.phase !== 'over')) { quitToTitle(); return; }
     if (view.phase === 'over') { quitToTitle(); return; }
@@ -845,10 +852,10 @@ function openSettings() {
   const yn = [[1, 'あり'], [0, 'なし']], f = (t, s, note) => '<div class="field"><span>' + t + '</span>' + s + (note ? '<small>' + note + '</small>' : '') + '</div>';
   const l = openLayer(sheet('設定', f('動きの速さ', seg('sSpeed', [[0.7, 'ゆっくり'], [1, 'ふつう'], [1.7, 'はやい']], prefs.speed)) + f('道案内', seg('sGuide', [[2, 'いつも'], [1, '選んだときだけ'], [0, 'なし']], prefs.guide), 'チケットをつなぐ近道を、地図に水色で出します。') +
     f('カードの取り方', seg('sTap', [[0, '2回タップ'], [1, '1回タップ']], prefs.oneTap ? 1 : 0), '1回タップにすると、触ったカードをすぐ取ります。') + f('CPUのおしゃべり', seg('sTalk', yn, prefs.talk ? 1 : 0)) + f('文字の大きさ', seg('sBig', [[0, 'ふつう'], [1, '大きい']], prefs.big ? 1 : 0)) +
-    f('効果音', seg('sSound', yn, prefs.sound ? 1 : 0)) + f('BGM', seg('sBgm', yn, prefs.bgm ? 1 : 0)) + '<button class="btn plain" id="sTune">曲と音量をえらぶ</button>' + f('振動', seg('sBuzz', yn, prefs.buzz ? 1 : 0)) + f('画質', seg('sQ', [['high', 'きれい'], ['low', '軽い']], prefs.quality)) + '<button class="btn plain" id="sTips">はじめての案内をもう一度出す</button>'));
+    f('効果音', seg('sSound', yn, prefs.sound ? 1 : 0)) + f('BGM', seg('sBgm', yn, prefs.bgm ? 1 : 0)) + '<button class="btn plain" id="sTune">曲と音量をえらぶ</button>' + f('振動', seg('sBuzz', yn, prefs.buzz ? 1 : 0)) + (canFull ? f('画面', seg('sFull', [[0, 'ふつう'], [1, '全画面']], isFull() ? 1 : 0)) : '') + f('画質', seg('sQ', [['high', 'きれい'], ['low', '軽い']], prefs.quality)) + '<button class="btn plain" id="sTips">はじめての案内をもう一度出す</button>'));
   const bind = (id, fn) => l.querySelectorAll('#' + id + ' button').forEach((b) => { b.onclick = () => { l.querySelectorAll('#' + id + ' button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); snd.play('tap'); fn(b.dataset.v); }; });
   bind('sSpeed', (v) => { pref('speed', Number(v)); setPace(); }); bind('sGuide', (v) => { pref('guide', Number(v)); if (view) renderAll(); }); bind('sTap', (v) => pref('oneTap', v === '1')); bind('sTalk', (v) => pref('talk', v === '1'));
-  bind('sBig', (v) => { pref('big', v === '1'); bigText(); }); bind('sSound', (v) => { pref('sound', v === '1'); snd.unlock(); snd.music(); snd.play('score'); }); bind('sBgm', (v) => { pref('bgm', v === '1'); snd.unlock(); snd.music(); }); bind('sBuzz', (v) => { pref('buzz', v === '1'); snd.buzz(40); }); bind('sQ', (v) => { pref('quality', v); scene.setQuality(v); });
+  bind('sBig', (v) => { pref('big', v === '1'); bigText(); }); bind('sSound', (v) => { pref('sound', v === '1'); snd.unlock(); snd.music(); snd.play('score'); }); bind('sBgm', (v) => { pref('bgm', v === '1'); snd.unlock(); snd.music(); }); bind('sBuzz', (v) => { pref('buzz', v === '1'); snd.buzz(40); }); bind('sFull', (v) => goFull(v === '1')); bind('sQ', (v) => { pref('quality', v); scene.setQuality(v); });
   l.querySelector('#sTune').onclick = () => { if (!snd.openMusicPanel()) toast('曲の設定を読み込めませんでした', 'bad'); };
   l.querySelector('#sTips').onclick = () => { ['turn', 'guide', 'claim', 'loco'].forEach((k) => store.del('tip.' + k)); closeLayer(); toast('次のあなたの番から案内が出ます', 'good'); };
 }
@@ -859,7 +866,7 @@ function openRecords() {
 }
 function openRules() {
   const pts = [1, 2, 3, 4, 5, 6];
-  openLayer(sheet('あそびかた', '<p>線路を敷いて、手元の<b>行き先チケット</b>に書かれた2つの都市をつなぎます。最後に点が一番多い人の勝ちです。</p><h4>番が来たら、1つだけえらぶ</h4><ol><li><b>カードを2枚取る</b>　表の5枚か山札から。<ul><li>' + chip(LOCO) + '（SL）はどの色の代わりにもなります。</li><li>表のSLを取ると、その番は1枚で終わり。2枚目に表のSLは取れません。山札から出たSLは1枚として数えます。</li><li>表にSLが3枚そろうと、5枚とも入れかえます。</li></ul></li><li><b>線路を1本敷く</b>　マスの数だけ、同じ色のカードを出します。灰色の線路は好きな1色で。離れた場所でもかまいません。</li><li><b>チケットを引く</b>　3枚引いて、1枚以上残します。</li></ol><h4>線路の点</h4><table class="st"><tr><th>両</th>' + pts.map((n) => '<td>' + n + '</td>').join('') + '</tr><tr><th>点</th>' + pts.map((n) => '<td>' + E.SCORE[n] + '</td>').join('') + '</tr></table><h4>2本ならんだ線路</h4><p>同じ人が両方は取れません。2〜3人のときは、どちらか1本しか使えません（使えない方は薄く表示されます）。</p><h4>終わりかた</h4><p>番の終わりに誰かの列車が<b>残り2両以下</b>になったら、その人もふくめて全員があと1回ずつ。それで終わりです。</p><h4>最後の計算</h4><ul><li>つながったチケットは点が増え、つながらなかったチケットは同じ点だけ<b>減ります</b>。</li><li>一筆書きで一番長い線路の人に<b>＋10点</b>（同じ長さなら全員）。輪になっても、同じ都市を何度通ってもよく、同じ線路は1回だけ数えます。</li><li>同点なら、達成したチケットの多い人、次に一筆書き最長の人。</li></ul><h4>画面の見かた</h4><ul><li>上の名札：点、一筆書きの長さ（金色が1位）、残り列車、カード、チケット。押すと詳しく見られます。</li><li>地図：指でずらし、2本指で拡大。2回タップでそこへ寄ります。右上の' + icon('fit') + 'で全体。</li><li>平らなマスは空き、列車が乗っているのは取られた線路です。</li><li><b>水色のふち</b>はチケットへの近道、<b>白いふち</b>はいま敷ける線路。</li><li>手札の水色の「＋3」は、近道にあと何枚ほしいかです。</li><li>' + icon('bulb') + 'を押すと、おすすめの手と理由が出ます（CPU戦だけ）。</li></ul><p class="note">カード110枚（8色×12枚とSL14枚）、チケット30枚、都市36、線路100本、列車1人45両（「みじかめ」は30両）。カードが足りないときなど細かい場面の扱いは、このゲームのRULES.mdに書いてあります。</p>', null, { max: '92%' }));
+  openLayer(sheet('あそびかた', '<p>線路を敷いて、手元の<b>行き先チケット</b>に書かれた2つの都市をつなぎます。最後に点が一番多い人の勝ちです。</p><h4>番が来たら、1つだけえらぶ</h4><ol><li><b>カードを2枚取る</b>　表の5枚か山札から。<ul><li>' + chip(LOCO) + '（SL）はどの色の代わりにもなります。</li><li>表のSLを取ると、その番は1枚で終わり。2枚目に表のSLは取れません。山札から出たSLは1枚として数えます。</li><li>表にSLが3枚そろうと、5枚とも入れかえます。</li></ul></li><li><b>線路を1本敷く</b>　マスの数だけ、同じ色のカードを出します。灰色の線路は好きな1色で。離れた場所でもかまいません。</li><li><b>チケットを引く</b>　3枚引いて、1枚以上残します。</li></ol><h4>線路の点</h4><table class="st"><tr><th>両</th>' + pts.map((n) => '<td>' + n + '</td>').join('') + '</tr><tr><th>点</th>' + pts.map((n) => '<td>' + E.SCORE[n] + '</td>').join('') + '</tr></table><h4>2本ならんだ線路</h4><p>同じ人が両方は取れません。2〜3人のときは、どちらか1本しか使えません（使えない方は薄く表示されます）。</p><h4>終わりかた</h4><p>番の終わりに誰かの列車が<b>残り2両以下</b>になったら、その人もふくめて全員があと1回ずつ。それで終わりです。</p><h4>最後の計算</h4><ul><li>つながったチケットは点が増え、つながらなかったチケットは同じ点だけ<b>減ります</b>。</li><li>一筆書きで一番長い線路の人に<b>＋10点</b>（同じ長さなら全員）。輪になっても、同じ都市を何度通ってもよく、同じ線路は1回だけ数えます。</li><li>同点なら、達成したチケットの多い人、次に一筆書き最長の人。</li></ul><h4>画面の見かた</h4><ul><li>上の名札：点、一筆書きの長さ（金色が1位）、残り列車、カード、チケット。押すと詳しく見られます。</li><li>地図：指でずらし、2本指で拡大。2回タップでそこへ寄ります。' + icon('fit') + 'で全体。</li><li>平らなマスは空き、列車が乗っているのは取られた線路です。</li><li><b>水色のふち</b>はチケットへの近道、<b>白いふち</b>はいま敷ける線路。</li><li>手札の水色の「＋3」は、近道にあと何枚ほしいかです。</li><li>' + icon('bulb') + 'を押すと、おすすめの手と理由が出ます（CPU戦だけ）。</li></ul><p class="note">カード110枚（8色×12枚とSL14枚）、チケット30枚、都市36、線路100本、列車1人45両（「みじかめ」は30両）。カードが足りないときなど細かい場面の扱いは、このゲームのRULES.mdに書いてあります。</p>', null, { max: '92%' }));
 }
 
 /* ================================================================ screens */
@@ -873,7 +880,7 @@ function leaveGame() {
   match = null; view = null; queue.length = 0; presenting = false; ui = freshUi(); ff = skip = false; setPace(); look = null; finaleRun++;
   document.body.classList.remove('ingame', 'counting'); $('#bubbles').innerHTML = ''; $('#toasts').innerHTML = ''; $('#fly').innerHTML = ''; $('#moment').hidden = true; $('#finale').hidden = true; $('#stampPad').hidden = true; hideCoach(); fx.clear(); labels.clear(); closeLayer(); document.title = 'チケット・トゥ・ライド';
 }
-function quitToTitle() { if (lobby) closeLobby(); leaveGame(); showTitle(); }
+function quitToTitle() { if (lobby) closeLobby(); leaveGame(); stayAwake(false); showTitle(); }
 function showTitle() {
   const d = store.get('save', null), ok = d && d.s && d.s.phase !== 'over', b = $('#goResume'), solo = $('#goSolo');
   b.hidden = !ok; if (ok) b.innerHTML = '<span>続きから<small>' + d.players.length + '人・あなた' + d.s.pl[0].pts + '点・残り' + d.s.pl[0].trains + '両</small></span>'; solo.classList.toggle('main', !ok);
@@ -904,7 +911,7 @@ function attract() {
 function stopAttract() { attractOn++; if (scene) scene.halt(); }
 
 /* ================================================================ online: stamps, host */
-function openStampPad() { const el = $('#stampPad'); if (!el.hidden) { el.hidden = true; return; } const b = rect($('#btnStamp')); el.innerHTML = STAMPS.map((s, i) => '<button data-i="' + i + '" style="--sc:' + s.c + '">' + s.t + '</button>').join(''); el.style.top = b.y - 60 + 'px'; el.style.right = innerWidth - b.x + 8 + 'px'; el.hidden = false; el.querySelectorAll('button').forEach((x) => { x.onclick = () => { el.hidden = true; sendStamp(Number(x.dataset.i)); }; }); }
+function openStampPad() { const el = $('#stampPad'); if (!el.hidden) { el.hidden = true; return; } const b = rect($('#btnStamp')); el.innerHTML = STAMPS.map((s, i) => '<button data-i="' + i + '" style="--sc:' + s.c + '">' + s.t + '</button>').join(''); el.hidden = false; el.style.top = Math.max(8, Math.min(b.y - 60, innerHeight - el.offsetHeight - 8)) + 'px'; el.style.right = innerWidth - b.x + 8 + 'px'; el.querySelectorAll('button').forEach((x) => { x.onclick = () => { el.hidden = true; sendStamp(Number(x.dataset.i)); }; }); }
 function showStamp(p, i) { const s = STAMPS[i]; if (!s || !match || !view || !(p >= 0 && p < view.n)) return; const box = $('#bubbles'); snd.play('say'); if (p !== view.me) snd.buzz(i === 3 ? [50, 40, 50, 40, 50] : 20); bubble(p, esc(s.t), 'stamp', 3000); const el = [...box.querySelectorAll('.stamp')].pop(); if (el) el.style.setProperty('--sc', s.c); }
 function sendStamp(i) { const m = match; if (!m) return; const now = performance.now(); if (now - (m.lastStamp || 0) < 900) return; m.lastStamp = now; if (m.mode === 'guest') m.link.send({ k: 'stamp', i }); else if (m.lobby) m.lobby.link.broadcast({ k: 'stamp', p: m.me, i }); showStamp(view.me, i); }
 function metaOf(m) { return { names: m.players.map((pl) => pl.nm), kinds: m.players.map((pl) => (pl.kind === 'me' ? 'host' : pl.kind)), levels: m.players.map((pl) => pl.cpu || 0), here: m.players.map((pl) => pl.here !== false), sub: m.players.map((pl) => !!pl.sub), colors: m.players.map((pl) => pl.color), faces: m.players.map((pl) => pl.face), series: m.series }; }
@@ -1056,8 +1063,8 @@ function wire() {
   $('#goBack').onclick = async () => { const r = lastRoom(); if (!r) { showTitle(); return; } snd.play('tap'); showScreen('#scrOnline'); $('#onCode').value = r.code; if (!(await joinRoom(r.code))) keepRoom(null); };
   $('#goRules').onclick = () => { snd.play('tap'); openRules(); }; $('#goRecord').onclick = () => { snd.play('tap'); openRecords(); }; $('#goSettings').onclick = () => { snd.play('tap'); openSettings(); };
   $$('[data-back]').forEach((b) => { b.onclick = () => { snd.play('tap'); if (lobby && !match) closeLobby(); resetOnlineUI(); showTitle(); }; });
-  segInit('#segCount', prefs.count, (v) => { pref('count', Number(v)); $('#countNote').textContent = COUNT_NOTE[prefs.count]; renderCast(); }); segInit('#segLevel', prefs.level, (v) => pref('level', Number(v))); segInit('#segLen', prefs.len, (v) => pref('len', Number(v))); segInit('#lobLen', prefs.len, (v) => { pref('len', Number(v)); $$('#segLen button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === v))); if (lobby && lobby.role === 'host') pushLobby(lobby); }); segInit('#segColor', prefs.color, (v) => pref('color', Number(v)));
-  $('#countNote').textContent = COUNT_NOTE[prefs.count] || ''; $('#reCast').onclick = () => { snd.play('flip'); const o = prefs.cast.slice(), k = prefs.count - 1; const next = o.slice(k).concat(o.slice(0, k)); if (k >= 3) next.sort(() => Math.random() - 0.5); pref('cast', next); renderCast(); };
+  segInit('#segCount', prefs.count, (v) => { pref('count', Number(v)); $('#countNote').textContent = COUNT_NOTE[prefs.count]; renderCast(); }); segInit('#segLevel', prefs.level, (v) => { pref('level', Number(v)); $('#levelNote').textContent = LEVEL_NOTE[prefs.level]; }); segInit('#segLen', prefs.len, (v) => pref('len', Number(v))); segInit('#lobLen', prefs.len, (v) => { pref('len', Number(v)); $$('#segLen button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === v))); if (lobby && lobby.role === 'host') pushLobby(lobby); }); segInit('#segColor', prefs.color, (v) => pref('color', Number(v)));
+  $('#countNote').textContent = COUNT_NOTE[prefs.count] || ''; $('#levelNote').textContent = LEVEL_NOTE[prefs.level] || ''; $('#reCast').onclick = () => { snd.play('flip'); const o = prefs.cast.slice(), k = prefs.count - 1; const next = o.slice(k).concat(o.slice(0, k)); if (k >= 3) next.sort(() => Math.random() - 0.5); pref('cast', next); renderCast(); };
   $('#soloStart').onclick = () => {
     snd.unlock(); const d = store.get('save', null);
     if (d && d.s && d.s.phase !== 'over') { const l = openLayer(sheet('新しく始めますか？', '<p>途中のゲームが1つあります。新しく始めると、それは消えます。</p>', '<button class="btn plain" id="nsResume">続きから</button><button class="btn main" id="nsNew">新しく始める</button>')); l.querySelector('#nsResume').onclick = () => { closeLayer(); resumeSolo(); }; l.querySelector('#nsNew').onclick = () => { closeLayer(); store.del('save'); startSolo(false); }; return; }
@@ -1071,7 +1078,7 @@ function wire() {
   $('#players').onclick = (e) => { const b = e.target.closest('.pl'); if (b) openPlayer(Number(b.dataset.p)); };
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { if ($('#layer').firstChild) closeLayer(); else if (ui.sel >= 0) clearSel(); } });
   window.addEventListener('pagehide', () => { if (lobby && lobby.role === 'host') closeLobby(); else if (lobby) { try { lobby.link.close(); } catch (e) { /* ignore */ } } saveSolo(); });
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) document.title = 'チケット・トゥ・ライド'; });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { document.title = 'チケット・トゥ・ライド'; if (match) stayAwake(true); } });
   if (window.ResizeObserver) new ResizeObserver(() => { clearTimeout(layout.t); layout.t = setTimeout(layout, 30); }).observe($('#window')); window.addEventListener('resize', () => { clearTimeout(layout.t); layout.t = setTimeout(layout, 50); }); window.addEventListener('orientationchange', () => setTimeout(layout, 260));
 }
 async function boot() {

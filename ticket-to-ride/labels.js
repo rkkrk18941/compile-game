@@ -2,7 +2,7 @@
    out the map is, and stays sharp. For each scale the names are placed around their pins where they hide the fewest
    route spaces, pins and other names; when the whole map is on a phone, names that would cover the lines are set
    small and without a plate (cities the player is heading for always get the plate). */
-import { GEO } from './scene.js?v=20261229';
+import { GEO } from './scene.js?v=20261230';
 
 const M = window.TTR_MAP;
 const TWO = { 'ソルトレイクシティ': ['ソルトレイク', 'シティ'], 'オクラホマシティ': ['オクラホマ', 'シティ'], 'カンザスシティ': ['カンザス', 'シティ'], 'スーセントマリー': ['スーセント', 'マリー'], 'サンフランシスコ': ['サンフラン', 'シスコ'], 'ニューオーリンズ': ['ニュー', 'オーリンズ'] };

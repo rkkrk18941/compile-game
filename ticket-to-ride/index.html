@@ -14,7 +14,7 @@
 <meta property="og:title" content="チケット・トゥ・ライド">
 <meta property="og:description" content="カードを集めて線路を敷き、行き先チケットの都市を結ぶ。2〜5人、CPU対戦とオンライン対戦。">
 <meta property="og:url" content="https://rkkrk18941.github.io/compile-game/ticket-to-ride/">
-<meta property="og:image" content="https://rkkrk18941.github.io/compile-game/ticket-to-ride/og.jpg?v=20261229">
+<meta property="og:image" content="https://rkkrk18941.github.io/compile-game/ticket-to-ride/og.jpg?v=20261230">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
@@ -22,7 +22,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Zen+Maru+Gothic:wght@500;700;900&display=swap">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&display=swap&text=%E3%83%81%E3%82%B1%E3%83%83%E3%83%88%E3%83%BB%E3%83%88%E3%82%A5%E3%83%BB%E3%83%A9%E3%82%A4%E3%83%89">
-<link rel="stylesheet" href="style.css?v=20261229">
+<link rel="stylesheet" href="style.css?v=20261230">
 </head>
 <body>
 <div id="app">
@@ -81,11 +81,15 @@
   <div class="card">
     <header class="card-h"><button class="ghost" data-back aria-label="もどる"></button><h2>CPUと対戦</h2></header>
     <div class="card-b">
+      <div class="col">
       <div class="field"><span>人数（あなたを入れて）</span><div class="seg" id="segCount"><button data-v="2">2人</button><button data-v="3">3人</button><button data-v="4">4人</button><button data-v="5">5人</button></div><p class="note" id="countNote"></p></div>
-      <div class="field"><span class="with">相手<button class="link" id="reCast">べつの相手にする</button></span><div id="castRow"></div></div>
-      <div class="field"><span>相手の強さ</span><div class="seg" id="segLevel"><button data-v="1">やさしい</button><button data-v="2">ふつう</button><button data-v="3">つよい</button><button data-v="4">最強</button></div></div>
+      <div class="field"><span>相手の強さ</span><div class="seg" id="segLevel"><button data-v="1">やさしい</button><button data-v="2">ふつう</button><button data-v="3">つよい</button><button data-v="4">最強</button></div><p class="note" id="levelNote"></p></div>
       <div class="field"><span>1ゲームの長さ</span><div class="seg" id="segLen"><button data-v="45">ふつう<small>列車45両</small></button><button data-v="30">みじかめ<small>列車30両</small></button></div></div>
+      </div>
+      <div class="col">
+      <div class="field"><span class="with">相手<button class="link" id="reCast">べつの相手にする</button></span><div id="castRow"></div></div>
       <div class="field"><span>あなたの顔と列車の色</span><div class="faces" id="segFace"></div><div class="seg colors" id="segColor"></div></div>
+      </div>
     </div>
     <footer class="card-f"><button class="btn main big" id="soloStart">出発する</button></footer>
   </div>
@@ -126,13 +130,13 @@
 <div id="layer"></div>
 <div id="loader"><div class="ld"><svg viewBox="0 0 96 58" class="ld-wag" aria-hidden="true"></svg><p id="loaderMsg">地図を広げています…</p></div></div>
 
-<script src="map.js?v=20261229"></script>
-<script src="land.js?v=20261229"></script>
-<script src="engine.js?v=20261229"></script>
-<script src="ai.js?v=20261229"></script>
-<script src="plan.js?v=20261229"></script>
-<script src="net.js?v=20261229"></script>
-<script type="module" src="app.js?v=20261229"></script>
+<script src="map.js?v=20261230"></script>
+<script src="land.js?v=20261230"></script>
+<script src="engine.js?v=20261230"></script>
+<script src="ai.js?v=20261230"></script>
+<script src="plan.js?v=20261230"></script>
+<script src="net.js?v=20261230"></script>
+<script type="module" src="app.js?v=20261230"></script>
 <script type="module" src="../assets/game-bgm.mjs?v=20261023-gemini1" data-game-bgm="ticket-to-ride"></script>
 </body>
 </html>

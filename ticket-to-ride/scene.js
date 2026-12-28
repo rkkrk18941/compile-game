@@ -5,7 +5,7 @@
 
    Free route spaces are flat and printed; claimed ones get a coloured track bed with 3D trains on it. That is the
    whole visual language of the board: flat = still free, standing up = taken, and the colour under it says by whom. */
-import { COLORS, SEATS, GRAY_HEX, markPath } from './art.js?v=20261229';
+import { COLORS, SEATS, GRAY_HEX, markPath } from './art.js?v=20261230';
 
 const THREE_URLS = [
   'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js',

@@ -202,6 +202,9 @@ body:not(.ingame) #app{display:block} body:not(.ingame) #window{position:absolut
 .logline{display:flex;gap:8px;padding:4px 0;font-size:12.500px;line-height:1.5;color:var(--dim)} .logline i{flex:none;width:8px;height:8px;border-radius:50%;margin-top:6px;background:var(--pc)} .logline b{color:var(--text)}
 .sheet .logline{color:var(--ink2);border-bottom:1px solid var(--paper2)} .sheet .logline b{color:var(--ink)}
 
+/* sideways the menu needs two columns */
+.wide.tight .sheet .stack{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+
 /* ================================================================== tablets and big monitors: the same desk, larger */
 .large .pl-f{width:28px;height:28px} .large .pl-n{font-size:14.5px} .large .pl-p{font-size:31px} .large .pl-w{font-size:17px} .large .pl-w small{font-size:12px} .large .pl-s{font-size:16.5px} .large .pl-s .ic{font-size:13px} .large .pl-s .tr .ic{font-size:15px}
 .wide.roomy.large .pl-f{width:38px;height:38px} .wide.roomy.large .pl{grid-template-columns:40px minmax(0,1fr) auto auto} .wide.roomy.large .pl-n{font-size:16px} .wide.roomy.large .pl-p{font-size:36px} .wide.roomy.large .pl-s{font-size:17px}
@@ -238,7 +241,16 @@ body:not(.ingame) #app{display:block} body:not(.ingame) #window{position:absolut
 #scrSolo,#scrOnline,#scrLobby{background:rgba(12,26,48,.62)}
 .card-h{display:flex;align-items:center;gap:12px;padding:12px 14px 10px;border-bottom:3px solid var(--stripe)} .card-h h2{margin:0;font-size:19px;font-weight:900}
 .card-b{flex:1;min-height:0;overflow-y:auto;padding:14px 16px;display:flex;flex-direction:column;gap:15px} .card-f{padding:10px 16px 14px;background:var(--livery)} .card-f .btn{width:100%}
+.wide #scrSolo .card{width:min(860px,94%)} .wide #scrSolo .card-b{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;align-items:start}
+.wide.tight .card,.wide.tight #scrSolo .card{width:min(820px,100%)} .wide.tight .card-h{padding:6px 12px 5px} .wide.tight .card-h h2{font-size:16px} .wide.tight .card-h .ghost{width:36px;height:36px}
+.wide.tight .card-b,.wide.tight #scrSolo .card-b{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:9px 22px;align-content:start;align-items:start;padding:9px 16px}
+.wide.tight .col{gap:9px} .wide.tight #countNote{font-size:11px;line-height:1.4} .wide.tight #levelNote{display:none}
+.wide.tight #scrOnline .field:nth-child(1){grid-area:1/1} .wide.tight #scrOnline .field:nth-child(2){grid-area:2/1/4/2} .wide.tight #onCreate{grid-area:1/2;margin-top:23px} .wide.tight #scrOnline .field:nth-child(4){grid-area:2/2} .wide.tight #scrOnline .note{grid-column:1/-1}
+.wide.tight .code-ticket{grid-area:1/1} .wide.tight #lobNote{grid-area:2/1} .wide.tight #lobSeats{grid-area:1/2/6/3} .wide.tight #scrLobby .two{grid-area:3/1} .wide.tight #lobLenBox{grid-area:4/1}
+.wide.tight .card-f{padding:7px 16px 9px} .wide.tight .card-f .btn{min-height:42px} .wide.tight .card .seg button{min-height:32px;font-size:13.500px} .wide.tight .card .field{gap:5px} .wide.tight .faces{max-width:330px} .wide.tight .seg.colors i{width:32px;height:14px} .wide.tight .co{padding:3px 8px} .wide.tight .co .face{width:28px;height:28px} .wide.tight .co span{font-size:10.500px}
+.wide.tight .seat{min-height:40px;padding:3px 8px} .wide.tight .seat .face{width:28px;height:28px} .wide.tight .code-ticket b{font-size:36px}
 @media (min-height:700px) and (min-width:520px){.card{border-radius:12px;overflow:hidden;max-height:calc(100% - 40px)}}
+.col{display:flex;flex-direction:column;gap:15px;min-width:0}
 .field{display:flex;flex-direction:column;gap:7px;min-width:0} .field>span{font-size:13px;color:var(--dim);font-weight:900} .with{display:flex;align-items:center;justify-content:space-between}
 .seg{display:flex;gap:4px;padding:4px;border-radius:9px;background:var(--night)}
 .seg button{flex:1 1 0;min-height:42px;border-radius:6px;font-weight:900;font-size:14.500px;line-height:1.25;color:var(--dim)} .seg button small{display:block;font-size:10.500px;font-weight:700;opacity:.8}
@@ -256,7 +268,7 @@ body:not(.ingame) #app{display:block} body:not(.ingame) #window{position:absolut
 
 /* ================================================================== sheets: paper that slides up over the desk */
 #layer{position:fixed;inset:0;z-index:30;display:flex;align-items:flex-end;justify-content:center;background:rgba(12,26,48,.55);padding:calc(var(--st) + 12px) var(--sr) 0 var(--sl)}
-#layer:empty{display:none} #layer.peek{background:none;pointer-events:none} #layer.peek .sheet{pointer-events:auto}
+#layer:empty{display:none} .wide.tight #layer.peek .sheet{max-height:100%!important} #layer.peek{background:none;pointer-events:none} #layer.peek .sheet{pointer-events:auto}
 .sheet{width:min(560px,100%);max-height:100%;display:flex;flex-direction:column;background:var(--paper);color:var(--ink);box-shadow:0 -8px 34px rgba(0,0,0,.45);animation:sheet .2s ease-out}
 @keyframes sheet{from{transform:translateY(40px);opacity:0}}
 .sheet-h{display:flex;align-items:center;gap:10px;padding:9px 10px 8px 16px;border-bottom:2px solid var(--ink)} .sheet-h h3{flex:1;margin:0;font-size:16.500px;font-weight:900;line-height:1.35}

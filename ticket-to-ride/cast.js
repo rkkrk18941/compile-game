@@ -10,7 +10,7 @@ export const CAST = [
     }
   },
   {
-    id: 'sora', nm: 'ソラ', face: 'tsubame', style: 'rush', trait: 'さっさと敷いて早く終わらせる',
+    id: 'sora', nm: 'ソラ', face: 'tsubame', style: 'rush', trait: 'さっさと敷いて早く終える',
     says: {
       start: ['定刻どおりに行くよ！'], long: ['特急、通過！', '一気に行くよ！'], claim: ['はい、次！', '止まらず行くよ'],
       ticket: ['行き先、追加！'], loco: ['機関車は早い者勝ち'], near: ['進路をふさがれた！？', 'むむ、遠回りか'],

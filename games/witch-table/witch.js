@@ -224,7 +224,7 @@ async function advance(){
 }
 async function finishRound(gone){
  if(table){busy=true;pouring();await table.sync(snapshot(),{kind:'collect'});if(gone())return;await wait(200);if(gone())return}
- settle(g);WWRank.record(g,casting());g.mask=false;storeGame();
+ settle(g);WWRank.tally(g,casting());g.mask=false;storeGame();
  if(await ending(gone))return;
  return nextRound()
 }
@@ -689,7 +689,7 @@ function dispatch(key){
  if(a==='close')return dismiss();
  if(a==='level'&&!x)return table&&table.level();
  if(a==='goal'){cfg.goal=WW.seriesGoal(j);return home()}
- if(a==='rank')return WWRank.open(x==='cast');
+ if(a==='rank')return WWRank.open(x);
  if(a==='music')return WWMusic.open();
  if(a==='showcast'){cfg.cast=!!j;if(!j)WWMusic.quiet();return home()}
  if(a==='pickcast')WWMusic.speak(t,'select');

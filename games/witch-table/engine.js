@@ -107,7 +107,9 @@
   const game={n,h,advanced,ps,round:1,draw:shuffle(copy(deck)),discard:[],refill:0};
   if(seriesGoal(goal)>1){
    const carry=prior?.win?.length&&!finished(prior)&&prior.n===n&&prior.series.goal===goal;
-   game.series={goal,number:carry?prior.series.number+1:1,wins:Array.from({length:n},(_,i)=>carry?prior.series.wins[order?order[i]:i]:0)}
+   const from=l=>Array.from({length:n},(_,i)=>carry?l[order?order[i]:i]:0);
+   game.series={goal,number:carry?prior.series.number+1:1,wins:from(prior?.series?.wins)};
+   if(!carry||prior.series.points)game.series.points=from(prior?.series?.points) // what the ranking gave in this match; a match from before that goes on without
   }
   ps.forEach(p=>{p.bench=!!bench});
   if(!advanced)ps.forEach(p=>setup(p,0));
@@ -169,8 +171,8 @@
     if(p.selfPoint&&beforePour===5)return;
     if(receiver.delta===0)receiver.delta=-1
    });
-   const id=globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);
-   g.ranking={id,rows}
+   if(g.series?.points)rows.forEach((r,i)=>{g.series.points[i]+=r.delta});
+   g.ranking={id:Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,11),rows} // the later game has the later id
   }
   g.phase='result'
  }

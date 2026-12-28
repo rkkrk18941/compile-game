@@ -9,7 +9,7 @@
 <meta property="og:description" content="右隣の作業台から素材をあふれさせて、魔法陣に5個集めよう。2〜5人、それぞれのスマホから遊べます。">
 <meta property="og:type" content="website">
 <link rel="preload" as="image" href="jacket.webp">
-<link rel="stylesheet" href="witch.css?v=20261228back2">
+<link rel="stylesheet" href="witch.css?v=20261228rank">
 </head>
 <body>
 <header><a href="../" aria-label="ゲームの一覧へ">‹<i>　一覧</i></a><span id="brand">✦ PLAYROOM ✦</span><button data-a="all" id="everyone">全員</button><button data-a="places">背景</button><button data-a="music" id="music" aria-label="BGMを選ぶ">♫ BGM</button><button data-a="audio" id="audio">音 OFF</button><button data-a="guide">遊び方</button></header>
@@ -54,6 +54,7 @@
 <p><b>伏せたカードを見る・戻す</b>　友達が選び終わるのを待つ間、伏せたカードをタップすると大きく見られます。まだ選んでいる人がいれば、「手札に戻す」で選び直せます。調合を終えたあとも、待っている間は「調合をやり直す」で続きに戻れます。相手がCPUだけのときは、CPUがすぐに選ぶので、出したカードはその場で公開されます。</p>
 <p><b>場のカードを見る</b>　レシピを選んでいるときや待っているときに、場にある自分のカードをタップすると、大きく見られます。</p>
 <p><b>ラウンドの終わり</b>　全員が渡すと鍋が回り、結果が出て、そのまま次のラウンドへ進みます。画面をタップすると早送りできます。何勝先取の対戦では、全員の勝数がいつも画面の上に出ています。</p>
+<p><b>ランキング</b>　1戦終わるたびに、点数で順位が出ます。勝つと＋1、決勝点（魔法陣の5点目）を渡してしまうと−1、ほかの人は±0です。友達との対戦では、いまの顔ぶれが全員そろった対戦だけを足します。どのスマホにも同じ順位が出ます。タイトル画面の「通算ランキング」では、友達との対戦、CPUとの対戦、キャラごとの順位を見られます。</p>
 <p><b>背景</b>　12種類あり、はじめは一戦ごとに変わります。画面の上の「背景」を押すと、対戦中でもいつでも変えられます。変わるのは自分の画面だけです。「このまま」を選ぶと、次の対戦からも同じ背景になります。</p>
 <p><b>キャラ</b>　タイトル画面で「あり」にすると、席に魔女が座ります。台がパンクしそうだと焦り、素材がスカスカだと眠くなり、得点すると喜びます。対戦が終わると、勝者の席に対応する勝利ムービーが流れます。結果画面からもう一度見られます。</p>
 <p><b>透けた素材</b>　これから届きそうな数です。赤い枠は入りきらない分。<br><b>金の丸の数字</b>　右隣が場のレシピで使える数です。<b>×</b>は使わない素材で、台に残りやすい種類です。<br><b>光るカード</b>　今すぐ調合できます。</p>
@@ -71,18 +72,18 @@
 <p>レシピは全員が伏せて選びます。公開したあとは、各自がアルカナと調合を続けて行います。原作では全員のアルカナが済んでから調合に入りますが、待ち時間をなくすために変えました。また、はじめの設定では、できた素材を次のカードの材料に使えません（「できた素材」の設定で原作どおりになります）。1台で遊ぶときは、今回出した番号の小さい人から進めます。鍋と得点は、全員が渡してからまとめて処理します。山札が尽きた場合のみ捨て札、さらに足りなければ同じ構成の山札を補います。</p>
 <a href="https://whatsericplaying.com/2021/11/29/whirling-witchcraft/" target="_blank" rel="noopener">参照したレシピの写真（英語）↗</a><br>
 <a href="https://tsuru-boardgame.com/whirling-witchcraft-kosatsu/" target="_blank" rel="noopener">参照した魔女カードの紹介 ↗</a></template>
-<script src="chara/chara.js?v=20261228back2"></script>
-<script src="cast.js?v=20261228back2"></script>
-<script src="engine.js?v=20261228back2"></script>
-<script src="mix.js?v=20261228back2"></script>
-<script src="models.js?v=20261228back2"></script>
-<script src="ai.js?v=20261228back2"></script>
-<script src="room.js?v=20261228back2"></script>
+<script src="chara/chara.js?v=20261228rank"></script>
+<script src="cast.js?v=20261228rank"></script>
+<script src="engine.js?v=20261228rank"></script>
+<script src="mix.js?v=20261228rank"></script>
+<script src="models.js?v=20261228rank"></script>
+<script src="ai.js?v=20261228rank"></script>
+<script src="room.js?v=20261228rank"></script>
 <script src="../../assets/https-room.js?v=20261101-relay2"></script>
-<script src="net.js?v=20261228back2"></script>
-<script src="online.js?v=20261228back2"></script>
-<script src="se.js?v=20261228back2"></script>
-<script src="sound.js?v=20261228back2"></script>
-<script src="ranking.js?v=20261228back2"></script>
-<script src="witch.js?v=20261228back2"></script>
+<script src="net.js?v=20261228rank"></script>
+<script src="online.js?v=20261228rank"></script>
+<script src="se.js?v=20261228rank"></script>
+<script src="sound.js?v=20261228rank"></script>
+<script src="ranking.js?v=20261228rank"></script>
+<script src="witch.js?v=20261228rank"></script>
 </body></html>

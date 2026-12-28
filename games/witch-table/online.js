@@ -48,6 +48,7 @@ function heard(cid,m){ // something from a guest
  if(!N||N.role!=='host')return;const back=(why,end)=>{N.hub.send(cid,{k:'no',why});if(end)setTimeout(()=>N&&N.hub.drop(cid),900)};
  if(m.k==='bye')return left_(cid,true);
  if(m.k==='hello'&&m.v!==PROTO)return back('version',true);
+ if(m.k==='book'||m.k==='hello'&&m.book)books(cid,m);if(m.k==='book')return;
  const i=N.people.findIndex(p=>p.cid===cid);
  if(N.state==='lobby'){
   if(m.k==='hello'){
@@ -67,6 +68,15 @@ function heard(cid,m){ // something from a guest
  const p=N.people.find(p=>p.cid===cid);if(p)p.on=true;
  if(m.k==='act'&&N.room.act(s,m.step,m.a))return;
  if(m.k==='act'||m.have!==N.room.no)N.hub.send(cid,{k:'view',v:N.room.view(s),again:m.k==='act'&&m.step===N.room.step&&N.room.todo.includes(s)})
+}
+/* The ranking: a guest's hello says in short what that phone knows of the games of us two. If my records say something else, it gets mine,
+   and answers with what I lack (see ranking.js) */
+function books(cid,m){
+ const l=N.state==='game'?N.room.seats:N.people,name=c=>(l.find(x=>x.cid===c)||{}).name,a=name(N.people[0].cid),b=name(cid);if(!a||!b)return;
+ if(m.k==='book')return WWRank.merge(m.list,a,b);
+ const seen=N.books||(N.books={}),x=seen[cid]||(seen[cid]={n:0});if(WWRank.digest(a,b)===m.book){delete seen[cid];return}
+ if(x.last!==m.book){x.last=m.book;return} // perhaps a game has just ended and this hello left before: wait for the next one
+ if(x.n++<3)N.hub.send(cid,{k:'book',list:WWRank.all(a,b)})
 }
 function left_(cid,forGood){
  if(!N||N.role!=='host')return;const p=N.people.find(p=>p.cid===cid);if(!p||p.cid===N.people[0].cid&&N.state==='lobby')return;p.on=false;
@@ -89,7 +99,7 @@ function startRoom(){ // from the lobby into a game
 }
 const newRoom=o=>new WWROOM.Room({...o,host:myCid(),field:()=>takePlace(),ahead:()=>nextPlace(),ask,doArcana:AI.doArcana,doBrew:AI.doBrew,changed:roomChanged});
 function roomChanged(room){ // the game went on: everybody gets their own view of it
- if(!N||N.role!=='host')return;const me=N.people[0].cid;room.seats.forEach((s,i)=>{if(!s.cid)return;if(s.cid===me)receive(room.view(i));else if(!s.away)N.hub.send(s.cid,{k:'view',v:room.view(i)})});saveRoom()
+ if(!N||N.role!=='host')return;WWRank.tally(room.G,casting());const me=N.people[0].cid;room.seats.forEach((s,i)=>{if(!s.cid)return;if(s.cid===me)receive(room.view(i));else if(!s.away)N.hub.send(s.cid,{k:'view',v:room.view(i)})});saveRoom()
 }
 async function reopen(o){ // the page of the person who opened the room was loaded again
  pressed(true,'部屋 '+o.code+' を開き直しています…');const t=run;let hub,code=o.code;
@@ -126,11 +136,14 @@ async function enterRoom(code){
  begun({role:'guest',code,people:[]});remember({role:'guest',code});bindLink(l);hello();main('<div class="pass paper"><h2>部屋 '+code+'</h2><p>つながりました。返事を待っています…</p>'+btn('leaveroom','やめる')+'</div>',true)
 }
 function bindLink(l){N.link=l;N.down=false;l.on('msg',m=>{if(N&&N.link===l)news(m)});l.on('close',()=>{if(N&&N.link===l)N.down=true})}
-function hello(){if(!N||!N.link)return;N.asked=Date.now();N.link.send({k:'hello',cid:myCid(),name:cfg.names[0],who:cfg.who[0],v:PROTO,have:N.no})}
+function hello(){if(!N||!N.link)return;const q=pair();N.asked=Date.now();N.link.send({k:'hello',cid:myCid(),name:cfg.names[0],who:cfg.who[0],v:PROTO,have:N.no,...(q&&{book:WWRank.digest(...q)})})}
+/* the names of whoever runs the room and of myself, once I know them */
+function pair(){const l=N.state==='lobby'?N.people:N.shown&&g?g.ps:[],b=N.state==='lobby'?0:N.boss||0;return N.me!==b&&l[b]&&l[N.me]?[l[b].name,l[N.me].name]:null}
 function news(m){ // something from the person who opened the room
  N.heard=Date.now();N.tries=0;if(m.k==='who')return hello(); // the room was opened again and asks who is there
  if(m.k==='lobby'){N.state='lobby';N.me=m.you;Object.assign(N,{people:m.people,n:m.n,advanced:m.advanced,chain:m.chain,goal:WW.seriesGoal(m.goal),level:m.level,no:-1,step:-1,queue:[],shown:false,sent:null,half:null});remember({role:'guest',code:N.code});return lobby()}
  if(m.k==='view'){if(N.state!=='game'){N.state='game';remember({role:'guest',code:N.code})}if(m.again){N.sent=N.half=null;N.no=-1}return receive(m.v)}
+ if(m.k==='book'){const q=pair(),lack=q?WWRank.merge(m.list,...q):[];if(lack.length)N.link.send({k:'book',list:lack});return}
  if(m.k==='no'){const why=m.why,l=N.link,code=N.code;if(why==='version'&&newer(code))return;forgetRoom();if(l)WWNET.quiet(l);home();cfg.mode=1;home();return netSay(netError({code:why}),true)}
 }
 /* the room speaks a newer language than this page: load the page again, once, and go on into the room */

@@ -1,11 +1,11 @@
-/* チケット・トゥ・ライド — the 3D table (three.js r160 from a CDN). Every texture is drawn here; no image files.
-   Two scenes share one canvas:
-     the world: a wooden table with the map board on it (board units: one route space ≈ 1, x east, z south, y up),
-       route spaces, city pins and the players' train pieces. A perspective camera looks at it from the south;
-       the player pans and pinches it, and it is framed inside layout.board.
-     the tray (HUD): the five face-up train cards, the train deck, the ticket pile, the discards and the player's
-       hand, drawn over the world with an orthographic camera in CSS pixels (y down in the API).
-   The page tells the scene what to show (setView) and asks for animations (flyCard, dropTrains, ...). */
+/* チケット・トゥ・ライド — the 3D board (three.js r160 from a CDN). Every texture is drawn here; no image files.
+   The canvas covers only the map window of the page; cards, tickets and names are HTML on top (app.js, labels.js).
+   Board units: one route space ≈ 1, x east, z south, y up. The camera looks almost straight down when the whole map
+   is in view, so the map is as large and as readable as it can be, and leans over as the player zooms in.
+
+   Free route spaces are flat and printed; claimed ones get a coloured track bed with 3D trains on it. That is the
+   whole visual language of the board: flat = still free, standing up = taken, and the colour under it says by whom. */
+import { COLORS, SEATS, GRAY_HEX, markPath } from './art.js?v=20261229';
 
 const THREE_URLS = [
   'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js',
@@ -22,1138 +22,707 @@ export async function loadThree() {
 }
 
 const M = window.TTR_MAP, LAND = window.TTR_LAND;
-const LOCO = 8, GRAY = 9;
-export const CARD_HEX = ['#d8509a', '#f4f0e6', '#2c6dd0', '#f2c21a', '#f08a1a', '#2a2a2e', '#d6352d', '#2f9a4b', '#ffffff'];
-export const ROUTE_HEX = CARD_HEX.slice(0, 8).concat(['#ffffff', '#a9a8a2']);
-/* the board's printed spaces: the same colours, a touch paler than the cards and the trains */
-const TILE_HEX = ['#dd6aa8', '#f1ede2', '#4a82d6', '#efc534', '#ee9636', '#3b3b40', '#d84a42', '#47a35f', '#ffffff', '#b4b2ab'];
-export const COLOR_NAME = ['ピンク', '白', '青', '黄', 'オレンジ', '黒', '赤', '緑', 'SL'];
-export const COLOR_KANJI = ['桃', '白', '青', '黄', '橙', '黒', '赤', '緑', 'SL'];
-export const SEATS = [      // hex: the trains; ink: the same player's colour for text on the dark panels
-  { id: 'blue', name: '青', hex: '#3474e6', dark: '#1d4aa3', ink: '#7aa8ff' },
-  { id: 'red', name: '赤', hex: '#e2453a', dark: '#9b241c', ink: '#ff8476' },
-  { id: 'green', name: '緑', hex: '#25a85a', dark: '#146b38', ink: '#55d28d' },
-  { id: 'yellow', name: '黄', hex: '#f3c22e', dark: '#a98112', ink: '#f6cd4a' },
-  { id: 'black', name: '黒', hex: '#34363d', dark: '#141519', ink: '#c3c6cf' }
-];
-const JP_FONT = '"Zen Maru Gothic", "Hiragino Maru Gothic ProN", "Hiragino Sans", "Noto Sans JP", "Noto Sans CJK JP", sans-serif';
-const NUM_FONT = '"Fredoka", "Arial Rounded MT Bold", "Zen Maru Gothic", sans-serif';
-const DISPLAY_FONT = '"Mochiy Pop One", "Zen Maru Gothic", "Hiragino Maru Gothic ProN", sans-serif';
+const GRAY = 9;
+const INK = '#1b2636';
+export const GEO = M.geometry({ lane: 0.232, gap: 0.075, rc: 0.35 });
+const SLOT_W = 0.38;
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const lerp = (a, b, t) => a + (b - a) * t;
 const easeIO = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 const easeOut = (t) => 1 - Math.pow(1 - t, 3);
-const easeIn = (t) => t * t * t;
 function canvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
 function rr(x, X, Y, w, h, r) { x.beginPath(); x.moveTo(X + r, Y); x.arcTo(X + w, Y, X + w, Y + h, r); x.arcTo(X + w, Y + h, X, Y + h, r); x.arcTo(X, Y + h, X, Y, r); x.arcTo(X, Y, X + w, Y, r); x.closePath(); }
-function shade(hex, k) {        // k < 0 darker, > 0 lighter
-  const n = parseInt(hex.slice(1), 16); let r = n >> 16, g = (n >> 8) & 255, b = n & 255;
-  if (k < 0) { r *= 1 + k; g *= 1 + k; b *= 1 + k; } else { r += (255 - r) * k; g += (255 - g) * k; b += (255 - b) * k; }
-  return 'rgb(' + Math.round(r) + ',' + Math.round(g) + ',' + Math.round(b) + ')';
-}
 function rand32(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
-/* ================================================================== the map board texture */
-function boardLabelObstacles() {
-  return M.cities.map((c) => ({ x0: c.x - 0.32, x1: c.x + 0.32, y0: c.y - 0.32, y1: c.y + 0.32 }));
-}
-function layoutBoardLabels(ctx, scale) {
-  const B = M.BOX, obstacles = boardLabelObstacles(), placed = [];
-  const labels = M.cities.map((ct) => {
-    const lb = ct.label, fs = Math.round(lb.fs * scale);
-    const lines = lb.text.split('\n').flatMap((line) => line.length > 5 ? [line.slice(0, Math.ceil(line.length / 2)), line.slice(Math.ceil(line.length / 2))] : [line]);
-    ctx.font = '900 ' + fs + 'px ' + JP_FONT;
-    const w = Math.max(...lines.map((t) => ctx.measureText(t).width)) / scale + 0.18;
-    const h = (lines.length - 1) * lb.fs * 1.12 + fs / scale + 0.18;
-    return { ct, fs, lines, w, h, x: ct.x + lb.x, y: ct.y + lb.y };
-  });
-  labels.sort((a, b) => b.w * b.h - a.w * a.h || a.ct.i - b.ct.i);
-  for (const label of labels) {
-    const prefX = label.x, prefY = label.y;
-    const at = (x, y) => {
-      x = clamp(x, B.x0 + label.w / 2 + 0.5, B.x1 - label.w / 2 - 0.5);
-      y = clamp(y, B.y0 + label.h / 2 + 0.5, B.y1 - label.h / 2 - 0.5);
-      return { x0: x - label.w / 2, x1: x + label.w / 2, y0: y - label.h / 2, y1: y + label.h / 2 };
-    };
-    const gap = (r) => Math.hypot(clamp(label.ct.x, r.x0, r.x1) - label.ct.x, clamp(label.ct.y, r.y0, r.y1) - label.ct.y);
-    const candidates = [at(prefX, prefY)];
-    // Keep the edge of every name beside its own pin. Never search distant empty map space.
-    for (const extra of [0, 0.12, 0.24, 0.36]) for (let k = 0; k < 48; k++) {
-      const angle = k * 2 * Math.PI / 48, co = Math.cos(angle), si = Math.sin(angle);
-      const radius = Math.min((label.w / 2 + 0.34) / Math.max(1e-6, Math.abs(co)), (label.h / 2 + 0.34) / Math.max(1e-6, Math.abs(si))) + extra;
-      candidates.push(at(label.ct.x + co * radius, label.ct.y + si * radius));
-    }
-    const area = (a, b) => Math.max(0, Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0)) * Math.max(0, Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0));
-    const score = (r) => 10000 * (obstacles.reduce((n, o) => n + area(r, o), 0) + placed.reduce((n, o) => n + area(r, o.rect), 0)) + Math.hypot((r.x0 + r.x1) / 2 - prefX, (r.y0 + r.y1) / 2 - prefY);
-    const nearby = candidates.filter((r) => gap(r) >= 0.20 && gap(r) <= 0.75);
-    let target = null, best = Infinity;
-    for (const r of nearby.length ? nearby : candidates) {
-      const value = score(r);
-      if (value < best) { target = r; best = value; }
-    }
-    label.rect = target; label.x = (target.x0 + target.x1) / 2; label.y = (target.y0 + target.y1) / 2;
-    placed.push(label);
-  }
-  return placed.sort((a, b) => a.ct.i - b.ct.i);
-}
+/* ================================================================== the printed map */
+const SEA = '#abc6d3', SEA_LINE = '#8fb0c0', LAND_IN = '#efe8d6', LAND_OUT = '#e6dcc4', COAST = '#6f7f86';
 function paintBoard(W) {
   const B = M.BOX, bw = B.x1 - B.x0, bh = B.y1 - B.y0, H = Math.round(W * bh / bw);
   const c = canvas(W, H), x = c.getContext('2d'), S = W / bw;
   const X = (u) => (u - B.x0) * S, Y = (v) => (v - B.y0) * S;
-  const rnd = rand32(7);
-  const path = (flat, close) => {
-    x.beginPath();
+  const rnd = rand32(11);
+  const trace = (flat, close) => {
     for (let i = 0; i < flat.length; i += 2) { const px = X(flat[i] / 100), py = Y(flat[i + 1] / 100); if (i) x.lineTo(px, py); else x.moveTo(px, py); }
     if (close) x.closePath();
   };
-  // sea
-  const sea = x.createLinearGradient(0, 0, W, H);
-  sea.addColorStop(0, '#86b9c4'); sea.addColorStop(1, '#6fa5b4');
-  x.fillStyle = sea; x.fillRect(0, 0, W, H);
-  // water lines along every coast (drawn first; the land covers the inner half)
-  const coastRings = LAND.land.concat(LAND.lakes);
-  [[0.95, 'rgba(255,255,255,0.10)'], [0.62, 'rgba(36,86,104,0.10)'], [0.38, 'rgba(255,255,255,0.14)'], [0.2, 'rgba(36,86,104,0.16)']].forEach(([w, col]) => {
-    x.strokeStyle = col; x.lineWidth = w * S; x.lineJoin = 'round';
-    LAND.land.forEach((r) => { path(r, true); x.stroke(); });
+  const path = (flat, close) => { x.beginPath(); trace(flat, close); };
+  x.fillStyle = SEA; x.fillRect(0, 0, W, H);
+  x.lineJoin = 'round'; x.lineCap = 'round';
+  // two quiet water lines along the coast
+  [[1.05, 'rgba(255,255,255,.16)'], [0.62, 'rgba(255,255,255,.2)'], [0.26, 'rgba(255,255,255,.34)']].forEach(([w, col]) => {
+    x.strokeStyle = col; x.lineWidth = w * S; LAND.land.forEach((r) => { path(r, true); x.stroke(); });
   });
-  // land
-  const land = x.createRadialGradient(W * 0.45, H * 0.45, W * 0.05, W * 0.5, H * 0.5, W * 0.7);
-  land.addColorStop(0, '#f2e6c4'); land.addColorStop(1, '#e3d0a2');
-  x.fillStyle = land;
-  LAND.land.forEach((r) => { path(r, true); x.fill(); });
-  // paper grain on the land
-  x.save();
-  LAND.land.forEach((r) => { path(r, true); });
-  x.beginPath(); LAND.land.forEach((r) => { for (let i = 0; i < r.length; i += 2) { const px = X(r[i] / 100), py = Y(r[i + 1] / 100); if (i) x.lineTo(px, py); else x.moveTo(px, py); } x.closePath(); });
-  x.clip();
-  for (let i = 0; i < W * H / 900; i++) { x.fillStyle = rnd() < 0.5 ? 'rgba(120,90,40,0.05)' : 'rgba(255,255,255,0.06)'; x.fillRect(rnd() * W, rnd() * H, 1 + rnd() * 2.5, 1 + rnd() * 2.5); }
-  // soft relief: a few broad darker blotches (mountain belts, not to scale)
-  [[-8.5, -3.5, 3.6, 0.07], [-6.6, 0.5, 2.6, 0.06], [-10.5, -5, 2.2, 0.05], [7.2, 1.5, 2.4, 0.045]].forEach(([u, v, r0, a]) => {
-    const g = x.createRadialGradient(X(u), Y(v), 0, X(u), Y(v), r0 * S);
-    g.addColorStop(0, 'rgba(150,110,60,' + a + ')'); g.addColorStop(1, 'rgba(150,110,60,0)');
-    x.fillStyle = g; x.fillRect(X(u - r0), Y(v - r0), 2 * r0 * S, 2 * r0 * S);
-  });
+  const land = x.createRadialGradient(W * 0.46, H * 0.46, W * 0.06, W * 0.5, H * 0.5, W * 0.66);
+  land.addColorStop(0, LAND_IN); land.addColorStop(1, LAND_OUT);
+  x.fillStyle = land; LAND.land.forEach((r) => { path(r, true); x.fill(); });
+  // little printed hills and woods, very light, so the land is not empty where no line runs
+  x.save(); x.beginPath(); LAND.land.forEach((r) => trace(r, true)); x.clip();
+  const near = (u, v) => { let d = 9; GEO.forEach((g) => { for (let i = 0; i < g.path.length; i += 4) d = Math.min(d, Math.hypot(g.path[i][0] - u, g.path[i][1] - v)); }); M.cities.forEach((ct) => { d = Math.min(d, Math.hypot(ct.x - u, ct.y - v) - 0.25); }); return d; };
+  const hills = [[-8.6, -4.2, 2.6], [-6.2, -1, 2.2], [-9.8, -6.6, 1.8], [-3.4, 0.6, 1.6], [7.2, 0.2, 1.8], [8.6, -5.4, 1.8], [-6.4, 5.8, 1.8]];
+  const woods = [[2.2, -8.6, 3.2], [-2.6, -9.6, 2.6], [8, -8.4, 2.6], [3.4, 4.2, 2], [6.6, 5.2, 1.6], [-11.6, -8, 1.6]];
+  x.strokeStyle = 'rgba(96,86,60,.34)'; x.fillStyle = 'rgba(120,132,92,.2)'; x.lineWidth = 0.035 * S;
+  const spots = [];
+  const scatter = (list, n, fn) => list.forEach(([cu, cv, r0]) => { for (let i = 0; i < n; i++) { const a = rnd() * 6.283, q = Math.sqrt(rnd()) * r0, u = cu + Math.cos(a) * q * 1.5, v = cv + Math.sin(a) * q; if (near(u, v) < 0.62 || spots.some((s) => Math.hypot(s[0] - u, s[1] - v) < 0.62)) continue; spots.push([u, v]); fn(X(u), Y(v), (0.8 + rnd() * 0.45) * S); } });
+  scatter(hills, 26, (px, py, k) => { x.beginPath(); x.moveTo(px - 0.3 * k, py + 0.16 * k); x.lineTo(px - 0.03 * k, py - 0.2 * k); x.lineTo(px + 0.26 * k, py + 0.16 * k); x.stroke(); x.beginPath(); x.moveTo(px - 0.03 * k, py - 0.2 * k); x.lineTo(px + 0.05 * k, py + 0.14 * k); x.stroke(); });
+  scatter(woods, 22, (px, py, k) => { x.beginPath(); x.moveTo(px, py - 0.24 * k); x.lineTo(px + 0.14 * k, py + 0.12 * k); x.lineTo(px - 0.14 * k, py + 0.12 * k); x.closePath(); x.fill(); x.stroke(); });
   x.restore();
-  // coast line
-  x.strokeStyle = '#6d5c3c'; x.lineWidth = Math.max(1.2, 0.035 * S);
-  LAND.land.forEach((r) => { path(r, true); x.stroke(); });
-  // lakes
-  x.fillStyle = '#86b9c4';
-  LAND.lakes.forEach((r) => { path(r, true); x.fill(); });
-  x.strokeStyle = 'rgba(36,86,104,0.35)'; x.lineWidth = Math.max(1, 0.025 * S);
-  LAND.lakes.forEach((r) => { path(r, true); x.stroke(); });
-  // rivers
-  x.strokeStyle = 'rgba(70,128,150,0.55)'; x.lineWidth = Math.max(1, 0.03 * S); x.lineCap = 'round';
-  LAND.rivers.forEach((r) => { path(r, false); x.stroke(); });
-  // state and province lines, then the national borders
-  x.setLineDash([0.07 * S, 0.11 * S]); x.strokeStyle = 'rgba(120,96,58,0.38)'; x.lineWidth = Math.max(1, 0.025 * S);
+  x.strokeStyle = COAST; x.lineWidth = Math.max(1.4, 0.042 * S); LAND.land.forEach((r) => { path(r, true); x.stroke(); });
+  x.fillStyle = SEA; LAND.lakes.forEach((r) => { path(r, true); x.fill(); });
+  x.strokeStyle = COAST; x.lineWidth = Math.max(1, 0.03 * S); LAND.lakes.forEach((r) => { path(r, true); x.stroke(); });
+  x.strokeStyle = SEA_LINE; x.lineWidth = Math.max(1, 0.032 * S); LAND.rivers.forEach((r) => { path(r, false); x.stroke(); });
+  x.setLineDash([0.05 * S, 0.13 * S]); x.strokeStyle = 'rgba(94,88,72,.3)'; x.lineWidth = Math.max(1, 0.026 * S);
   LAND.states.forEach((r) => { path(r, false); x.stroke(); });
-  x.setLineDash([0.32 * S, 0.12 * S, 0.06 * S, 0.12 * S]); x.strokeStyle = 'rgba(122,72,40,0.7)'; x.lineWidth = Math.max(1.4, 0.05 * S);
+  x.setLineDash([0.34 * S, 0.14 * S, 0.05 * S, 0.14 * S]); x.strokeStyle = 'rgba(94,72,58,.62)'; x.lineWidth = Math.max(1.4, 0.05 * S);
   LAND.borders.forEach((r) => { path(r, false); x.stroke(); });
   x.setLineDash([]);
+  legend(x, X(-14.45), Y(6.05), S);
+  compass(x, X(12.5), Y(7.3), 0.95 * S);
   // frame
-  x.strokeStyle = '#3f3423'; x.lineWidth = 0.09 * S; x.strokeRect(0.25 * S, 0.25 * S, W - 0.5 * S, H - 0.5 * S);
-  x.strokeStyle = 'rgba(63,52,35,0.6)'; x.lineWidth = 0.03 * S; x.strokeRect(0.42 * S, 0.42 * S, W - 0.84 * S, H - 0.84 * S);
-  // compass rose (Atlantic)
-  compass(x, X(12.55), Y(7.2), 1.05 * S);
-  // title cartouche (Pacific)
-  cartouche(x, X(-14.15), Y(6.35), 4.6 * S, 2.6 * S, S);
+  x.strokeStyle = '#1d3557'; x.lineWidth = 0.5 * S; x.strokeRect(0, 0, W, H);
+  x.strokeStyle = '#f3e6c4'; x.lineWidth = 0.07 * S; x.strokeRect(0.36 * S, 0.36 * S, W - 0.72 * S, H - 0.72 * S);
   return c;
 }
-function paintCityNames(W) {
-  const B = M.BOX, S = W / (B.x1 - B.x0), H = Math.round((B.y1 - B.y0) * S);
-  const c = canvas(W, H), x = c.getContext('2d');
-  const X = (u) => (u - B.x0) * S, Y = (v) => (v - B.y0) * S;
-  const labels = layoutBoardLabels(x, S);
-  labels.forEach((l) => {
-    const lb = l.ct.label, fs = l.fs;
-    // A short connector and compact paper backing keep the city association clear over trains.
-    const endX = clamp(l.ct.x, l.rect.x0, l.rect.x1), endY = clamp(l.ct.y, l.rect.y0, l.rect.y1);
-    const d = Math.hypot(endX - l.ct.x, endY - l.ct.y);
-    if (d > 0.34) {
-      x.strokeStyle = '#6d5838'; x.lineWidth = 0.025 * S;
-      x.beginPath(); x.moveTo(X(l.ct.x + (endX - l.ct.x) * 0.30 / d), Y(l.ct.y + (endY - l.ct.y) * 0.30 / d)); x.lineTo(X(endX), Y(endY)); x.stroke();
-    }
-    rr(x, X(l.rect.x0), Y(l.rect.y0), l.w * S, l.h * S, 0.08 * S);
-    x.fillStyle = '#f5edce'; x.fill(); x.strokeStyle = '#9b855b'; x.lineWidth = 0.018 * S; x.stroke();
-    x.font = '900 ' + fs + 'px ' + JP_FONT;
-    x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#2b2116';
-    l.lines.forEach((text, i) => x.fillText(text, X(l.x), Y(l.y + (i - (l.lines.length - 1) / 2) * lb.fs * 1.12)));
-  });
-  return c;
+const JP_FONT = '"Zen Maru Gothic", "Hiragino Maru Gothic ProN", "Hiragino Sans", "Noto Sans JP", "Noto Sans CJK JP", sans-serif';
+const NUM_FONT = '"Barlow Condensed", "Zen Maru Gothic", "Arial Narrow", sans-serif';
+/* how many points a line of each length is worth, printed in the Pacific */
+function legend(x, X0, Y0, S) {
+  const w = 4.5 * S, rowH = 0.46 * S;
+  x.save();
+  x.fillStyle = 'rgba(251,246,230,.94)'; rr(x, X0, Y0, w, rowH * 6 + 0.72 * S, 0.12 * S); x.fill();
+  x.strokeStyle = INK; x.lineWidth = 0.035 * S; x.stroke();
+  x.fillStyle = INK; x.textBaseline = 'middle'; x.textAlign = 'left'; x.font = '900 ' + Math.round(0.3 * S) + 'px ' + JP_FONT;
+  x.fillText('線路の長さと得点', X0 + 0.22 * S, Y0 + 0.34 * S);
+  for (let n = 1; n <= 6; n++) {
+    const y = Y0 + 0.62 * S + rowH * (n - 0.5);
+    for (let i = 0; i < n; i++) { rr(x, X0 + (0.22 + i * 0.5) * S, y - 0.12 * S, 0.42 * S, 0.24 * S, 0.05 * S); x.fillStyle = '#8b98a5'; x.fill(); }
+    x.fillStyle = '#b5322c'; x.textAlign = 'right'; x.font = '700 ' + Math.round(0.44 * S) + 'px ' + NUM_FONT; x.fillText(String(M.SCORE[n]), X0 + w - 0.5 * S, y + 0.02 * S);
+    x.fillStyle = INK; x.font = '700 ' + Math.round(0.22 * S) + 'px ' + JP_FONT; x.fillText('点', X0 + w - 0.2 * S, y + 0.04 * S);
+  }
+  x.restore();
 }
 function compass(x, cx, cy, r) {
   x.save(); x.translate(cx, cy);
-  x.strokeStyle = 'rgba(52,44,30,0.75)'; x.lineWidth = r * 0.03;
-  x.beginPath(); x.arc(0, 0, r * 0.82, 0, Math.PI * 2); x.stroke();
-  x.beginPath(); x.arc(0, 0, r * 0.74, 0, Math.PI * 2); x.stroke();
-  for (let k = 0; k < 8; k++) {
-    const a = k * Math.PI / 4, long = k % 2 === 0, L = long ? r : r * 0.6, w = long ? r * 0.16 : r * 0.11;
-    x.save(); x.rotate(a);
-    x.beginPath(); x.moveTo(0, -L); x.lineTo(w, 0); x.lineTo(0, 0); x.closePath(); x.fillStyle = long ? '#3d3322' : '#6b5a3d'; x.fill();
-    x.beginPath(); x.moveTo(0, -L); x.lineTo(-w, 0); x.lineTo(0, 0); x.closePath(); x.fillStyle = '#efe3c2'; x.fill(); x.stroke();
+  x.strokeStyle = 'rgba(27,38,54,.6)'; x.lineWidth = r * 0.035;
+  x.beginPath(); x.arc(0, 0, r * 0.8, 0, Math.PI * 2); x.stroke();
+  for (let k = 0; k < 4; k++) {
+    x.save(); x.rotate(k * Math.PI / 2);
+    x.beginPath(); x.moveTo(0, -r); x.lineTo(r * 0.17, 0); x.lineTo(0, 0); x.closePath(); x.fillStyle = k ? '#3c4d63' : '#b5322c'; x.fill();
+    x.beginPath(); x.moveTo(0, -r); x.lineTo(-r * 0.17, 0); x.lineTo(0, 0); x.closePath(); x.fillStyle = '#fbf6e6'; x.fill(); x.stroke();
     x.restore();
   }
-  x.fillStyle = '#3d3322'; x.font = '900 ' + Math.round(r * 0.32) + 'px ' + NUM_FONT; x.textAlign = 'center'; x.textBaseline = 'middle';
-  x.fillText('N', 0, -r * 1.18);
+  x.fillStyle = INK; x.font = '700 ' + Math.round(r * 0.42) + 'px ' + NUM_FONT; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('N', 0, -r * 1.24);
   x.restore();
 }
-function cartouche(x, X0, Y0, w, h, S) {
-  x.save();
-  x.fillStyle = 'rgba(244,234,206,0.92)'; rr(x, X0, Y0, w, h, 0.25 * S); x.fill();
-  x.strokeStyle = '#3f3423'; x.lineWidth = 0.05 * S; x.stroke();
-  x.strokeStyle = 'rgba(63,52,35,0.55)'; x.lineWidth = 0.02 * S; rr(x, X0 + 0.14 * S, Y0 + 0.14 * S, w - 0.28 * S, h - 0.28 * S, 0.18 * S); x.stroke();
-  x.fillStyle = '#3a2d1c'; x.textAlign = 'center'; x.textBaseline = 'middle';
-  x.font = Math.round(0.62 * S) + 'px ' + DISPLAY_FONT;
-  x.fillText('北アメリカ鉄道図', X0 + w / 2, Y0 + h * 0.4);
-  x.font = '700 ' + Math.round(0.3 * S) + 'px ' + JP_FONT;
-  x.fillStyle = '#6b5a3d';
-  x.fillText('RAILWAYS OF NORTH AMERICA · 1900', X0 + w / 2, Y0 + h * 0.72);
-  // a little locomotive
-  x.restore();
+function paintTable() {
+  const c = canvas(512, 512), x = c.getContext('2d'), rnd = rand32(5);
+  x.fillStyle = '#152a47'; x.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 5200; i++) { x.fillStyle = rnd() < 0.5 ? 'rgba(255,255,255,.022)' : 'rgba(0,0,0,.06)'; const px = rnd() * 512, py = rnd() * 512; x.fillRect(px, py, 1 + rnd() * 2, 1 + rnd() * 2); }
+  return c;
 }
-
-/* ================================================================== wood, felt */
-function paintWood(seed) {
-  const c = canvas(1024, 1024), x = c.getContext('2d'), rnd = rand32(seed || 3);
-  x.fillStyle = '#5a3a22'; x.fillRect(0, 0, 1024, 1024);
-  for (let i = 0; i < 120; i++) {
-    const y = rnd() * 1024, a = 0.03 + rnd() * 0.08, h = 2 + rnd() * 18;
-    x.fillStyle = (rnd() < 0.5 ? 'rgba(30,16,8,' : 'rgba(140,96,56,') + a + ')';
-    x.beginPath(); x.moveTo(0, y);
-    for (let k = 0; k <= 16; k++) x.lineTo(k * 64, y + Math.sin(k * 0.7 + i) * 6 + rnd() * 3);
-    for (let k = 16; k >= 0; k--) x.lineTo(k * 64, y + h + Math.sin(k * 0.7 + i) * 6);
-    x.closePath(); x.fill();
+/* a printed route space: flat colour, dark edge, the colour's mark in the middle */
+function paintSlot(col) {
+  const W = 256, H = 104, c = canvas(W, H), x = c.getContext('2d');
+  const base = col === GRAY ? GRAY_HEX : COLORS[col].bg;
+  rr(x, 4, 4, W - 8, H - 8, 20); x.fillStyle = INK; x.fill();
+  rr(x, 14, 14, W - 28, H - 28, 12); x.fillStyle = base; x.fill();
+  x.save(); x.clip();
+  x.fillStyle = 'rgba(255,255,255,.2)'; x.fillRect(0, 14, W, 12);
+  x.fillStyle = 'rgba(0,0,0,.12)'; x.fillRect(0, H - 26, W, 12);
+  x.restore();
+  if (col !== GRAY && markPath(col)) {
+    const light = col === 1 || col === 3 || col === 4;
+    x.save(); x.translate(W / 2 - 21, H / 2 - 21); x.scale(42 / 16, 42 / 16);
+    x.fillStyle = light ? 'rgba(27,38,54,.62)' : 'rgba(255,255,255,.82)'; x.fill(new Path2D(markPath(col))); x.restore();
   }
-  for (let i = 0; i < 9000; i++) { x.fillStyle = 'rgba(0,0,0,' + (rnd() * 0.06) + ')'; x.fillRect(rnd() * 1024, rnd() * 1024, 1 + rnd() * 6, 1); }
+  return c;
+}
+function paintClosed() {
+  const W = 256, H = 104, c = canvas(W, H), x = c.getContext('2d');
+  rr(x, 10, 10, W - 20, H - 20, 16); x.fillStyle = 'rgba(120,120,112,.2)'; x.fill();
+  x.strokeStyle = 'rgba(70,72,72,.42)'; x.lineWidth = 6; x.setLineDash([16, 12]); x.stroke();
   return c;
 }
 
-/* ================================================================== cards */
-/* simple side views of the railway cars (each colour its own), drawn into a box centred at 0,0 of width w */
-function carIcon(x, kind, w, fg, bg) {
-  const h = w * 0.42, u = w / 100;
-  x.save();
-  x.fillStyle = fg; x.strokeStyle = fg; x.lineWidth = 2.2 * u; x.lineJoin = 'round';
-  const wheels = (xs) => { xs.forEach((cx) => { x.beginPath(); x.arc(cx * u, h * 0.5, 7 * u, 0, Math.PI * 2); x.fill(); x.beginPath(); x.fillStyle = bg; x.arc(cx * u, h * 0.5, 2.6 * u, 0, Math.PI * 2); x.fill(); x.fillStyle = fg; }); };
-  const frame = () => { x.fillRect(-46 * u, h * 0.32, 92 * u, 4 * u); x.fillRect(-50 * u, h * 0.34, 4 * u, 3 * u); x.fillRect(46 * u, h * 0.34, 4 * u, 3 * u); };
-  if (kind === 8) {         // steam locomotive
-    rr(x, -44 * u, -h * 0.55, 30 * u, h * 0.9, 3 * u); x.fill();                 // cab
-    x.fillRect(-48 * u, -h * 0.66, 38 * u, 5 * u);                                // roof
-    rr(x, -16 * u, -h * 0.22, 58 * u, h * 0.56, h * 0.28); x.fill();             // boiler
-    x.fillRect(26 * u, -h * 0.62, 9 * u, h * 0.45); x.fillRect(23 * u, -h * 0.7, 15 * u, 5 * u);   // stack
-    x.beginPath(); x.arc(8 * u, -h * 0.24, 7 * u, Math.PI, 0); x.fill();       // dome
-    x.beginPath(); x.moveTo(42 * u, h * 0.2); x.lineTo(54 * u, h * 0.42); x.lineTo(40 * u, h * 0.42); x.closePath(); x.fill();   // cow catcher
-    x.fillStyle = bg; rr(x, -38 * u, -h * 0.42, 18 * u, h * 0.3, 2 * u); x.fill(); x.fillStyle = fg;
-    frame();
-    [[-30, 9], [-6, 10], [18, 10], [36, 6]].forEach(([cx, r]) => { x.beginPath(); x.arc(cx * u, h * 0.5 - (r - 7) * u, r * u, 0, Math.PI * 2); x.fill(); x.beginPath(); x.fillStyle = bg; x.arc(cx * u, h * 0.5 - (r - 7) * u, r * 0.38 * u, 0, Math.PI * 2); x.fill(); x.fillStyle = fg; });
-    // smoke puffs
-    x.globalAlpha = 0.55; [[36, -0.95, 6], [46, -1.18, 8], [60, -1.3, 10]].forEach(([cx, cy, r]) => { x.beginPath(); x.arc(cx * u, h * cy, r * u, 0, Math.PI * 2); x.fill(); }); x.globalAlpha = 1;
-    x.restore(); return;
-  }
-  if (kind === 0) {         // box car
-    rr(x, -44 * u, -h * 0.62, 88 * u, h * 0.92, 3 * u); x.fill();
-    x.fillStyle = bg; x.fillRect(-10 * u, -h * 0.5, 2.5 * u, h * 0.74); x.fillRect(8 * u, -h * 0.5, 2.5 * u, h * 0.74);
-    x.fillRect(-8 * u, -h * 0.12, 16 * u, 2 * u); x.fillStyle = fg;
-  } else if (kind === 1) {  // passenger car
-    rr(x, -48 * u, -h * 0.62, 96 * u, h * 0.92, 6 * u); x.fill();
-    x.fillRect(-44 * u, -h * 0.76, 88 * u, 5 * u);
-    x.fillStyle = bg; for (let i = 0; i < 6; i++) rr(x, (-40 + i * 14) * u, -h * 0.45, 9 * u, h * 0.3, 1.5 * u), x.fill(); x.fillStyle = fg;
-  } else if (kind === 2) {  // tank car
-    rr(x, -46 * u, -h * 0.48, 92 * u, h * 0.66, h * 0.33); x.fill();
-    rr(x, -6 * u, -h * 0.72, 12 * u, h * 0.3, 2 * u); x.fill();
-    x.fillStyle = bg; x.fillRect(-46 * u, -h * 0.17, 92 * u, 1.8 * u); x.fillStyle = fg;
-  } else if (kind === 3) {  // refrigerator car
-    rr(x, -44 * u, -h * 0.62, 88 * u, h * 0.92, 3 * u); x.fill();
-    x.fillStyle = bg; for (let i = 0; i < 9; i++) x.fillRect((-38 + i * 9.5) * u, -h * 0.52, 1.6 * u, h * 0.72);
-    x.fillStyle = fg; x.fillRect(-36 * u, -h * 0.82, 8 * u, h * 0.22); x.fillRect(28 * u, -h * 0.82, 8 * u, h * 0.22);
-  } else if (kind === 4) {  // flat car with crates
-    x.fillRect(-46 * u, h * 0.12, 92 * u, 8 * u);
-    rr(x, -40 * u, -h * 0.5, 34 * u, h * 0.62, 2 * u); x.fill(); rr(x, -2 * u, -h * 0.25, 22 * u, h * 0.37, 2 * u); x.fill(); rr(x, 23 * u, -h * 0.62, 18 * u, h * 0.74, 2 * u); x.fill();
-    x.fillStyle = bg; x.fillRect(-40 * u, -h * 0.2, 34 * u, 1.6 * u); x.fillRect(23 * u, -h * 0.25, 18 * u, 1.6 * u); x.fillStyle = fg;
-  } else if (kind === 5) {  // hopper
-    x.beginPath(); x.moveTo(-46 * u, -h * 0.58); x.lineTo(46 * u, -h * 0.58); x.lineTo(40 * u, h * 0.05); x.lineTo(16 * u, h * 0.28); x.lineTo(-16 * u, h * 0.28); x.lineTo(-40 * u, h * 0.05); x.closePath(); x.fill();
-    x.fillStyle = bg; x.fillRect(-1 * u, -h * 0.5, 2 * u, h * 0.7); x.fillStyle = fg;
-  } else if (kind === 6) {  // coal gondola
-    rr(x, -44 * u, -h * 0.25, 88 * u, h * 0.55, 3 * u); x.fill();
-    for (let i = 0; i < 7; i++) { x.beginPath(); x.arc((-36 + i * 12) * u, -h * 0.28, 7 * u, Math.PI, 0); x.fill(); }
-    x.fillStyle = bg; x.fillRect(-44 * u, -h * 0.02, 88 * u, 1.6 * u); x.fillStyle = fg;
-  } else {                  // caboose
-    rr(x, -40 * u, -h * 0.5, 80 * u, h * 0.8, 4 * u); x.fill();
-    rr(x, -12 * u, -h * 0.82, 24 * u, h * 0.36, 2 * u); x.fill();
-    x.fillRect(-44 * u, -h * 0.58, 88 * u, 4 * u);
-    x.fillStyle = bg; rr(x, -30 * u, -h * 0.32, 10 * u, h * 0.24, 1.5 * u); x.fill(); rr(x, 20 * u, -h * 0.32, 10 * u, h * 0.24, 1.5 * u); x.fill(); rr(x, -7 * u, -h * 0.72, 14 * u, h * 0.16, 1.5 * u); x.fill(); x.fillStyle = fg;
-  }
-  frame();
-  wheels([-30, -18, 18, 30]);
-  x.restore();
-}
-const CARD_PX = [256, 360];
-export function paintTrainCard(col) {
-  const [W, H] = CARD_PX, c = canvas(W, H), x = c.getContext('2d');
-  const base = CARD_HEX[col];
-  rr(x, 0, 0, W, H, 26); x.fillStyle = '#fbf6ea'; x.fill();
-  if (col === LOCO) {
-    const g = x.createLinearGradient(0, 0, W, H);
-    ['#d6352d', '#f08a1a', '#f2c21a', '#2f9a4b', '#2c6dd0', '#d8509a'].forEach((h, i) => g.addColorStop(i / 5, h));
-    rr(x, 12, 12, W - 24, H - 24, 18); x.fillStyle = g; x.fill();
-    x.fillStyle = 'rgba(255,255,255,0.22)'; for (let i = -6; i < 12; i++) { x.beginPath(); x.moveTo(i * 34, 12); x.lineTo(i * 34 + 14, 12); x.lineTo(i * 34 + 14 + 200, H); x.lineTo(i * 34 + 200, H); x.closePath(); x.fill(); }
-  } else {
-    rr(x, 12, 12, W - 24, H - 24, 18); x.fillStyle = base; x.fill();
-    const g = x.createLinearGradient(0, 12, 0, H - 12); g.addColorStop(0, 'rgba(255,255,255,0.22)'); g.addColorStop(0.5, 'rgba(255,255,255,0)'); g.addColorStop(1, 'rgba(0,0,0,0.14)');
-    rr(x, 12, 12, W - 24, H - 24, 18); x.fillStyle = g; x.fill();
-  }
-  const dark = col === 5 || col === 2 || col === 6 || col === 7 || col === 0;
-  // the picture panel
-  rr(x, 30, 96, W - 60, 150, 16); x.fillStyle = col === 1 ? '#e6dfcf' : 'rgba(255,255,255,0.86)'; x.fill();
-  x.save(); x.translate(W / 2, 176); carIcon(x, col, 176, col === LOCO ? '#2a2420' : col === 1 ? '#5a554a' : shade(base, -0.42), col === 1 ? '#e6dfcf' : '#ffffff'); x.restore();
-  // colour name and kanji (also for colour-blind players)
-  const ink = col === LOCO ? '#ffffff' : dark ? '#ffffff' : col === 1 ? '#4a4538' : '#2a2116';
-  x.fillStyle = ink; x.textAlign = 'center'; x.textBaseline = 'middle';
-  x.font = (col === LOCO ? '900 64px ' + NUM_FONT : '900 58px ' + JP_FONT);
-  if (col === LOCO) { x.lineWidth = 8; x.strokeStyle = 'rgba(0,0,0,0.35)'; x.strokeText('SL', W / 2, 58); }
-  x.fillText(COLOR_KANJI[col], W / 2, 58);
-  x.font = '700 30px ' + JP_FONT;
-  if (col === LOCO) { x.lineWidth = 6; x.strokeText('どの色にもなる', W / 2, H - 70); }
-  x.fillText(col === LOCO ? 'どの色にもなる' : COLOR_NAME[col], W / 2, H - 70);
-  // corner marks
-  x.font = '900 28px ' + JP_FONT;
-  [[34, 36], [W - 34, H - 36]].forEach(([px, py]) => { x.fillText(col === LOCO ? '★' : COLOR_KANJI[col], px, py); });
-  return c;
-}
-export function paintCardBack() {
-  const [W, H] = CARD_PX, c = canvas(W, H), x = c.getContext('2d');
-  rr(x, 0, 0, W, H, 26); x.fillStyle = '#f3ead2'; x.fill();
-  rr(x, 12, 12, W - 24, H - 24, 18); x.fillStyle = '#1f3b57'; x.fill();
-  x.strokeStyle = 'rgba(242,200,120,0.6)'; x.lineWidth = 4; rr(x, 24, 24, W - 48, H - 48, 12); x.stroke();
-  // rails
-  x.save(); x.translate(W / 2, H / 2); x.rotate(-0.35);
-  x.strokeStyle = 'rgba(242,200,120,0.32)'; x.lineWidth = 6;
-  for (let k = -1; k <= 1; k += 2) { x.beginPath(); x.moveTo(-300, k * 22); x.lineTo(300, k * 22); x.stroke(); }
-  x.lineWidth = 9; for (let i = -12; i <= 12; i++) { x.beginPath(); x.moveTo(i * 26, -34); x.lineTo(i * 26, 34); x.stroke(); }
-  x.restore();
-  x.save(); x.translate(W / 2, H / 2 + 4); carIcon(x, 8, 150, '#f2c878', '#1f3b57'); x.restore();
-  return c;
-}
-/* destination tickets: two city names, a little map with both cities, the points */
-export function paintTicket(t) {
-  const W = 420, H = 280, c = canvas(W, H), x = c.getContext('2d');
-  const T0 = M.tickets[t], A = M.cities[T0.a], B = M.cities[T0.b];
-  rr(x, 0, 0, W, H, 22); x.fillStyle = '#f5ecd2'; x.fill();
-  x.strokeStyle = '#8a6a3c'; x.lineWidth = 4; rr(x, 10, 10, W - 20, H - 20, 14); x.stroke();
-  // the two cities, one per line
-  x.fillStyle = '#2b2116'; x.textAlign = 'left'; x.textBaseline = 'middle';
-  const fit = (s, maxW, size) => { let f = size; x.font = '900 ' + f + 'px ' + JP_FONT; while (x.measureText(s).width > maxW && f > 16) { f -= 2; x.font = '900 ' + f + 'px ' + JP_FONT; } };
-  fit(A.ja, W - 56, 36); x.fillText(A.ja, 26, 46);
-  x.fillStyle = '#b8352a'; x.font = '900 24px ' + JP_FONT; x.fillText('⇄', 28, 88);
-  x.fillStyle = '#2b2116'; fit(B.ja, W - 92, 36); x.fillText(B.ja, 62, 88);
-  // a little map with both cities
-  const mw = 204, mh = mw * (M.BOX.y1 - M.BOX.y0) / (M.BOX.x1 - M.BOX.x0), mx = 22, my = H - 18 - mh;
-  const S = mw / (M.BOX.x1 - M.BOX.x0);
-  const PX = (u) => mx + (u - M.BOX.x0) * S, PY = (v) => my + (v - M.BOX.y0) * S;
-  x.save(); rr(x, mx, my, mw, mh, 10); x.clip();
-  x.fillStyle = '#a9cbd2'; x.fillRect(mx, my, mw, mh);
-  x.fillStyle = '#ead9b0';
-  LAND.land.forEach((r) => { x.beginPath(); for (let i = 0; i < r.length; i += 6) { const px = PX(r[i] / 100), py = PY(r[i + 1] / 100); if (i) x.lineTo(px, py); else x.moveTo(px, py); } x.closePath(); x.fill(); });
-  x.strokeStyle = 'rgba(80,60,30,0.28)'; x.lineWidth = 1.1;
-  M.routes.forEach((r) => { if (r.lane === 1) return; const a = M.cities[r.a], b = M.cities[r.b]; x.beginPath(); x.moveTo(PX(a.x), PY(a.y)); x.lineTo(PX(b.x), PY(b.y)); x.stroke(); });
-  x.strokeStyle = '#c0392b'; x.lineWidth = 3; x.setLineDash([6, 5]);
-  x.beginPath(); x.moveTo(PX(A.x), PY(A.y)); x.lineTo(PX(B.x), PY(B.y)); x.stroke(); x.setLineDash([]);
-  [A, B].forEach((C) => { x.beginPath(); x.arc(PX(C.x), PY(C.y), 6.5, 0, Math.PI * 2); x.fillStyle = '#c0392b'; x.fill(); x.lineWidth = 2.5; x.strokeStyle = '#fff'; x.stroke(); });
-  x.restore();
-  x.strokeStyle = '#8a6a3c'; x.lineWidth = 2; rr(x, mx, my, mw, mh, 10); x.stroke();
-  // the points
-  const px = W - 92, py = my + mh / 2 - 4;
-  x.beginPath(); x.arc(px, py, 56, 0, Math.PI * 2); x.fillStyle = '#c0392b'; x.fill();
-  x.lineWidth = 5; x.strokeStyle = '#f5ecd2'; x.beginPath(); x.arc(px, py, 47, 0, Math.PI * 2); x.stroke();
-  x.fillStyle = '#fff'; x.textAlign = 'center'; x.font = '700 56px ' + NUM_FONT; x.fillText(String(T0.pts), px, py + 2);
-  x.font = '900 22px ' + JP_FONT; x.fillStyle = '#8a6a3c'; x.textAlign = 'left'; x.fillText('点', px + 60, py + 40);
-  return c;
-}
-export function paintTicketBack() {
-  const W = 420, H = 280, c = canvas(W, H), x = c.getContext('2d');
-  rr(x, 0, 0, W, H, 22); x.fillStyle = '#f3ead2'; x.fill();
-  rr(x, 10, 10, W - 20, H - 20, 14); x.fillStyle = '#7a3b22'; x.fill();
-  x.strokeStyle = 'rgba(245,220,170,0.6)'; x.lineWidth = 4; rr(x, 22, 22, W - 44, H - 44, 10); x.stroke();
-  x.fillStyle = '#f5dcaa'; x.textAlign = 'center'; x.textBaseline = 'middle';
-  x.font = '400 46px ' + DISPLAY_FONT; x.fillText('行き先チケット', W / 2, H / 2 - 18);
-  x.font = '700 22px ' + NUM_FONT; x.fillText('DESTINATION', W / 2, H / 2 + 36);
-  return c;
-}
-
-/* ================================================================== geometry */
+/* ================================================================== geometry helpers */
 function roundRectShape(w, h, r) {
   const s = new T.Shape(), x0 = -w / 2, y0 = -h / 2;
   s.moveTo(x0 + r, y0); s.lineTo(x0 + w - r, y0); s.quadraticCurveTo(x0 + w, y0, x0 + w, y0 + r); s.lineTo(x0 + w, y0 + h - r);
   s.quadraticCurveTo(x0 + w, y0 + h, x0 + w - r, y0 + h); s.lineTo(x0 + r, y0 + h); s.quadraticCurveTo(x0, y0 + h, x0, y0 + h - r); s.lineTo(x0, y0 + r); s.quadraticCurveTo(x0, y0, x0 + r, y0);
   return s;
 }
-function normUV(geo) {
-  geo.computeBoundingBox();
-  const b = geo.boundingBox, pos = geo.attributes.position, uv = geo.attributes.uv;
-  for (let i = 0; i < pos.count; i++) uv.setXY(i, (pos.getX(i) - b.min.x) / (b.max.x - b.min.x), (pos.getY(i) - b.min.y) / (b.max.y - b.min.y));
-  uv.needsUpdate = true;
-  return geo;
+/* several simple solids in one geometry, each with its own colour */
+function merge(parts) {
+  let n = 0;
+  const list = parts.map((p) => { const g = p.g.index ? p.g.toNonIndexed() : p.g; if (p.at || p.rot || p.sc) { const e = new T.Euler(...(p.rot || [0, 0, 0])), m = new T.Matrix4().compose(new T.Vector3(...(p.at || [0, 0, 0])), new T.Quaternion().setFromEuler(e), new T.Vector3(...(p.sc || [1, 1, 1]))); g.applyMatrix4(m); } n += g.attributes.position.count; return { g, c: new T.Color(p.c) }; });
+  const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), col = new Float32Array(n * 3);
+  let o = 0;
+  list.forEach(({ g, c }) => { pos.set(g.attributes.position.array, o * 3); nor.set(g.attributes.normal.array, o * 3); for (let i = 0; i < g.attributes.position.count; i++) { col[(o + i) * 3] = c.r; col[(o + i) * 3 + 1] = c.g; col[(o + i) * 3 + 2] = c.b; } o += g.attributes.position.count; });
+  const out = new T.BufferGeometry();
+  out.setAttribute('position', new T.BufferAttribute(pos, 3)); out.setAttribute('normal', new T.BufferAttribute(nor, 3)); out.setAttribute('color', new T.BufferAttribute(col, 3));
+  return out;
 }
-/* a route space: a flat rounded tile 1 long, 0.34 wide (scaled along x per route) */
-function tileGeometry() {
-  const g = new T.ExtrudeGeometry(roundRectShape(1, 0.33, 0.07), { depth: 0.018, bevelEnabled: true, bevelThickness: 0.008, bevelSize: 0.01, bevelSegments: 1, curveSegments: 2 });
-  g.rotateX(-Math.PI / 2);
-  g.translate(0, 0.004, 0);
-  return g;
+const box = (w, h, d) => new T.BoxGeometry(w, h, d);
+const cyl = (r0, r1, h, n = 14) => new T.CylinderGeometry(r0, r1, h, n);
+function mixHex(a, b, k) { const c = new T.Color(a).lerp(new T.Color(b), k); return '#' + c.getHexString(); }
+/* the engine at the head of every line */
+function locoGeometry(seat) {
+  const body = seat.hex, dark = seat.dark, pale = mixHex(seat.hex, '#ffffff', 0.34), gold = '#f6cf5a', ink = '#1b222d';
+  const P = [
+    { g: box(0.8, 0.05, 0.26), at: [0, 0.075, 0], c: ink },
+    { g: cyl(0.115, 0.115, 0.5, 16), rot: [0, 0, Math.PI / 2], at: [0.1, 0.225, 0], c: body },
+    { g: cyl(0.121, 0.121, 0.045, 16), rot: [0, 0, Math.PI / 2], at: [0.02, 0.225, 0], c: gold },
+    { g: cyl(0.121, 0.121, 0.045, 16), rot: [0, 0, Math.PI / 2], at: [0.2, 0.225, 0], c: gold },
+    { g: cyl(0.125, 0.125, 0.09, 16), rot: [0, 0, Math.PI / 2], at: [0.375, 0.225, 0], c: ink },
+    { g: cyl(0.075, 0.05, 0.13, 12), at: [0.36, 0.375, 0], c: ink },
+    { g: new T.SphereGeometry(0.062, 12, 8), at: [0.11, 0.335, 0], c: gold },
+    { g: box(0.25, 0.24, 0.29), at: [-0.27, 0.22, 0], c: dark },
+    { g: box(0.17, 0.09, 0.3), at: [-0.27, 0.27, 0], c: '#fff3d0' },
+    { g: box(0.32, 0.04, 0.35), at: [-0.27, 0.36, 0], c: pale },
+    { g: box(0.07, 0.07, 0.24), at: [0.44, 0.06, 0], rot: [0, 0, 0.5], c: gold }
+  ];
+  [-0.27, -0.06, 0.13, 0.32].forEach((wx) => [-1, 1].forEach((z) => P.push({ g: cyl(0.075, 0.075, 0.035, 12), rot: [Math.PI / 2, 0, 0], at: [wx, 0.075, z * 0.145], c: ink })));
+  return merge(P);
 }
-/* a train piece: a car seen from the side (wheels and a roof), extruded across */
-function trainGeometry() {
-  const s = new T.Shape(), L = 0.39, H0 = 0.04, H1 = 0.27;
-  s.moveTo(-L, H0 + 0.02);
-  s.lineTo(-L + 0.08, H0 + 0.02);
-  s.absarc(-L + 0.13, H0, 0.045, Math.PI, 0, true);
-  s.lineTo(L - 0.18, H0 + 0.02);
-  s.absarc(L - 0.13, H0, 0.045, Math.PI, 0, true);
-  s.lineTo(L, H0 + 0.02);
-  s.lineTo(L, H1 - 0.02);
-  s.quadraticCurveTo(L, H1 + 0.02, L - 0.05, H1 + 0.025);
-  s.lineTo(-L + 0.05, H1 + 0.025);
-  s.quadraticCurveTo(-L, H1 + 0.02, -L, H1 - 0.02);
-  s.lineTo(-L, H0 + 0.02);
-  const g = new T.ExtrudeGeometry(s, { depth: 0.24, bevelEnabled: true, bevelThickness: 0.015, bevelSize: 0.012, bevelSegments: 1, curveSegments: 5 });
-  g.translate(0, -0.01, -0.12);
-  return g;
+function coachGeometry(seat) {
+  const body = seat.dark, roof = seat.hex, pale = mixHex(seat.hex, '#ffffff', 0.42), ink = '#1b222d';
+  const vault = new T.CylinderGeometry(0.175, 0.175, 0.82, 16, 1, false, 0, Math.PI);
+  const P = [
+    { g: box(0.8, 0.05, 0.25), at: [0, 0.07, 0], c: ink },
+    { g: box(0.79, 0.17, 0.31), at: [0, 0.175, 0], c: body },
+    { g: box(0.66, 0.075, 0.32), at: [0, 0.2, 0], c: '#fff3d0' },
+    { g: vault, rot: [0, 0, Math.PI / 2], at: [0, 0.255, 0], sc: [0.52, 1, 1], c: roof },
+    { g: box(0.7, 0.02, 0.05), at: [0, 0.352, 0], c: pale }
+  ];
+  [-0.29, -0.17, 0.17, 0.29].forEach((wx) => [-1, 1].forEach((z) => P.push({ g: cyl(0.055, 0.055, 0.03, 10), rot: [Math.PI / 2, 0, 0], at: [wx, 0.055, z * 0.135], c: ink })));
+  return merge(P);
 }
 
 /* ================================================================== the scene */
 export function createScene(host, opts = {}) {
   const renderer = new T.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: !!opts.keepFrame });
   renderer.outputColorSpace = T.SRGBColorSpace;
-  renderer.autoClear = false;
-  renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap;
-  renderer.setClearColor(0x1a120c, 1);
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false;
+  renderer.setClearColor(0x152a47, 1);
   host.appendChild(renderer.domElement);
-  const canvasEl = renderer.domElement;
-  canvasEl.style.touchAction = 'none';
+  const el = renderer.domElement;
+  el.style.touchAction = 'none'; el.style.display = 'block';
   const ANISO = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-  let quality = opts.quality || 'high';
-  let speed = opts.speed || 1;
+  let quality = opts.quality || 'high', speed = opts.speed || 1;
   const ms = (d) => d / speed;
 
   /* ------------------------------------------------ tweens */
   const tweens = new Set();
-  let clock = performance.now();
   function tween(dur, fn, ease = easeIO) {
     return new Promise((res) => {
-      if (dur <= 0) { fn(1); res(); return; }
-      tweens.add({ t0: performance.now(), dur, fn, ease, res });
-      kick();
+      if (dur <= 0) { fn(1); res(); kick(); return; }
+      tweens.add({ t0: performance.now(), dur, fn, ease, res }); kick();
     });
   }
   const wait = (d) => tween(d, () => {});
 
   /* ------------------------------------------------ the world */
   const world = new T.Scene();
-  const cam = new T.PerspectiveCamera(30, 1, 0.5, 600);
-  world.add(new T.HemisphereLight(0xfff3e0, 0x3a2a1c, 1.05));
-  const key = new T.DirectionalLight(0xfff1dc, 1.75);
-  key.position.set(-9, 32, 16); key.target.position.set(0, 0, 0);
-  key.castShadow = true;
+  const cam = new T.PerspectiveCamera(26, 1, 1, 700);
+  world.add(new T.HemisphereLight(0xffffff, 0x8f9bb0, 1.55));
+  const key = new T.DirectionalLight(0xfff4e0, 1.95);
+  key.position.set(-13, 30, -9); key.target.position.set(0, 0, 0);
   key.shadow.mapSize.set(2048, 2048);
-  key.shadow.camera.left = -19; key.shadow.camera.right = 19; key.shadow.camera.top = 15; key.shadow.camera.bottom = -15;
-  key.shadow.camera.near = 5; key.shadow.camera.far = 80; key.shadow.bias = -0.0004; key.shadow.normalBias = 0.02;
-  world.add(key); world.add(key.target);
+  Object.assign(key.shadow.camera, { left: -18, right: 18, top: 14, bottom: -14, near: 5, far: 70 });
+  key.shadow.bias = -0.0006; key.shadow.normalBias = 0.02; key.shadow.radius = 3;
+  world.add(key, key.target);
 
-  const woodTex = new T.CanvasTexture(paintWood(5)); woodTex.colorSpace = T.SRGBColorSpace; woodTex.wrapS = woodTex.wrapT = T.RepeatWrapping; woodTex.repeat.set(5, 5); woodTex.anisotropy = ANISO;
-  const table = new T.Mesh(new T.PlaneGeometry(220, 220), new T.MeshStandardMaterial({ map: woodTex, roughness: 0.78 }));
-  table.rotation.x = -Math.PI / 2; table.position.y = -0.24; table.receiveShadow = true;
+  const tex = (cv) => { const t = new T.CanvasTexture(cv); t.colorSpace = T.SRGBColorSpace; t.anisotropy = ANISO; return t; };
+  const tableTex = tex(paintTable()); tableTex.wrapS = tableTex.wrapT = T.RepeatWrapping; tableTex.repeat.set(26, 26);
+  const table = new T.Mesh(new T.PlaneGeometry(260, 260), new T.MeshLambertMaterial({ map: tableTex }));
+  table.rotation.x = -Math.PI / 2; table.position.y = -0.5; table.receiveShadow = true;
   world.add(table);
 
   const BX = M.BOX, BW = BX.x1 - BX.x0, BH = BX.y1 - BX.y0, BCX = (BX.x0 + BX.x1) / 2, BCZ = (BX.y0 + BX.y1) / 2;
-  let boardTex = null, cityNameTex = null;
-  const cityNameMaterial = new T.MeshBasicMaterial({ transparent: true, depthTest: false, depthWrite: false });
-  const cityNameLayer = new T.Mesh(new T.PlaneGeometry(BW, BH), cityNameMaterial);
-  cityNameLayer.rotation.x = -Math.PI / 2; cityNameLayer.position.set(BCX, 0.015, BCZ);
-  cityNameLayer.renderOrder = 10; cityNameLayer.name = 'nearby-city-names';
-  world.add(cityNameLayer);
-  const boardTop = new T.MeshStandardMaterial({ roughness: 0.92, metalness: 0 });
-  const boardSide = new T.MeshStandardMaterial({ color: 0x23302a, roughness: 0.7 });
-  const board = new T.Mesh(new T.BoxGeometry(BW, 0.22, BH), [boardSide, boardSide, boardTop, boardSide, boardSide, boardSide]);
-  board.position.set(BCX, -0.11, BCZ); board.receiveShadow = true; board.castShadow = true;
+  const boardMat = new T.MeshLambertMaterial({}), sideMat = new T.MeshLambertMaterial({ color: 0x0f2039 });
+  const board = new T.Mesh(new T.BoxGeometry(BW, 0.45, BH), [sideMat, sideMat, boardMat, sideMat, sideMat, sideMat]);
+  board.position.set(BCX, -0.225, BCZ); board.receiveShadow = true; board.castShadow = true;
   world.add(board);
   function paintBoardTexture() {
     const W = Math.min(quality === 'high' ? 4096 : 2048, renderer.capabilities.maxTextureSize || 4096);
-    const tex = new T.CanvasTexture(paintBoard(W));
-    tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = ANISO;
-    if (boardTex) boardTex.dispose();
-    boardTex = tex; boardTop.map = tex; boardTop.needsUpdate = true;
-    const names = new T.CanvasTexture(paintCityNames(Math.min(W, quality === 'high' ? 3072 : 2048)));
-    names.colorSpace = T.SRGBColorSpace; names.anisotropy = ANISO;
-    if (cityNameTex) cityNameTex.dispose();
-    cityNameTex = names; cityNameMaterial.map = names; cityNameMaterial.needsUpdate = true;
+    const t = tex(paintBoard(W));
+    if (boardMat.map) boardMat.map.dispose();
+    boardMat.map = t; boardMat.needsUpdate = true;
   }
   paintBoardTexture();
 
-  /* route spaces */
-  const GEO = M.geometry();
-  const SPACES = [];           // { r, k, x, z, ang, len }
-  GEO.forEach((g, r) => g.spaces.forEach((s, k) => SPACES.push({ r, k, x: s.x, z: s.y, ang: s.ang, len: s.len })));
-  const spacesOf = M.routes.map(() => []);
-  SPACES.forEach((s, i) => spacesOf[s.r].push(i));
-  const tileGeo = tileGeometry();
-  const tileMat = new T.MeshStandardMaterial({ roughness: 0.85, metalness: 0 });
-  const tiles = new T.InstancedMesh(tileGeo, tileMat, SPACES.length);
-  const edgeMat = new T.MeshStandardMaterial({ color: 0x2b2116, roughness: 0.8 });
-  const edgeGeo = new T.ShapeGeometry(roundRectShape(1, 0.33, 0.09), 2); edgeGeo.rotateX(-Math.PI / 2);
-  const edges = new T.InstancedMesh(edgeGeo, edgeMat, SPACES.length);
-  const m4 = new T.Matrix4(), q = new T.Quaternion(), v3 = new T.Vector3(), s3 = new T.Vector3(), up = new T.Vector3(0, 1, 0), col = new T.Color();
-  SPACES.forEach((s, i) => {
-    q.setFromAxisAngle(up, -s.ang);
-    m4.compose(v3.set(s.x, 0.0, s.z), q, s3.set(s.len, 1, 1)); tiles.setMatrixAt(i, m4);
-    m4.compose(v3.set(s.x, 0.003, s.z), q, s3.set(s.len + 0.07, 1, 1.24)); edges.setMatrixAt(i, m4);
-    col.set(TILE_HEX[M.routes[s.r].col]);
-    tiles.setColorAt(i, col);
-  });
-  tiles.castShadow = true; tiles.receiveShadow = true; edges.receiveShadow = true;
-  world.add(edges); world.add(tiles);
+  /* flat things lie in thin layers, drawn in order after the solid ones */
+  const flat = (m, order) => { m.renderOrder = order; m.frustumCulled = false; world.add(m); return m; };
+  const flatMat = (o) => Object.assign({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }, o);
+  const m4 = new T.Matrix4(), q = new T.Quaternion(), v3 = new T.Vector3(), s3 = new T.Vector3(), UP = new T.Vector3(0, 1, 0), color = new T.Color();
 
-  /* highlight halos under the spaces */
-  const haloMat = new T.MeshBasicMaterial({ color: 0xfff0a0, transparent: true, opacity: 0.85, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
-  const plateGeo = new T.ShapeGeometry(roundRectShape(1, 0.33, 0.12), 3); plateGeo.rotateX(-Math.PI / 2);
-  const halos = new T.InstancedMesh(plateGeo, haloMat, SPACES.length);
-  halos.frustumCulled = false; halos.count = 0; halos.renderOrder = 2;
-  world.add(halos);
-  const selMat = new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95, depthWrite: false });
-  const selHalo = new T.InstancedMesh(plateGeo, selMat, 8);
-  selHalo.frustumCulled = false; selHalo.count = 0; selHalo.renderOrder = 3;
-  world.add(selHalo);
-  const pathMat = new T.MeshBasicMaterial({ color: 0xfff4c2, transparent: true, opacity: 0.9, depthWrite: false });
-  const pathHalo = new T.InstancedMesh(plateGeo, pathMat, SPACES.length);
-  pathHalo.frustumCulled = false; pathHalo.count = 0; pathHalo.renderOrder = 2;
-  world.add(pathHalo);
+  /* ribbons that follow a route (track beds, glows, planned lines): one mesh per layer, rebuilt when its list changes */
+  const SAMPLES = GEO.map((g) => { const P = g.path, S = [0]; for (let i = 1; i < P.length; i++) S.push(S[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1])); return { P, S, L: S[S.length - 1] }; });
+  function along(r, s) {
+    const { P, S, L } = SAMPLES[r];
+    s = clamp(s, 0, L);
+    let i = 1; while (i < S.length - 1 && S[i] < s) i++;
+    const k = (s - S[i - 1]) / Math.max(1e-6, S[i] - S[i - 1]), a = P[i - 1], b = P[i];
+    return { x: lerp(a[0], b[0], k), z: lerp(a[1], b[1], k), ang: Math.atan2(b[1] - a[1], b[0] - a[0]) };
+  }
+  function ribbonLayer(order, y, lit) {
+    const geo = new T.BufferGeometry();
+    const mat = lit ? new T.MeshLambertMaterial(flatMat({ vertexColors: true })) : new T.MeshBasicMaterial(flatMat({ vertexColors: true }));
+    const mesh = flat(new T.Mesh(geo, mat), order);
+    mesh.receiveShadow = !!lit; mesh.visible = false;
+    function set(items) {      // [{ r, hw, c, pad, dash }]
+      const pos = [], col = [];
+      const quad = (a, b, c0, d) => { pos.push(a[0], y, a[1], b[0], y, b[1], c0[0], y, c0[1], c0[0], y, c0[1], b[0], y, b[1], d[0], y, d[1]); for (let i = 0; i < 6; i++) col.push(color.r, color.g, color.b); };
+      items.forEach((it) => {
+        const { L } = SAMPLES[it.r], pad = it.pad == null ? 0.24 : it.pad, hw = it.hw;
+        color.set(it.c);
+        const strip = (s0, s1, round) => {
+          const n = Math.max(2, Math.ceil((s1 - s0) / 0.4)), rows = [];
+          const at = (s, w) => { const p = along(it.r, s), nx = -Math.sin(p.ang), nz = Math.cos(p.ang); return [[p.x + nx * w, p.z + nz * w], [p.x - nx * w, p.z - nz * w]]; };
+          if (round) { const rad = Math.min(hw, 0.16); [0, 0.3, 0.6, 1].forEach((k) => rows.push(at(s0 + rad * (1 - Math.cos(k * Math.PI / 2)) , hw - rad + rad * Math.sin(k * Math.PI / 2)))); }
+          for (let i = 0; i <= n; i++) rows.push(at(lerp(s0 + (round ? 0.16 : 0), s1 - (round ? 0.16 : 0), i / n), hw));
+          if (round) { const rad = Math.min(hw, 0.16); [1, 0.6, 0.3, 0].forEach((k) => rows.push(at(s1 - rad * (1 - Math.cos(k * Math.PI / 2)), hw - rad + rad * Math.sin(k * Math.PI / 2)))); }
+          for (let i = 1; i < rows.length; i++) quad(rows[i - 1][0], rows[i][0], rows[i - 1][1], rows[i][1]);
+        };
+        if (it.dash) { const n = Math.max(1, Math.round((L - pad * 2) / 0.5)), st = (L - pad * 2) / n; for (let i = 0; i < n; i++) strip(pad + st * (i + 0.18), pad + st * (i + 0.82), false); }
+        else strip(pad, L - pad, true);
+      });
+      geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new T.Float32BufferAttribute(col, 3));
+      if (lit) { const nor = new Float32Array(pos.length); for (let i = 1; i < nor.length; i += 3) nor[i] = 1; geo.setAttribute('normal', new T.BufferAttribute(nor, 3)); }
+      mesh.visible = items.length > 0;
+    }
+    return { set, mat, mesh };
+  }
+  const L_HI = ribbonLayer(1, 0.004), L_PLAN = ribbonLayer(2, 0.006), L_SEL = ribbonLayer(3, 0.008), L_BED = ribbonLayer(5, 0.012, true), L_GLOW = ribbonLayer(6, 0.014);
 
-  /* city pins */
+  /* printed spaces: one instanced mesh per colour, one for the closed lanes of double routes */
+  const SPACES = [], spacesOf = M.routes.map(() => []);
+  GEO.forEach((g, r) => g.spaces.forEach((s, k) => { spacesOf[r].push(SPACES.length); SPACES.push({ r, k, x: s.x, z: s.y, ang: s.ang, len: s.len }); }));
+  const slotGeo = new T.PlaneGeometry(1, 1); slotGeo.rotateX(-Math.PI / 2);
+  const slotMesh = [];
+  for (let c = 0; c <= 10; c++) {
+    if (c === 8) { slotMesh.push(null); continue; }
+    const n = c === 10 ? SPACES.length : SPACES.filter((s) => M.routes[s.r].col === c).length;
+    const mesh = flat(new T.InstancedMesh(slotGeo, new T.MeshLambertMaterial(flatMat({ map: tex(c === 10 ? paintClosed() : paintSlot(c)) })), n), 4);
+    mesh.receiveShadow = true; mesh.count = 0; mesh.name = 'spaces-' + c;
+    slotMesh.push(mesh);
+  }
+  let slotKey = '';
+  function refreshSlots(v) {
+    const key = v ? v.n + ':' + v.owner.join(',') : 'none';
+    if (key === slotKey) return;
+    slotKey = key;
+    const count = new Array(11).fill(0);
+    SPACES.forEach((s) => {
+      const R = M.routes[s.r], own = v ? v.owner[s.r] : -1;
+      if (own >= 0) return;
+      const closed = v && R.twin >= 0 && v.owner[R.twin] >= 0 && v.n <= 3;
+      const c = closed ? 10 : R.col, mesh = slotMesh[c];
+      q.setFromAxisAngle(UP, -s.ang);
+      m4.compose(v3.set(s.x, 0.01, s.z), q, s3.set(s.len + 0.03, 1, SLOT_W));
+      mesh.setMatrixAt(count[c]++, m4);
+    });
+    slotMesh.forEach((m, c) => { if (m) { m.count = count[c]; m.instanceMatrix.needsUpdate = true; } });
+    kick();
+  }
+
+  /* cities */
   const pinTex = (() => {
     const c = canvas(128, 128), x = c.getContext('2d');
-    x.fillStyle = '#f6ecd0'; x.beginPath(); x.arc(64, 64, 62, 0, Math.PI * 2); x.fill();
-    x.fillStyle = '#b8352a'; x.beginPath(); x.arc(64, 64, 46, 0, Math.PI * 2); x.fill();
-    x.fillStyle = 'rgba(255,255,255,0.35)'; x.beginPath(); x.arc(54, 52, 18, 0, Math.PI * 2); x.fill();
-    const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t;
+    x.fillStyle = INK; x.beginPath(); x.arc(64, 64, 63, 0, Math.PI * 2); x.fill();
+    x.fillStyle = '#ffffff'; x.beginPath(); x.arc(64, 64, 45, 0, Math.PI * 2); x.fill();
+    return tex(c);
   })();
-  const pinGeo = new T.CylinderGeometry(0.25, 0.27, 0.12, 28);
-  const pins = new T.InstancedMesh(pinGeo, [new T.MeshStandardMaterial({ color: 0x6e2a1f, roughness: 0.6 }), new T.MeshStandardMaterial({ map: pinTex, roughness: 0.5 }), new T.MeshStandardMaterial({ color: 0x3a1a12 })], M.cities.length);
-  M.cities.forEach((c, i) => { m4.compose(v3.set(c.x, 0.06, c.y), q.identity(), s3.set(1, 1, 1)); pins.setMatrixAt(i, m4); });
-  pins.castShadow = true; pins.receiveShadow = true;
-  world.add(pins);
-  const ringGeo = new T.RingGeometry(0.33, 0.47, 40); ringGeo.rotateX(-Math.PI / 2);
-  const ringMat = new T.MeshBasicMaterial({ color: 0xffd34d, transparent: true, opacity: 0.9, depthWrite: false, side: T.DoubleSide });
-  const rings = new T.InstancedMesh(ringGeo, ringMat, M.cities.length);
-  rings.frustumCulled = false; rings.count = 0; rings.renderOrder = 4;
-  world.add(rings);
-  const ringMat2 = new T.MeshBasicMaterial({ color: 0x7fe0ff, transparent: true, opacity: 0.9, depthWrite: false, side: T.DoubleSide });
-  const rings2 = new T.InstancedMesh(ringGeo, ringMat2, M.cities.length);
-  rings2.frustumCulled = false; rings2.count = 0; rings2.renderOrder = 4;
-  world.add(rings2);
+  const pinTopMat = new T.MeshLambertMaterial({ map: pinTex }), pinSideMat = new T.MeshLambertMaterial({ color: 0x1b2636 });
+  const pins = new T.InstancedMesh(new T.CylinderGeometry(0.29, 0.31, 0.09, 26), [pinSideMat, pinTopMat, pinSideMat], M.cities.length);
+  M.cities.forEach((c, i) => { m4.makeTranslation(c.x, 0.045, c.y); pins.setMatrixAt(i, m4); pins.setColorAt(i, color.set('#ffffff')); });
+  pins.castShadow = true; pins.receiveShadow = true; pins.frustumCulled = false; world.add(pins);
+  const ringGeo = new T.RingGeometry(0.36, 0.52, 40); ringGeo.rotateX(-Math.PI / 2);
+  const ringMat = new T.MeshBasicMaterial(flatMat({ color: 0xffffff, side: T.DoubleSide }));
+  const rings = flat(new T.InstancedMesh(ringGeo, ringMat, M.cities.length), 8); rings.count = 0;
+  const ringInk = new T.RingGeometry(0.32, 0.57, 40); ringInk.rotateX(-Math.PI / 2);
+  const rings0 = flat(new T.InstancedMesh(ringInk, new T.MeshBasicMaterial(flatMat({ color: 0x1b2636 })), M.cities.length), 7); rings0.count = 0;
 
-  /* train pieces, one instanced mesh per seat */
-  const trainGeo = trainGeometry();
-  trainGeo.scale(1, 1.15, 1.4);
-  const trainBaseGeo = new T.BoxGeometry(0.88, 0.035, 0.43);
-  trainBaseGeo.translate(0, 0.025, 0);
-  const trainRoofGeo = new T.PlaneGeometry(0.64, 0.28);
-  trainRoofGeo.rotateX(-Math.PI / 2); trainRoofGeo.translate(0, 0.365, 0);
-  const trainBases = [], trainRoofs = [];
-  let seatColors = SEATS.map((s) => s.hex);
-  const trainMeshes = SEATS.map((s, i) => {
-    const mat = new T.MeshStandardMaterial({ color: new T.Color(s.hex), roughness: 0.32, metalness: 0.06 });
-    const mesh = new T.InstancedMesh(trainGeo, mat, 50);
-    mesh.frustumCulled = false; mesh.count = 0; mesh.castShadow = true; mesh.receiveShadow = true;
-    world.add(mesh);
-    // A pale rim separates every occupied space from the printed routes, even black on black.
-    const base = new T.InstancedMesh(trainBaseGeo, new T.MeshBasicMaterial({ color: '#fff7df' }), 50);
-    base.frustumCulled = false; base.count = 0; world.add(base); trainBases.push(base);
-    const c = canvas(256, 112), x = c.getContext('2d');
-    x.fillStyle = '#fff7df'; x.fillRect(0, 0, 256, 112);
-    x.fillStyle = '#172738'; x.fillRect(12, 18, 40, 76); x.fillRect(204, 18, 40, 76);
-    x.font = '900 100px ' + NUM_FONT; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(String(i + 1), 128, 59);
-    const tex = new T.CanvasTexture(c); tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = ANISO;
-    const roof = new T.InstancedMesh(trainRoofGeo, new T.MeshBasicMaterial({ map: tex }), 50);
-    roof.frustumCulled = false; roof.count = 0; world.add(roof); trainRoofs.push(roof);
-    mesh.name = 'player-trains-' + (i + 1); base.name = 'train-rims-' + (i + 1); roof.name = 'train-numbers-' + (i + 1);
-    return mesh;
+  /* train pieces: an engine and coaches per seat, with a dark outline so they stand out from the printed spaces */
+  let seats = SEATS.slice();
+  const trainMat = new T.MeshLambertMaterial({ vertexColors: true });
+  const hullGeo = new T.ExtrudeGeometry(roundRectShape(0.9, 0.41, 0.07), { depth: 0.36, bevelEnabled: false, curveSegments: 3 }); hullGeo.rotateX(-Math.PI / 2);
+  const hullMat = new T.MeshBasicMaterial({ color: 0x141b27, side: T.BackSide });
+  const mk = (geo, mat, n) => { const m = new T.InstancedMesh(geo, mat, n); m.count = 0; m.frustumCulled = false; world.add(m); return m; };
+  const fleet = SEATS.map((s) => {
+    const loco = mk(locoGeometry(s), trainMat, 48), coach = mk(coachGeometry(s), trainMat, 48);
+    loco.castShadow = coach.castShadow = true;
+    return { loco, coach };
   });
-  const placed = SEATS.map(() => []);       // per seat: [{ r, k, y }]
-  function trainMatrix(spaceIdx, lift, spin) {
-    const s = SPACES[spaceIdx];
-    q.setFromAxisAngle(up, -s.ang + (spin || 0));
-    const sc = Math.min(1, (s.len + 0.02) / 0.8);
-    return m4.compose(v3.set(s.x, 0.03 + (lift || 0), s.z), q, s3.set(sc, 1, 1));
+  const hulls = mk(hullGeo, hullMat, 240);
+  const cars = [];             // every piece on the board: { seat, r, k, head, x, z, ang, sc, y, vis }
+  let carsDirty = true;
+  function restCar(seat, r, k) { const s = SPACES[spacesOf[r][k]]; return { seat, r, k, head: k === spacesOf[r].length - 1, x: s.x, z: s.z, ang: s.ang, sc: Math.min(1.1, (s.len + 0.035) / 0.86), y: 0.012, vis: 1 }; }
+  function writeCars() {
+    carsDirty = false;
+    const nl = [0, 0, 0, 0, 0], nc = [0, 0, 0, 0, 0]; let nh = 0;
+    cars.forEach((c) => {
+      if (c.vis <= 0.01) return;
+      q.setFromAxisAngle(UP, -c.ang);
+      m4.compose(v3.set(c.x, c.y, c.z), q, s3.set(c.sc * c.vis, c.vis, c.vis));
+      const F = fleet[c.seat];
+      if (c.head) F.loco.setMatrixAt(nl[c.seat]++, m4); else F.coach.setMatrixAt(nc[c.seat]++, m4);
+      hulls.setMatrixAt(nh++, m4);
+    });
+    fleet.forEach((F, i) => { F.loco.count = nl[i]; F.coach.count = nc[i]; F.loco.instanceMatrix.needsUpdate = true; F.coach.instanceMatrix.needsUpdate = true; });
+    hulls.count = nh; hulls.instanceMatrix.needsUpdate = true;
+    renderer.shadowMap.needsUpdate = true;
   }
-  function rebuildTrains(seat) {
-    const mesh = trainMeshes[seat], list = placed[seat];
-    const parts = [mesh, trainBases[seat], trainRoofs[seat]];
-    list.forEach((t, i) => { const matrix = trainMatrix(t.si, t.lift || 0, t.spin || 0); parts.forEach((part) => part.setMatrixAt(i, matrix)); });
-    parts.forEach((part) => { part.count = list.length; part.instanceMatrix.needsUpdate = true; });
+  function setSeatColors(idx) {       // idx[p] = which of the five colours player p has
+    seats = idx.map((i) => SEATS[i]);
+    fleet.forEach((F, p) => { const s = seats[p]; if (!s || F.id === s.id) return; F.id = s.id; F.loco.geometry.dispose(); F.coach.geometry.dispose(); F.loco.geometry = locoGeometry(s); F.coach.geometry = coachGeometry(s); });
+    bedKey = ''; if (view) refreshBeds(view);
     kick();
   }
-  function setSeatColors(hexes) {
-    seatColors = hexes.slice();
-    trainMeshes.forEach((m, i) => { if (hexes[i]) m.material.color.set(hexes[i]); });
+  let bedKey = '';
+  const bedSkip = new Set();
+  function refreshBeds(v) {
+    const key = v.owner.join(',') + '|' + [...bedSkip].join(',') + '|' + seats.map((s) => s.id).join(',');
+    if (key === bedKey) return;
+    bedKey = key;
+    const list = [];
+    v.owner.forEach((p, r) => { if (p >= 0 && seats[p] && !bedSkip.has(r)) list.push({ r, hw: 0.225, c: INK, pad: 0.16 }); });
+    v.owner.forEach((p, r) => { if (p >= 0 && seats[p] && !bedSkip.has(r)) list.push({ r, hw: 0.178, c: seats[p].hex, pad: 0.18 }); });
+    L_BED.set(list);
   }
 
-  /* ------------------------------------------------ the tray (HUD) */
-  const hud = new T.Scene();
-  const hcam = new T.OrthographicCamera(0, 100, 0, -100, -2000, 2000);
-  hud.add(new T.AmbientLight(0xffffff, 1.6));
-  const hkey = new T.DirectionalLight(0xffffff, 1.5); hkey.position.set(-300, 600, 900); hud.add(hkey);
-  const cardTex = [];
-  function trainTex(c) { if (!cardTex[c]) { const t = new T.CanvasTexture(paintTrainCard(c)); t.colorSpace = T.SRGBColorSpace; t.anisotropy = ANISO; cardTex[c] = t; } return cardTex[c]; }
-  const backTex = new T.CanvasTexture(paintCardBack()); backTex.colorSpace = T.SRGBColorSpace; backTex.anisotropy = ANISO;
-  const tixTex = [];
-  function ticketTex(t) { if (!tixTex[t]) { const tx = new T.CanvasTexture(paintTicket(t)); tx.colorSpace = T.SRGBColorSpace; tx.anisotropy = ANISO; tixTex[t] = tx; } return tixTex[t]; }
-  const tixBackTex = new T.CanvasTexture(paintTicketBack()); tixBackTex.colorSpace = T.SRGBColorSpace;
-  // one unit card (1 wide) in two proportions; meshes are scaled to pixels
-  function unitCard(aspect) {
-    const r = 0.08, sh = roundRectShape(1, aspect, r);
-    const front = normUV(new T.ShapeGeometry(sh, 6));
-    const back = normUV(new T.ShapeGeometry(sh, 6)); back.rotateY(Math.PI); back.translate(0, 0, -0.012);
-    front.translate(0, 0, 0.012);
-    const body = new T.ExtrudeGeometry(roundRectShape(0.985, aspect - 0.015, r), { depth: 0.022, bevelEnabled: false, curveSegments: 6 }); body.translate(0, 0, -0.011);
-    // the back's u runs mirrored: flip it so text reads the right way
-    const uv = back.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, 1 - uv.getX(i));
-    return { front, back, body };
-  }
-  const CARD_GEO = unitCard(1.406), TIX_GEO = unitCard(0.667);
-  const bodyMat = new T.MeshStandardMaterial({ color: 0xe9e0c8, roughness: 0.8 });
-  function makeCard(kind) {      // kind: 'train' | 'ticket'
-    const G = kind === 'ticket' ? TIX_GEO : CARD_GEO;
-    const g = new T.Group();
-    const fm = new T.MeshStandardMaterial({ roughness: 0.62, transparent: true });
-    const bm = new T.MeshStandardMaterial({ roughness: 0.62, map: kind === 'ticket' ? tixBackTex : backTex, transparent: true });
-    const f = new T.Mesh(G.front, fm), b = new T.Mesh(G.back, bm), body = new T.Mesh(G.body, bodyMat);
-    g.add(body); g.add(f); g.add(b);
-    g.userData = { kind, f, b, val: null };
-    return g;
-  }
-  function setCardFace(g, val) {
-    if (g.userData.val === val) return;
-    g.userData.val = val;
-    const tex = val == null || val < 0 ? null : g.userData.kind === 'ticket' ? ticketTex(val) : trainTex(val);
-    g.userData.f.material.map = tex || (g.userData.kind === 'ticket' ? tixBackTex : backTex);
-    g.userData.f.material.needsUpdate = true;
-  }
-  function setOpacity(g, a) { g.userData.f.material.opacity = a; g.userData.b.material.opacity = a; g.children[0].visible = a > 0.98; g.visible = a > 0.01; }
-  function placeCard(g, x, y, w, rotZ = 0, faceUp = true, z = 0, tilt = 0) {
-    g.position.set(x, -y, z);
-    g.scale.set(w, w, w);
-    g.rotation.set(tilt, faceUp ? 0 : Math.PI, rotZ);
+  /* the engine that rides a finished connection */
+  const rider = new T.Group(); rider.visible = false; world.add(rider);
+  let riderMesh = null;
+  const smokeTex = (() => { const c = canvas(64, 64), x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 4, 32, 32, 31); g.addColorStop(0, 'rgba(255,255,255,.95)'); g.addColorStop(0.6, 'rgba(255,255,255,.6)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new T.CanvasTexture(c); })();
+  const puffs = Array.from({ length: 26 }, () => { const s = new T.Sprite(new T.SpriteMaterial({ map: smokeTex, transparent: true, depthWrite: false, opacity: 0 })); s.visible = false; s.renderOrder = 20; world.add(s); return s; });
+  let puffAt = 0;
+  function puff(x, y, z, size = 1) {
+    const s = puffs[puffAt++ % puffs.length], dx = (Math.random() - 0.5) * 0.3, dz = -0.25 - Math.random() * 0.25;
+    s.visible = true;
+    tween(ms(760), (k) => { s.position.set(x + dx * k, y + k * 0.7, z + dz * k); const w = (0.16 + k * 0.52) * size; s.scale.set(w, w, 1); s.material.opacity = 0.9 * (1 - k); }, (t) => t).then(() => { s.visible = false; });
   }
 
-  // what the tray shows
-  const tray = new T.Group(); hud.add(tray);
-  const faceCards = [0, 1, 2, 3, 4].map(() => { const g = makeCard('train'); tray.add(g); return g; });
-  const deckStack = [0, 1, 2, 3, 4].map(() => { const g = makeCard('train'); tray.add(g); return g; });
-  const discStack = [0, 1, 2].map(() => { const g = makeCard('train'); tray.add(g); return g; });
-  const tixStack = [0, 1, 2, 3].map(() => { const g = makeCard('ticket'); tray.add(g); return g; });
-  const handCards = [];      // per colour: up to 4 meshes
-  for (let c = 0; c < 9; c++) { const list = []; for (let k = 0; k < 4; k++) { const g = makeCard('train'); setCardFace(g, c); tray.add(g); list.push(g); } handCards.push(list); }
-  const myTix = [0, 1, 2].map(() => { const g = makeCard('ticket'); tray.add(g); return g; });
-  const trayBg = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ color: 0x24170e, transparent: true, opacity: 0.0 }));
-  trayBg.position.z = -500; hud.add(trayBg);
-  const flying = new T.Group(); hud.add(flying);
-
-  /* ------------------------------------------------ layout */
-  const L = { w: 1, h: 1, board: { x: 0, y: 0, w: 1, h: 1 }, market: null, hand: null, orient: 'tall' };
-  const anchors = { face: [], deck: null, disc: null, tix: null, hand: [], myTix: null, cardW: 50, handW: 40 };
-  let view = null, handShown = new Array(9).fill(0), hidden = { face: [false, false, false, false, false] };
-  const TIX_H = 1.5;      // the ticket pile stands a ticket on its side: its height is card width x 1.5
-  function layoutTray() {
-    anchors.face = []; anchors.hand = []; anchors.deck = null;
-    const mk = L.market, hd = L.hand;
-    if (!mk || !hd) return;
-    if (L.orient === 'tall') {
-      // one row: 5 face-up, the deck, the ticket pile
-      const n = 7, gap = 6, cw = Math.min((mk.w - gap * (n + 1)) / n, (mk.h - 10) / 1.406);
-      const total = n * cw + (n - 1) * gap + 6, x0 = mk.x + (mk.w - total) / 2 + cw / 2, y = mk.y + mk.h / 2;
-      for (let i = 0; i < 5; i++) anchors.face.push({ x: x0 + i * (cw + gap), y, w: cw });
-      anchors.deck = { x: x0 + 5 * (cw + gap) + 6, y, w: cw };
-      anchors.tix = { x: x0 + 6 * (cw + gap) + 6, y, w: cw };
-      anchors.cardW = cw;
-    } else {
-      // a grid of 4 x 2: face-up 5, then the deck and the ticket pile
-      const cols = 4, gap = 7, cw = Math.min((mk.w - gap * (cols + 1)) / cols, (mk.h - gap * 3) / 2 / 1.406);
-      const tw = cols * cw + (cols - 1) * gap, x0 = mk.x + (mk.w - tw) / 2 + cw / 2;
-      const rh = cw * 1.406, y0 = mk.y + (mk.h - (2 * rh + gap)) / 2 + rh / 2;
-      const slots = [];
-      for (let r = 0; r < 2; r++) for (let k = 0; k < cols; k++) slots.push({ x: x0 + k * (cw + gap), y: y0 + r * (rh + gap), w: cw });
-      for (let i = 0; i < 5; i++) anchors.face.push(slots[i]);
-      anchors.deck = slots[5]; anchors.tix = slots[6];
-      anchors.cardW = cw;
-    }
-    anchors.disc = { x: anchors.deck.x - anchors.cardW * 0.1, y: anchors.deck.y + anchors.cardW * 0.25, w: anchors.cardW * 0.9 };
-    layoutHand();
-    drawTray();
-  }
-  /* the hand: one fanned stack per colour held, packed from the left, my tickets at the right end */
-  function handPlaces(counts) {
-    const hd = L.hand, out = [];
-    if (!hd) return { places: out, tix: null, w: 40 };
-    const groups = [];
-    for (let c = 0; c < 9; c++) if (counts[c] > 0) groups.push(c);
-    const pad = 8, tixW = Math.min(64, hd.h * 0.9), avail = hd.w - pad * 2 - tixW - 10;
-    // cards keep their size; with many colours the stacks overlap (the colour mark sits at the left edge)
-    const w = Math.min(58, (hd.h - 16) / 1.406, avail / 4.2);
-    const step = Math.min(w + 8, (avail - w) / Math.max(1, groups.length - 1));
-    const y = hd.y + hd.h / 2 + 3;
-    groups.forEach((c, i) => { out[c] = { x: hd.x + pad + w / 2 + i * step, y, w }; });
-    return { places: out, tix: { x: hd.x + hd.w - pad - tixW / 2, y: y - 2, w: tixW }, w };
-  }
-  function layoutHand() {
-    const P = handPlaces(handShown);
-    anchors.hand = P.places; anchors.myTix = P.tix; anchors.handW = P.w;
-  }
-  /* where a card of colour c would land if one more came in */
-  function handTarget(c) {
-    const counts = handShown.slice(); counts[c] = Math.max(1, counts[c] + (counts[c] ? 0 : 1));
-    return handPlaces(counts).places[c];
-  }
-  function drawTray() {
-    if (!anchors.deck) { [faceCards, deckStack, discStack, tixStack, myTix].forEach((l) => l.forEach((g) => { g.visible = false; })); handCards.forEach((l) => l.forEach((g) => { g.visible = false; })); kick(); return; }
-    const v = view;
-    for (let i = 0; i < 5; i++) {
-      const a = anchors.face[i], g = faceCards[i], c = v ? v.face[i] : -1;
-      if (c >= 0 && !hidden.face[i]) { setCardFace(g, c); setOpacity(g, 1); placeCard(g, a.x, a.y, a.w, 0, true, 2); }
-      else g.visible = false;
-    }
-    const dn = v ? v.deckN : 0, dshow = dn <= 0 ? 0 : Math.min(5, 1 + Math.floor(dn / 20));
-    deckStack.forEach((g, k) => { if (k < dshow) { setCardFace(g, null); setOpacity(g, 1); placeCard(g, anchors.deck.x - k * 0.7, anchors.deck.y - k * 1.4, anchors.deck.w, 0, false, 2 + k * 2); } else g.visible = false; });
-    discStack.forEach((g) => { g.visible = false; });
-    const tn = v ? v.tdeckN : 0, tshow = tn <= 0 ? 0 : Math.min(4, 1 + Math.floor(tn / 8));
-    const tw = anchors.tix.w * 1.406;      // rotated: the ticket's width becomes the pile's height
-    tixStack.forEach((g, k) => { if (k < tshow) { setCardFace(g, null); setOpacity(g, 1); placeCard(g, anchors.tix.x - k * 0.7, anchors.tix.y - k * 1.4, tw, Math.PI / 2, false, 2 + k * 2); } else g.visible = false; });
-    layoutHand();
-    let order = 0;
-    for (let c = 0; c < 9; c++) {
-      const a = anchors.hand[c], n = handShown[c], list = handCards[c];
-      const z0 = 10 + order * 12;          // stacks further right lie on top, so every colour mark stays in sight
-      if (a) order++;
-      list.forEach((g, k) => {
-        const m = Math.min(4, n);
-        if (a && k < m) { setOpacity(g, 1); placeCard(g, a.x + (k - (m - 1) / 2) * a.w * 0.05, a.y - k * a.w * 0.06, a.w, (k - (m - 1) / 2) * 0.05, true, z0 + k * 2); }
-        else g.visible = false;
-      });
-    }
-    const mt = v ? v.tix.length : 0, A = anchors.myTix;
-    myTix.forEach((g, k) => { if (A && k < Math.min(3, mt)) { setCardFace(g, v.tix[v.tix.length - 1 - k]); setOpacity(g, 1); placeCard(g, A.x + k * 1.6, A.y - k * 2.6, A.w, 0, true, 150 + k * 2); } else g.visible = false; });
-    kick();
-  }
-
-  /* ------------------------------------------------ the camera over the board */
-  const camState = { tx: BCX, tz: BCZ + 0.3, zoom: 1, fit: 50, minZoom: 0.25, maxZoom: 4.2, base: 1 };
-  let panBounds = { x0: BX.x0, x1: BX.x1, z0: BX.y0, z1: BX.y1 };
-  const TILT = 0.5;       // radians from vertical
+  /* ------------------------------------------------ the camera */
+  const V = { w: 1, h: 1 };
+  const C = { tx: BCX, tz: BCZ, zoom: 1, fit: 60, min: 0.45, max: 5, base: 1, orbit: 0, lean: 0 };
+  function tiltFor(z) { return clamp(0.1 + (z - 1) * 0.13, 0.1, 0.62) + C.lean; }
   function placeCamera() {
-    const d = camState.fit / camState.zoom;
-    const tilt = TILT + (camState.zoom - 1) * 0.04;
-    cam.position.set(camState.tx, Math.cos(tilt) * d, camState.tz + Math.sin(tilt) * d);
-    cam.lookAt(camState.tx, 0, camState.tz);
-    cam.updateMatrixWorld();
+    const d = C.fit / C.zoom, t = tiltFor(C.zoom);
+    cam.position.set(C.tx + Math.sin(C.orbit) * Math.sin(t) * d, Math.cos(t) * d, C.tz + Math.cos(C.orbit) * Math.sin(t) * d);
+    cam.up.set(0, 1, 0); cam.lookAt(C.tx, 0, C.tz); cam.updateMatrixWorld();
     kick();
   }
-  function applyOffset() {
-    const b = L.board, cx = b.x + b.w / 2, cy = b.y + b.h / 2;
-    cam.aspect = L.w / L.h;
-    cam.setViewOffset(L.w, L.h, -(cx - L.w / 2), -(cy - L.h / 2), L.w, L.h);
-    cam.updateProjectionMatrix();
+  const pv = new T.Vector3();
+  function project(x, y, z) { pv.set(x, y, z).project(cam); return [(pv.x + 1) / 2 * V.w, (1 - pv.y) / 2 * V.h, pv.z]; }
+  function computeFit() {
+    const save = Object.assign({}, C); C.lean = 0; C.orbit = 0;
+    const solve = (test) => { let lo = 5, hi = 500; for (let i = 0; i < 34; i++) { C.fit = (lo + hi) / 2; C.zoom = 1; C.tx = BCX; C.tz = BCZ; placeCamera(); if (test()) hi = C.fit; else lo = C.fit; } return hi; };
+    const ext = () => { const a = [[BX.x0, BX.y0], [BX.x1, BX.y0], [BX.x0, BX.y1], [BX.x1, BX.y1]].map(([x, z]) => project(x, 0, z)); return { w: Math.max(...a.map((p) => p[0])) - Math.min(...a.map((p) => p[0])), h: Math.max(...a.map((p) => p[1])) - Math.min(...a.map((p) => p[1])) }; };
+    const contain = solve(() => { const e = ext(); return e.w <= V.w - 4 && e.h <= V.h - 4; });
+    const tall = solve(() => ext().h <= V.h - 2), wide = solve(() => ext().w <= V.w - 2);
+    Object.assign(C, save);
+    return { contain, cover: Math.min(tall, wide) };
   }
-  /* the distance at which the board fits in the board rect (fill: 'height' fits the height only) */
-  function computeFit(fill) {
-    const b = L.board, corners = [[BX.x0, BX.y0], [BX.x1, BX.y0], [BX.x0, BX.y1], [BX.x1, BX.y1]];
-    const save = { zoom: camState.zoom, tx: camState.tx, tz: camState.tz, fit: camState.fit };
-    camState.zoom = 1; camState.tx = BCX; camState.tz = BCZ;
-    let lo = 5, hi = 400;
-    for (let it = 0; it < 30; it++) {
-      const mid = (lo + hi) / 2; camState.fit = mid; placeCamera();
-      let okAll = true;
-      for (const [x, z] of corners) {
-        const p = new T.Vector3(x, 0, z).project(cam), sx = (p.x + 1) / 2 * L.w, sy = (1 - p.y) / 2 * L.h;
-        if (fill === 'height') { if (sy < b.y + 4 || sy > b.y + b.h - 4) okAll = false; }
-        else if (sx < b.x + 4 || sx > b.x + b.w - 4 || sy < b.y + 4 || sy > b.y + b.h - 4) okAll = false;
-      }
-      if (okAll) hi = mid; else lo = mid;
-    }
-    Object.assign(camState, save);
-    return hi;
-  }
-  let fitAll = 50, fitHeight = 50;
-  function resetCamera(animate) {
-    const z0 = { zoom: camState.zoom, tx: camState.tx, tz: camState.tz };
-    const target = { zoom: camState.base, tx: BCX, tz: BCZ + 0.2 };
-    if (!animate) { Object.assign(camState, target); clampCam(); placeCamera(); return; }
-    tween(ms(450), (k) => { camState.zoom = lerp(z0.zoom, target.zoom, k); camState.tx = lerp(z0.tx, target.tx, k); camState.tz = lerp(z0.tz, target.tz, k); clampCam(); placeCamera(); });
-  }
-  /* the whole board, or back to the usual view */
-  function toggleOverview() {
-    const whole = Math.abs(camState.zoom - 1) < 0.05 && Math.abs(camState.tx - BCX) < 0.6;
-    const z0 = { zoom: camState.zoom, tx: camState.tx, tz: camState.tz };
-    const target = whole ? { zoom: camState.base, tx: BCX, tz: BCZ + 0.2 } : { zoom: 1, tx: BCX, tz: BCZ + 0.2 };
-    if (whole && camState.base === 1) target.zoom = 1.8;
-    tween(ms(450), (k) => { camState.zoom = lerp(z0.zoom, target.zoom, k); camState.tx = lerp(z0.tx, target.tx, k); camState.tz = lerp(z0.tz, target.tz, k); clampCam(); placeCamera(); if (handlers.gesture) handlers.gesture(); });
-  }
-  // Every point visible in the centred, farthest view may become the focus of a close-up.
-  // Cache the ground footprint after layout changes; do not force the viewport inside the board.
-  function updatePanBounds() {
-    const saved = { zoom: camState.zoom, tx: camState.tx, tz: camState.tz };
-    const b = L.board;
-    camState.zoom = camState.minZoom; camState.tx = BCX; camState.tz = BCZ + 0.2;
-    placeCamera();
-    const corners = [[b.x, b.y], [b.x + b.w, b.y], [b.x, b.y + b.h], [b.x + b.w, b.y + b.h]];
-    panBounds = { x0: BX.x0, x1: BX.x1, z0: BX.y0, z1: BX.y1 };
-    for (const [x, y] of corners) {
-      const p = groundAt(x, y);
-      if (!p || !Number.isFinite(p.x) || !Number.isFinite(p.z)) continue;
-      panBounds.x0 = Math.min(panBounds.x0, p.x); panBounds.x1 = Math.max(panBounds.x1, p.x);
-      panBounds.z0 = Math.min(panBounds.z0, p.z); panBounds.z1 = Math.max(panBounds.z1, p.z);
-    }
-    Object.assign(camState, saved);
-    placeCamera();
-  }
+  let reach = { x: 0, z: 0 };
   function clampCam() {
-    camState.zoom = clamp(camState.zoom, camState.minZoom, camState.maxZoom);
-    camState.tx = clamp(camState.tx, panBounds.x0, panBounds.x1);
-    camState.tz = clamp(camState.tz, panBounds.z0, panBounds.z1);
+    C.zoom = clamp(C.zoom, C.min, C.max);
+    // any edge of the map can be brought well inside the window; closer up, every point can be centred
+    const hw = BW / 2, hh = BH / 2, k = 0.55, seenX = hw * (C.zoomX || 1) / C.zoom, seenZ = hh * (C.zoomZ || 1) / C.zoom;
+    reach = { x: Math.max(0.5, hw - Math.min(hw, seenX) * k), z: Math.max(0.5, hh - Math.min(hh, seenZ) * k) };
+    if (C.zoom <= 1.02 && !C.free) reach = { x: Math.max(0.2, hw - seenX), z: Math.max(hh * 0.45, hh * (C.zoomZ || 1) / C.zoom) };
+    C.tx = clamp(C.tx, BCX - reach.x, BCX + reach.x); C.tz = clamp(C.tz, BCZ - reach.z, BCZ + reach.z);
   }
-  /* a screen point → the board plane */
-  const ray = new T.Raycaster(), ndc = new T.Vector2(), plane = new T.Plane(new T.Vector3(0, 1, 0), 0);
-  function groundAt(sx, sy) {
-    ndc.set(sx / L.w * 2 - 1, -(sy / L.h) * 2 + 1);
-    ray.setFromCamera(ndc, cam);
-    const out = new T.Vector3();
-    return ray.ray.intersectPlane(plane, out) ? out : null;
-  }
+  const ray = new T.Raycaster(), ndc = new T.Vector2(), ground = new T.Plane(new T.Vector3(0, 1, 0), 0);
+  function groundAt(sx, sy) { ndc.set(sx / V.w * 2 - 1, -(sy / V.h) * 2 + 1); ray.setFromCamera(ndc, cam); const out = new T.Vector3(); return ray.ray.intersectPlane(ground, out) ? out : null; }
   function zoomAround(sx, sy, factor) {
-    const before = groundAt(sx, sy);
-    camState.zoom = clamp(camState.zoom * factor, camState.minZoom, camState.maxZoom);
-    placeCamera();
-    const after = groundAt(sx, sy);
-    if (before && after) { camState.tx += before.x - after.x; camState.tz += before.z - after.z; }
+    const a = groundAt(sx, sy);
+    C.zoom = clamp(C.zoom * factor, Math.min(C.zoom, 0.9), C.max); placeCamera();
+    const b = groundAt(sx, sy);
+    if (a && b) { C.tx += a.x - b.x; C.tz += a.z - b.z; }
     clampCam(); placeCamera();
   }
-  function project(x, y, z) {
-    const p = new T.Vector3(x, y, z).project(cam);
-    return [(p.x + 1) / 2 * L.w, (1 - p.y) / 2 * L.h, p.z];
+  let glideSerial = 0;
+  let aim = null;      // where the camera is on its way to
+  function glide(to, dur = 520, ease = easeIO) {
+    const serial = ++glideSerial, a = { tx: C.tx, tz: C.tz, zoom: C.zoom }; aim = { to, serial };
+    return tween(ms(dur), (k) => { if (serial !== glideSerial) return; C.zoom = a.zoom * Math.pow(to.zoom / a.zoom, k); C.tx = lerp(a.tx, to.tx, k); C.tz = lerp(a.tz, to.tz, k); clampCam(); placeCamera(); }, ease).then((x) => { if (aim && aim.serial === serial) aim = null; return x; });
+  }
+  function home(animate) { const to = { zoom: C.base, tx: BCX, tz: BCZ }; if (animate) return glide(to); Object.assign(C, to); clampCam(); placeCamera(); return Promise.resolve(); }
+  /* the whole map in the part of the window that is not covered from below */
+  function overview(inset = {}) {
+    const s = V.h / (2 * C.fit * Math.tan(cam.fov * Math.PI / 360)), room = V.h - (inset.bottom || 0) - 6, k = clamp(room / (BH * s + 6), 0.45, 1);
+    return glide({ zoom: k, tx: BCX, tz: BCZ + (inset.bottom || 0) / 2 / (s * k) });
+  }
+  const isOverview = () => C.zoom < 1.04;
+  /* bring some points into the part of the window that nothing covers */
+  function frameFor(pts, inset = {}, maxZoom = 2.6) {
+    const safe = { x: (inset.left || 0) + 34, y: (inset.top || 0) + 34, w: 0, h: 0 };
+    safe.w = Math.max(60, V.w - safe.x - (inset.right || 0) - 34); safe.h = Math.max(60, V.h - safe.y - (inset.bottom || 0) - 30);
+    const save = { zoom: C.zoom, tx: C.tx, tz: C.tz };
+    const xs = pts.map((p) => p[0]), zs = pts.map((p) => p[1]), mx = (Math.min(...xs) + Math.max(...xs)) / 2, mz = (Math.min(...zs) + Math.max(...zs)) / 2;
+    const tryZoom = (z) => {
+      C.zoom = z; C.tx = mx; C.tz = mz; placeCamera();
+      for (let j = 0; j < 3; j++) { const g = groundAt(safe.x + safe.w / 2, safe.y + safe.h / 2); if (g) { C.tx += mx - g.x; C.tz += mz - g.z; placeCamera(); } }
+      return pts.every((p) => { const s = project(p[0], 0.1, p[1]); return s[0] >= safe.x - 1 && s[0] <= safe.x + safe.w + 1 && s[1] >= safe.y - 1 && s[1] <= safe.y + safe.h + 1; });
+    };
+    let lo = 0.6, hi = Math.min(maxZoom * C.base, C.max);
+    if (!tryZoom(hi)) { for (let i = 0; i < 18; i++) { const mid = (lo + hi) / 2; if (tryZoom(mid)) lo = mid; else hi = mid; } tryZoom(lo); }
+    const to = { zoom: Math.max(0.7, C.zoom), tx: C.tx, tz: C.tz };
+    Object.assign(C, save); placeCamera();
+    return tidy(to, inset);
+  }
+  /* when the camera moves by itself it does not show bare table beside a map that could fill the window */
+  function tidy(to, inset = {}) {
+    const s = V.h / (2 * (C.fit / to.zoom) * Math.tan(cam.fov * Math.PI / 360)), hx = V.w / 2 / s, hz = V.h / 2 / s / Math.cos(tiltFor(to.zoom)), m = 0.3;
+    const fitIn = (v, lo, hi) => (lo > hi ? (lo + hi) / 2 : clamp(v, lo, hi));
+    return { zoom: to.zoom, tx: fitIn(to.tx, BX.x0 + hx - m - (inset.left || 0) / s, BX.x1 - hx + m + (inset.right || 0) / s), tz: fitIn(to.tz, BX.y0 + hz - m - (inset.top || 0) / s, BX.y1 - hz + m + (inset.bottom || 0) / s) };
+  }
+  function focusPoints(pts, inset, maxZoom, dur) { return glide(frameFor(pts, inset, maxZoom), dur || 520); }
+  function routePoints(r) { return GEO[r].path.filter((p, i) => i % 6 === 0).concat([GEO[r].path[GEO[r].path.length - 1]]); }
+  /* only moves when the route is not comfortably in view */
+  function showRoute(r, inset = {}, dur) {
+    const pts = routePoints(r);
+    const seen = pts.every((p) => { const s = project(p[0], 0.1, p[1]); return s[0] > 14 + (inset.left || 0) && s[0] < V.w - 14 - (inset.right || 0) && s[1] > 16 + (inset.top || 0) && s[1] < V.h - 16 - (inset.bottom || 0); });
+    if (seen) return Promise.resolve(false);
+    // keep the zoom the player chose when the route fits at it
+    const to = frameFor(pts, inset, clamp(C.zoom / C.base, 1, 1.5));
+    return glide(to, dur || 480).then(() => true);
   }
 
-  /* ------------------------------------------------ pointer input on the board */
-  const ptrs = new Map();
-  let gesture = null, lastTap = 0;
-  const handlers = { tap: null, hudTap: null, gesture: null };
-  function inTray(x, y) {
-    const r = [L.market, L.hand].filter(Boolean);
-    return r.some((b) => x >= b.x - 4 && x <= b.x + b.w + 4 && y >= b.y - 4 && y <= b.y + b.h + 4);
-  }
-  function local(e) { const r = canvasEl.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }
-  canvasEl.addEventListener('pointerdown', (e) => {
-    const [x, y] = local(e);
-    ptrs.set(e.pointerId, { x, y, x0: x, y0: y, t0: performance.now() });
-    try { canvasEl.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
-    if (ptrs.size === 1) gesture = { kind: inTray(x, y) ? 'tray' : 'maybe', moved: false };
-    else if (ptrs.size === 2 && gesture && gesture.kind !== 'tray') {
-      const [a, b] = [...ptrs.values()];
-      gesture = { kind: 'pinch', d0: Math.hypot(a.x - b.x, a.y - b.y), z0: camState.zoom, moved: true, mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2 };
-    }
+  /* ------------------------------------------------ pointers on the board */
+  const ptrs = new Map(), handlers = {};
+  let gesture = null, lastTap = 0, lastTapAt = [0, 0], fling = null, tapTimer = 0;
+  const local = (e) => { const r = el.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+  el.addEventListener('pointerdown', (e) => {
+    if (opts.locked && opts.locked()) return;
+    const [x, y] = local(e); fling = null; glideSerial++;
+    ptrs.set(e.pointerId, { x, y, x0: x, y0: y, t0: performance.now(), vx: 0, vy: 0, t: performance.now() });
+    try { el.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+    if (ptrs.size === 1) gesture = { kind: 'maybe' };
+    else if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; gesture = { kind: 'pinch', d: Math.hypot(a.x - b.x, a.y - b.y), mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2 }; }
   });
-  canvasEl.addEventListener('pointermove', (e) => {
-    const p = ptrs.get(e.pointerId);
-    if (!p) return;
-    const [x, y] = local(e);
-    const px = p.x, py = p.y;
-    p.x = x; p.y = y;
-    if (!gesture || gesture.kind === 'tray') return;
+  el.addEventListener('pointermove', (e) => {
+    const p = ptrs.get(e.pointerId); if (!p) return;
+    const [x, y] = local(e), px = p.x, py = p.y, now = performance.now(), dt = Math.max(1, now - p.t);
+    p.vx = lerp(p.vx, (x - px) / dt, 0.4); p.vy = lerp(p.vy, (y - py) / dt, 0.4); p.t = now; p.x = x; p.y = y;
+    if (!gesture) return;
     if (gesture.kind === 'pinch' && ptrs.size >= 2) {
-      const [a, b] = [...ptrs.values()];
-      const d = Math.hypot(a.x - b.x, a.y - b.y), mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
-      const want = clamp(gesture.z0 * d / Math.max(10, gesture.d0), camState.minZoom, camState.maxZoom);
-      zoomAround(mx, my, want / camState.zoom);
-      // two-finger pan
+      const [a, b] = [...ptrs.values()], d = Math.hypot(a.x - b.x, a.y - b.y), mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+      zoomAround(mx, my, d / Math.max(10, gesture.d));
       const g0 = groundAt(gesture.mx, gesture.my), g1 = groundAt(mx, my);
-      if (g0 && g1) { camState.tx += g0.x - g1.x; camState.tz += g0.z - g1.z; clampCam(); placeCamera(); }
-      gesture.mx = mx; gesture.my = my;
-      if (handlers.gesture) handlers.gesture();
-      return;
+      if (g0 && g1) { C.tx += g0.x - g1.x; C.tz += g0.z - g1.z; clampCam(); placeCamera(); }
+      gesture.d = d; gesture.mx = mx; gesture.my = my; emit('gesture'); return;
     }
-    if (gesture.kind === 'maybe' && Math.hypot(x - p.x0, y - p.y0) > 9) gesture.kind = 'pan';
-    if (gesture.kind === 'pan') {
-      const g0 = groundAt(px, py), g1 = groundAt(x, y);
-      if (g0 && g1) { camState.tx += g0.x - g1.x; camState.tz += g0.z - g1.z; clampCam(); placeCamera(); }
-      gesture.moved = true;
-      if (handlers.gesture) handlers.gesture();
-    }
+    if (gesture.kind === 'maybe' && Math.hypot(x - p.x0, y - p.y0) > 8) gesture.kind = 'pan';
+    if (gesture.kind === 'pan') { const g0 = groundAt(px, py), g1 = groundAt(x, y); if (g0 && g1) { C.tx += g0.x - g1.x; C.tz += g0.z - g1.z; clampCam(); placeCamera(); } emit('gesture'); }
   });
   function endPtr(e) {
-    const p = ptrs.get(e.pointerId);
-    ptrs.delete(e.pointerId);
+    const p = ptrs.get(e.pointerId); ptrs.delete(e.pointerId);
     if (!p || !gesture) return;
-    if (ptrs.size) { if (gesture.kind === 'pinch') gesture = { kind: 'pan', moved: true }; return; }
+    if (ptrs.size) { if (gesture.kind === 'pinch') gesture = { kind: 'pan' }; return; }
     const g = gesture; gesture = null;
     if (e.type === 'pointercancel') return;
-    const quick = performance.now() - p.t0 < 600 && Math.hypot(p.x - p.x0, p.y - p.y0) < 10;
-    if (!quick) return;
-    if (g.kind === 'tray') { if (handlers.hudTap) handlers.hudTap(pickTray(p.x, p.y), p.x, p.y); return; }
-    if (g.kind === 'maybe') {
-      const now = performance.now();
-      if (now - lastTap < 320) { lastTap = 0; if (handlers.doubleTap) handlers.doubleTap(); else resetCamera(true); return; }
-      lastTap = now;
-      if (handlers.tap) handlers.tap(pickBoard(p.x, p.y), p.x, p.y);
+    const now = performance.now();
+    if (g.kind === 'pan') { if (now - p.t < 60 && Math.hypot(p.vx, p.vy) > 0.25) { fling = { vx: p.vx, vy: p.vy, t: now }; kick(); } return; }
+    if (g.kind !== 'maybe' || now - p.t0 > 700) return;
+    if (now - lastTap < 300 && Math.hypot(p.x - lastTapAt[0], p.y - lastTapAt[1]) < 28) {
+      lastTap = 0; clearTimeout(tapTimer);
+      if (C.zoom > C.base * 1.25) home(true); else { const a = groundAt(p.x, p.y); if (a) glide({ zoom: C.base * 2, tx: a.x, tz: a.z }, 380); }
+      emit('gesture'); return;
     }
+    lastTap = now; lastTapAt = [p.x, p.y];
+    emit('tap', pickBoard(p.x, p.y), p.x, p.y);
   }
-  canvasEl.addEventListener('pointerup', endPtr);
-  canvasEl.addEventListener('pointercancel', endPtr);
-  canvasEl.addEventListener('wheel', (e) => {
-    e.preventDefault();
-    const [x, y] = local(e);
-    if (inTray(x, y)) return;
-    zoomAround(x, y, Math.exp(-e.deltaY * 0.0015));
-    if (handlers.gesture) handlers.gesture();
-  }, { passive: false });
+  el.addEventListener('pointerup', endPtr); el.addEventListener('pointercancel', endPtr);
+  el.addEventListener('wheel', (e) => { e.preventDefault(); const [x, y] = local(e); glideSerial++; zoomAround(x, y, Math.exp(-e.deltaY * 0.0015)); emit('gesture'); }, { passive: false });
+  function emit(name, ...a) { const f = handlers[name]; if (f) f(...a); }
 
-  /* ------------------------------------------------ picking */
+  /* ------------------------------------------------ picking: fingers are wide, so routes that can be taken win ties */
+  function scale() { const a = project(BCX, 0, C.tz), b = project(BCX + 1, 0, C.tz); return Math.abs(b[0] - a[0]); }
+  let prefer = new Set();
   function pickBoard(x, y) {
-    // nearest route space on screen, then nearest city
-    let best = null;
-    const unit = Math.abs(project(BCX + 1, 0, BCZ)[0] - project(BCX, 0, BCZ)[0]);
-    for (let i = 0; i < SPACES.length; i++) {
-      const s = SPACES[i], p = project(s.x, 0.05, s.z);
-      const d = Math.hypot(p[0] - x, p[1] - y);
-      if (!best || d < best.d) best = { d, r: s.r };
-    }
+    const unit = scale(), near = [];
+    GEO.forEach((g, r) => {
+      let d = 1e9;
+      for (let i = 2; i < g.path.length - 2; i += 2) { const p = project(g.path[i][0], 0.03, g.path[i][1]); d = Math.min(d, Math.hypot(p[0] - x, p[1] - y)); }
+      near.push({ r, d });
+    });
+    near.sort((a, b) => a.d - b.d);
     let city = null;
-    M.cities.forEach((c, i) => { const p = project(c.x, 0.1, c.y), d = Math.hypot(p[0] - x, p[1] - y); if (!city || d < city.d) city = { d, i }; });
-    const lim = Math.max(16, unit * 0.42);
-    if (city && city.d < Math.max(14, unit * 0.3) && (!best || city.d <= best.d)) return { kind: 'city', i: city.i };
-    if (best && best.d < lim) return { kind: 'route', r: best.r };
-    if (city && city.d < Math.max(18, unit * 0.45)) return { kind: 'city', i: city.i };
+    M.cities.forEach((c, i) => { const p = project(c.x, 0.08, c.y), d = Math.hypot(p[0] - x, p[1] - y); if (!city || d < city.d) city = { d, i }; });
+    const best = near[0], lim = Math.max(20, unit * 0.55);
+    if (city.d < Math.max(11, unit * 0.32)) return { kind: 'city', i: city.i };
+    if (best.d < lim) {
+      const good = near.find((n) => prefer.has(n.r) && n.d < Math.min(lim, best.d + Math.max(9, unit * 0.25)));
+      return { kind: 'route', r: (good || best).r };
+    }
+    if (city.d < Math.max(20, unit * 0.6)) return { kind: 'city', i: city.i };
     return null;
   }
-  function pickTray(x, y) {
-    const hit = (a, w, h) => a && Math.abs(x - a.x) <= w / 2 + 3 && Math.abs(y - a.y) <= h / 2 + 3;
-    const cw = anchors.cardW, ch = cw * 1.406;
-    for (let i = 0; i < 5; i++) if (hit(anchors.face[i], cw, ch)) return { kind: 'face', i };
-    if (hit(anchors.deck, cw, ch)) return { kind: 'deck' };
-    if (hit(anchors.tix, cw, ch)) return { kind: 'tickets' };
-    let best = null;
-    for (let c = 0; c < 9; c++) { const a = anchors.hand[c]; if (a && hit(a, a.w + 6, a.w * 1.406 + 10)) { const d = Math.abs(x - a.x); if (!best || d < best.d) best = { d, c }; } }
-    if (best) return { kind: 'hand', c: best.c };
-    if (anchors.myTix && hit(anchors.myTix, anchors.myTix.w, anchors.myTix.w * 0.9)) return { kind: 'mytix' };
-    return { kind: 'none' };
-  }
 
-  /* ------------------------------------------------ marks on the board */
-  const marks = { claimable: [], selected: -1, path: [], cities: [], cities2: [], dimOthers: false };
+  /* ------------------------------------------------ marks: what may be taken, what is planned, what is chosen */
+  const COL = { can: '#ffffff', plan: '#12c4dc', planInk: '#0b6b7c', sel: '#ffffff', gold: '#ffd23e' };
+  let pulse = 0;
   function setMarks(m) {
-    Object.assign(marks, m || {});
-    let n = 0;
-    (marks.claimable || []).forEach((r) => spacesOf[r].forEach((si) => { const s = SPACES[si]; q.setFromAxisAngle(up, -s.ang); m4.compose(v3.set(s.x, 0.006, s.z), q, s3.set(s.len + 0.26, 1, 2.15)); halos.setMatrixAt(n++, m4); }));
-    halos.count = n; halos.instanceMatrix.needsUpdate = true;
-    let k = 0;
-    if (marks.selected >= 0) spacesOf[marks.selected].forEach((si) => { const s = SPACES[si]; q.setFromAxisAngle(up, -s.ang); m4.compose(v3.set(s.x, 0.008, s.z), q, s3.set(s.len + 0.32, 1, 2.4)); selHalo.setMatrixAt(k++, m4); });
-    selHalo.count = k; selHalo.instanceMatrix.needsUpdate = true;
-    let pn = 0;
-    (marks.path || []).forEach((r) => spacesOf[r].forEach((si) => { const s = SPACES[si]; q.setFromAxisAngle(up, -s.ang); m4.compose(v3.set(s.x, 0.007, s.z), q, s3.set(s.len + 0.28, 1, 2.2)); pathHalo.setMatrixAt(pn++, m4); }));
-    pathHalo.count = pn; pathHalo.instanceMatrix.needsUpdate = true;
-    if (marks.pathColor) pathMat.color.set(marks.pathColor);
-    let cn = 0;
-    (marks.cities || []).forEach((i) => { const c = M.cities[i]; m4.compose(v3.set(c.x, 0.13, c.y), q.identity(), s3.set(1, 1, 1)); rings.setMatrixAt(cn++, m4); });
-    rings.count = cn; rings.instanceMatrix.needsUpdate = true;
-    let c2 = 0;
-    (marks.cities2 || []).forEach((i) => { const c = M.cities[i]; m4.compose(v3.set(c.x, 0.135, c.y), q.identity(), s3.set(1.18, 1, 1.18)); rings2.setMatrixAt(c2++, m4); });
-    rings2.count = c2; rings2.instanceMatrix.needsUpdate = true;
+    const can = m.can || [], plan = m.plan || [], sel = m.sel == null ? -1 : m.sel, glow = m.glow || [];
+    prefer = new Set(can);
+    const planSet = new Set(plan), hi = [];
+    can.forEach((r) => { if (r !== sel) hi.push({ r, hw: planSet.has(r) ? 0.32 : 0.285, c: INK, pad: 0.1 }); });
+    can.forEach((r) => { if (r !== sel) hi.push({ r, hw: planSet.has(r) ? 0.28 : 0.25, c: planSet.has(r) ? COL.plan : COL.can, pad: 0.14 }); });
+    L_HI.set(hi);
+    const pl = [];
+    plan.forEach((r) => { if (r === sel || prefer.has(r)) return; pl.push({ r, hw: 0.27, c: COL.planInk, pad: 0.12 }); });
+    plan.forEach((r) => { if (r === sel || prefer.has(r)) return; pl.push({ r, hw: 0.238, c: COL.plan, pad: 0.15 }); });
+    L_PLAN.set(pl);
+    L_SEL.set(sel >= 0 ? [{ r: sel, hw: 0.4, c: INK, pad: 0.02 }, { r: sel, hw: 0.345, c: COL.gold, pad: 0.07 }] : []);
+    L_GLOW.set(glow.map((r) => ({ r, hw: 0.27, c: m.glowColor || COL.gold, pad: 0.12 })));
+    const list = m.rings || [];
+    list.forEach((o, i) => { const c = M.cities[o.i]; m4.makeTranslation(c.x, 0.1, c.y); rings.setMatrixAt(i, m4); rings0.setMatrixAt(i, m4); rings.setColorAt(i, color.set(o.c || COL.plan)); });
+    rings.count = rings0.count = list.length; rings.instanceMatrix.needsUpdate = rings0.instanceMatrix.needsUpdate = true; if (rings.instanceColor) rings.instanceColor.needsUpdate = true;
+    pulse = performance.now() + (m.still ? 0 : 5200);
     kick();
   }
+  function setHomeCities(set, hex) { M.cities.forEach((c, i) => pins.setColorAt(i, color.set(set.has(i) ? hex : '#ffffff'))); pins.instanceColor.needsUpdate = true; kick(); }
 
-  /* ------------------------------------------------ state → table */
-  /* claimed spaces turn into a dark bed under the trains; with 2-3 players a closed twin lane fades out */
-  const BED = new T.Color('#2b241d'), PAPER = new T.Color('#e9dcb8');
-  let tileKey = '';
-  function refreshTiles(v) {
-    const key = v.n + ':' + v.owner.join(',');
-    if (key === tileKey) return;
-    tileKey = key;
-    SPACES.forEach((s, i) => {
-      const R = M.routes[s.r];
-      if (v.owner[s.r] >= 0) col.copy(BED);
-      else if (R.twin >= 0 && v.owner[R.twin] >= 0 && v.n <= 3) col.set(TILE_HEX[R.col]).lerp(PAPER, 0.72);
-      else col.set(TILE_HEX[R.col]);
-      tiles.setColorAt(i, col);
-    });
-    tiles.instanceColor.needsUpdate = true;
-    kick();
+  /* ------------------------------------------------ state → board */
+  let view = null;
+  function setView(v, o = {}) {
+    view = v; if (!v) return;
+    refreshSlots(v); refreshBeds(v);
+    const want = new Map(); v.owner.forEach((p, r) => { if (p >= 0) want.set(r, p); });
+    let changed = !!o.force;
+    if (o.force) cars.length = 0;
+    for (let i = cars.length - 1; i >= 0; i--) if (!cars[i].anim && want.get(cars[i].r) !== cars[i].seat) { cars.splice(i, 1); changed = true; }
+    const have = new Set(cars.map((c) => c.r));
+    want.forEach((p, r) => { if (!have.has(r)) { spacesOf[r].forEach((s, k) => cars.push(restCar(p, r, k))); changed = true; } });
+    if (changed) { carsDirty = true; kick(); }
   }
-  function setView(v, opt = {}) {
-    view = v;
-    if (!v) return;
-    refreshTiles(v);
-    // trains on the board: rebuild from owners (animations add pieces themselves)
-    const want = SEATS.map(() => []);
-    v.owner.forEach((p, r) => { if (p >= 0 && want[p]) spacesOf[r].forEach((si) => want[p].push({ si, r })); });
-    for (let p = 0; p < SEATS.length; p++) {
-      const cur = placed[p].filter((t) => !t.anim);
-      const same = cur.length === want[p].length && cur.every((t, i) => t.si === want[p][i].si);
-      if (!same || opt.force) { placed[p] = want[p].map((t) => ({ si: t.si, r: t.r })); rebuildTrains(p); }
-    }
-    if (!opt.keepHand && v.hand) handShown = v.hand.slice();
-    if (opt.keepFace == null) hidden.face = [false, false, false, false, false];
-    drawTray();
-  }
-  function showHandCount(c, n) { handShown[c] = n; drawTray(); }
-  function hideFace(i, on) { hidden.face[i] = on; drawTray(); }
 
   /* ------------------------------------------------ animations */
-  /* a card flying in the tray: from/to { x, y, w } (CSS px), face value (train colour, ticket id or null for a back) */
-  function flyCard(o) {
-    const g = makeCard(o.kind || 'train');
-    setCardFace(g, o.val == null ? null : o.val);
-    flying.add(g);
-    const from = o.from, to = o.to, dur = ms(o.dur || 520);
-    const rot0 = o.rot0 || 0, rot1 = o.rot1 || 0;
-    const up0 = o.faceUp0 !== false, up1 = o.faceUp1 !== false;
-    const arc = o.arc == null ? 26 : o.arc;
-    return tween(dur, (k) => {
-      const x = lerp(from.x, to.x, k), y = lerp(from.y, to.y, k) - Math.sin(k * Math.PI) * arc, w = lerp(from.w, to.w, k) * (1 + Math.sin(k * Math.PI) * 0.12);
-      g.position.set(x, -y, 300 + k * 10);
-      g.scale.set(w, w, w);
-      const flip = up0 === up1 ? (up0 ? 0 : Math.PI) : (up0 ? k * Math.PI : Math.PI - k * Math.PI);
-      g.rotation.set(Math.sin(k * Math.PI) * 0.25, flip, lerp(rot0, rot1, k));
-      setOpacity(g, o.fadeOut ? (k < 0.7 ? 1 : 1 - (k - 0.7) / 0.3) : o.fadeIn ? Math.min(1, k * 4) : 1);
-    }).then(() => { flying.remove(g); g.userData.f.material.dispose(); g.userData.b.material.dispose(); });
+  /* a train pulls out of one city and stops with a car on every space; the track is laid under it as it goes */
+  async function runTrain(r, seat, onCar) {
+    const n = spacesOf[r].length, L = SAMPLES[r].L, list = [];
+    const rest = spacesOf[r].map((si, k) => { const s = SPACES[si]; let best = 0, bd = 9; for (let i = 0; i <= 60; i++) { const a = along(r, L * i / 60), d = Math.hypot(a.x - s.x, a.z - s.z); if (d < bd) { bd = d; best = L * i / 60; } } return best; });
+    for (let k = 0; k < n; k++) { const c = restCar(seat, r, k); c.anim = true; c.vis = 0; c.s = rest[k]; cars.push(c); list.push(c); }
+    bedSkip.add(r);
+    const travel = rest[n - 1] + 0.3, dur = ms(520 + n * 150), done = new Array(n).fill(false);
+    let lastPuff = 0;
+    await tween(dur, (k) => {
+      const back = travel * (1 - k);
+      list.forEach((c, i) => {
+        const s = c.s - back;
+        const a = along(r, Math.max(0, s));
+        c.vis = clamp((s + 0.12) / 0.4, 0, 1);
+        if (s >= c.s - 1e-3) { const z = restCar(seat, r, i); c.x = z.x; c.z = z.z; c.ang = z.ang; } else { c.x = a.x; c.z = a.z; c.ang = a.ang; }
+        c.y = 0.012 + (c.vis > 0.5 ? Math.abs(Math.sin(s * 9)) * 0.012 * (1 - k) : 0);
+      });
+      const head = list[n - 1], now = performance.now();
+      if (head.vis > 0.9 && now - lastPuff > ms(80) && k < 0.94) { lastPuff = now; puff(head.x + Math.cos(head.ang) * 0.34, 0.5, head.z + Math.sin(head.ang) * 0.34, 0.95); if (onCar) onCar(k); }
+      carsDirty = true;
+    }, (t) => 1 - Math.pow(1 - t, 2.2));
+    list.forEach((c, k) => { Object.assign(c, restCar(seat, r, k)); c.anim = false; });
+    bedSkip.delete(r); carsDirty = true; kick();
+    if (onCar) onCar(1);
   }
-  /* train pieces dropping onto a route, one after another */
-  async function dropTrains(r, seat, onEach) {
-    const list = spacesOf[r];
-    const items = list.map((si) => ({ si, r, lift: 2.2, spin: 0.6, anim: true }));
-    items.forEach((t) => { t.lift = 99; placed[seat].push(t); });
-    rebuildTrains(seat);
-    for (let i = 0; i < items.length; i++) {
-      const t = items[i];
-      t.lift = 2.2;
-      const d = ms(300);
-      tween(d, (k) => { const e = easeIn(k); t.lift = 2.2 * (1 - e) + (k > 0.85 ? Math.sin((k - 0.85) / 0.15 * Math.PI) * 0.05 : 0); t.spin = 0.6 * (1 - easeOut(k)); rebuildTrains(seat); }, (x) => x)
-        .then(() => { t.lift = 0; t.spin = 0; t.anim = false; rebuildTrains(seat); if (onEach) onEach(i); });
-      await wait(ms(110));
+  /* an engine rides a connection from end to end: hops = [{ r, rev }] */
+  let rideSerial = 0;
+  function halt() { rideSerial++; if (rider.visible) { rider.visible = false; renderer.shadowMap.needsUpdate = true; kick(); } }
+  async function ride(hops, seat, o = {}) {
+    if (!hops.length) return;
+    const s = seats[seat] || SEATS[0], serial = ++rideSerial;
+    if (!riderMesh || riderMesh.userData.id !== s.id) {
+      if (riderMesh) { rider.remove(riderMesh); riderMesh.geometry.dispose(); }
+      riderMesh = new T.Mesh(locoGeometry(s), trainMat); riderMesh.castShadow = true; riderMesh.userData.id = s.id; rider.add(riderMesh);
+      const hull = new T.Mesh(hullGeo, hullMat); riderMesh.add(hull);
     }
-    await wait(ms(330));
+    const legs = hops.map((h) => ({ h, L: SAMPLES[h.r].L })), total = legs.reduce((a, b) => a + b.L, 0);
+    rider.visible = true; const size = o.size || 1.9; let last = 0, lit = 0;
+    const dur = o.dur || clamp(total * 95, 900, 2600);
+    await tween(ms(dur), (k) => {
+      if (serial !== rideSerial) return;
+      let s0 = total * k, i = 0; while (i < legs.length - 1 && s0 > legs[i].L) { s0 -= legs[i].L; i++; }
+      const { h, L } = legs[i], a = along(h.r, h.rev ? L - s0 : s0), ang = h.rev ? a.ang + Math.PI : a.ang;
+      rider.position.set(a.x, 0.3, a.z); rider.rotation.set(0, -ang, 0); rider.scale.setScalar(size * Math.min(1, k * 9 + 0.3, (1 - k) * 9 + 0.3));
+      const now = performance.now(); if (now - last > ms(75)) { last = now; puff(a.x + Math.cos(ang) * 0.6, 1.1, a.z + Math.sin(ang) * 0.6, 1.5); }
+      if (o.onLeg && i + 1 > lit) { lit = i + 1; o.onLeg(i); }
+      renderer.shadowMap.needsUpdate = true;
+    }, (t) => t * t * (3 - 2 * t) * 0.4 + t * 0.6);
+    if (serial === rideSerial) { rider.visible = false; renderer.shadowMap.needsUpdate = true; kick(); }
   }
-  /* glide the camera so a route (or a point) is in view */
-  function focus(x, z, zoomTo) {
-    const z0 = { zoom: camState.zoom, tx: camState.tx, tz: camState.tz };
-    const tz = zoomTo || camState.zoom;
-    const t = { tx: x, tz: z };
-    // only move when the point is off screen or close to the edge of the board rect
-    const p = project(x, 0, z), b = L.board;
-    const inside = p[0] > b.x + b.w * 0.12 && p[0] < b.x + b.w * 0.88 && p[1] > b.y + b.h * 0.12 && p[1] < b.y + b.h * 0.88;
-    if (inside && !zoomTo) return Promise.resolve();
-    return tween(ms(520), (k) => { camState.zoom = lerp(z0.zoom, tz, k); camState.tx = lerp(z0.tx, t.tx, k); camState.tz = lerp(z0.tz, t.tz, k); clampCam(); placeCamera(); if (handlers.gesture) handlers.gesture(); });
-  }
-  let focusSerial = 0;
-  function focusCities(ids, sheetTop) {
-    const serial = ++focusSerial, b = L.board;
-    const safe = { x: b.x + 42, y: b.y + 88, w: Math.max(40, b.w - 84), h: Math.max(50, Math.min(b.y + b.h, sheetTop == null ? b.y + b.h : sheetTop) - b.y - 135) };
-    const cities = ids.map((id) => M.cities[id]);
-    const mx = cities.reduce((n, c) => n + c.x, 0) / cities.length, mz = cities.reduce((n, c) => n + c.y, 0) / cities.length;
-    const start = { zoom: camState.zoom, tx: camState.tx, tz: camState.tz };
-    // Fit the endpoints, not just their midpoint; account for the part covered by the ticket sheet.
-    const candidate = (zoom) => {
-      camState.zoom = zoom; camState.tx = mx; camState.tz = mz; placeCamera();
-      for (let j = 0; j < 3; j++) {
-        const ground = groundAt(safe.x + safe.w / 2, safe.y + safe.h / 2);
-        if (ground) { camState.tx += mx - ground.x; camState.tz += mz - ground.z; placeCamera(); }
-      }
-      return cities.every((c) => { const p = project(c.x, 0.15, c.y); return p[0] >= safe.x && p[0] <= safe.x + safe.w && p[1] >= safe.y && p[1] <= safe.y + safe.h; });
-    };
-    let lo = camState.minZoom, hi = Math.min(camState.maxZoom, 2.8);
-    for (let i = 0; i < 22; i++) { const mid = (lo + hi) / 2; if (candidate(mid)) lo = mid; else hi = mid; }
-    candidate(lo);
-    const target = { zoom: camState.zoom, tx: camState.tx, tz: camState.tz };
-    Object.assign(camState, start); placeCamera();
-    return tween(ms(520), (k) => { if (serial !== focusSerial) return; camState.zoom = lerp(start.zoom, target.zoom, k); camState.tx = lerp(start.tx, target.tx, k); camState.tz = lerp(start.tz, target.tz, k); placeCamera(); });
-  }
-  function routeMid(r) { const g = GEO[r].mid; return { x: g.x, z: g.y }; }
-  function screenOfRoute(r) { const m = routeMid(r); return project(m.x, 0.3, m.z); }
-  function screenOfCity(i) { const c = M.cities[i]; return project(c.x, 0.15, c.y); }
-  function cityOnScreen(i) { const p = screenOfCity(i), b = L.board; return p[0] >= b.x && p[0] <= b.x + b.w && p[1] >= b.y && p[1] <= b.y + b.h; }
 
-  /* ------------------------------------------------ frame loop (renders only while something changes) */
-  let raf = 0, dirty = true, lastPulse = 0;
+  /* ------------------------------------------------ frame loop: draws only when something changed */
+  let raf = 0, dirty = true, slow = 0, lastFrame = 0;
   function kick() { dirty = true; if (!raf) raf = requestAnimationFrame(frame); }
   function frame(now) {
     raf = 0;
-    clock = now;
-    // only the glow is moving: about 24 frames a second is plenty (and kinder to phone batteries)
-    if (!dirty && !tweens.size && now - lastPulse < 40) { if (!raf) raf = requestAnimationFrame(frame); return; }
-    lastPulse = now;
-    for (const t of tweens) {
-      const k = clamp((now - t.t0) / t.dur, 0, 1);
-      try { t.fn(t.ease(k)); } catch (e) { console.error(e); }
-      if (k >= 1) { tweens.delete(t); t.res(); }
+    const real = performance.now();
+    if (fling) {
+      const dt = Math.min(48, real - fling.t); fling.t = real;
+      const g0 = groundAt(V.w / 2, V.h / 2), g1 = groundAt(V.w / 2 + fling.vx * dt, V.h / 2 + fling.vy * dt);
+      if (g0 && g1) { C.tx += g0.x - g1.x; C.tz += g0.z - g1.z; clampCam(); placeCamera(); }
+      const f = Math.exp(-dt / 190); fling.vx *= f; fling.vy *= f;
+      if (Math.hypot(fling.vx, fling.vy) < 0.02) fling = null; else dirty = true;
     }
-    const pulsing = !opts.still && (halos.count || selHalo.count || rings.count || rings2.count || pathHalo.count);
-    if (pulsing) {
-      const s = 0.5 + 0.5 * Math.sin(now / 260);
-      haloMat.opacity = 0.5 + 0.45 * s;
-      selMat.opacity = 0.7 + 0.3 * s;
-      ringMat.opacity = 0.55 + 0.45 * s;
-      ringMat2.opacity = 0.55 + 0.45 * (1 - s);
-      pathMat.opacity = 0.55 + 0.35 * s;
+    for (const t of tweens) { const k = clamp((real - t.t0) / t.dur, 0, 1); try { t.fn(t.ease(k)); } catch (e) { console.error(e); } if (k >= 1) { tweens.delete(t); t.res(); } dirty = true; }
+    const pulsing = !opts.still && real < pulse;
+    if (pulsing || L_HI.mat.opacity !== 1) {
+      const s = pulsing ? 0.5 + 0.5 * Math.cos((pulse - real) / 210) : 1;
+      L_HI.mat.opacity = pulsing ? 0.62 + 0.38 * s : 1; L_GLOW.mat.opacity = pulsing ? 0.7 + 0.3 * s : 1; ringMat.opacity = pulsing ? 0.7 + 0.3 * s : 1;
+      dirty = true;
     }
-    if (dirty || tweens.size || pulsing) {
+    if (dirty) {
       dirty = false;
-      renderer.setViewport(0, 0, L.w, L.h);
-      renderer.clear();
+      if (carsDirty) writeCars();
       renderer.render(world, cam);
-      renderer.clearDepth();
-      renderer.render(hud, hcam);
-      if (handlers.frame) handlers.frame();
+      emit('frame');
+      if (tweens.size && lastFrame) watchPace(real - lastFrame);
+      lastFrame = real;
     }
-    if ((tweens.size || pulsing) && !raf) raf = requestAnimationFrame(frame);
+    if (tweens.size || pulsing || fling || opts.live) { if (!raf) raf = requestAnimationFrame(frame); } else lastFrame = 0;
   }
+  /* a phone that cannot keep up gets a lighter picture by itself */
+  function watchPace(dt) { if (opts.still || quality !== 'high' || opts.fixedQuality) return; slow = dt > 46 ? slow + 1 : Math.max(0, slow - 0.6); if (slow > 45) { slow = 0; emit('slow'); } }
 
-  function resize(layout) {
-    Object.assign(L, layout);
-    const dpr = quality === 'high' ? Math.min(window.devicePixelRatio || 1, 2) : Math.min(window.devicePixelRatio || 1, 1.25);
-    renderer.setPixelRatio(dpr);
-    renderer.setSize(L.w, L.h, false);
-    canvasEl.style.width = L.w + 'px'; canvasEl.style.height = L.h + 'px';
-    hcam.left = 0; hcam.right = L.w; hcam.top = 0; hcam.bottom = -L.h; hcam.updateProjectionMatrix();
-    applyOffset();
-    fitAll = computeFit('all'); fitHeight = computeFit('height');
-    camState.fit = fitAll;
-    // tall screens: start zoomed so the board fills the height (pan sideways); wide: the whole board
-    camState.base = L.orient === 'tall' ? clamp(fitAll / fitHeight, 1, 2.2) : 1;
-    camState.minZoom = 0.25;
-    updatePanBounds();
-    if (!layout.keepCamera) { camState.zoom = camState.base; camState.tx = BCX; camState.tz = BCZ + 0.2; }
+  function resize(o) {
+    V.w = Math.max(1, o.w); V.h = Math.max(1, o.h);
+    renderer.setPixelRatio(quality === 'high' ? Math.min(window.devicePixelRatio || 1, 2) : Math.min(window.devicePixelRatio || 1, 1.3));
+    renderer.setSize(V.w, V.h, false); el.style.width = V.w + 'px'; el.style.height = V.h + 'px';
+    cam.aspect = V.w / V.h; cam.updateProjectionMatrix();
+    const wasBase = Math.abs(C.zoom - C.base) < 0.02, f = computeFit();
+    // the usual view: the whole map where it is readable, otherwise close enough that its lines are
+    const whole = V.h / (2 * f.contain * Math.tan(cam.fov * Math.PI / 360)), ratio = f.contain / f.cover;
+    C.fit = f.contain; C.base = whole >= 16 && ratio < 1.35 ? 1 : clamp(Math.max(ratio, 17 / whole), 1, 2.2);
+    C.zoomX = f.contain / f.cover > 1 && V.w / V.h < BW / BH ? 1 : V.w / V.h / (BW / BH); C.zoomZ = V.w / V.h < BW / BH ? BW / BH / (V.w / V.h) : 1;
+    if (!o.keep || wasBase) { C.zoom = C.base; if (!o.keep) { C.tx = BCX; C.tz = BCZ; } }
     clampCam(); placeCamera();
-    layoutTray();
-    kick();
+    renderer.shadowMap.needsUpdate = true; kick();
   }
   function setQuality(qv) {
-    quality = qv;
+    if (qv === quality) return; quality = qv;
     renderer.shadowMap.enabled = qv === 'high'; key.castShadow = qv === 'high';
-    key.shadow.mapSize.set(qv === 'high' ? 2048 : 1024, qv === 'high' ? 2048 : 1024);
-    if (key.shadow.map) { key.shadow.map.dispose(); key.shadow.map = null; }
-    paintBoardTexture();
-    resize(Object.assign({}, L, { keepCamera: true }));
+    world.traverse((o) => { if (o.material) [].concat(o.material).forEach((m) => { m.needsUpdate = true; }); });
+    paintBoardTexture(); resize({ w: V.w, h: V.h, keep: true });
   }
-  function setSpeed(s) { speed = s || 1; }
-  function refreshFonts() { paintBoardTexture(); cardTex.forEach((t) => t && t.dispose()); cardTex.length = 0; tixTex.forEach((t) => t && t.dispose()); tixTex.length = 0; for (let c = 0; c < 9; c++) handCards[c].forEach((g) => { g.userData.val = null; setCardFace(g, c); }); drawTray(); }
-  function snapshot() { kick(); return new Promise((res) => requestAnimationFrame(() => { frame(performance.now()); res(canvasEl.toDataURL('image/jpeg', 0.9)); })); }
+  key.castShadow = quality === 'high'; renderer.shadowMap.enabled = quality === 'high'; renderer.shadowMap.needsUpdate = true;
+  el.addEventListener('webglcontextlost', (e) => e.preventDefault());
+  el.addEventListener('webglcontextrestored', () => { renderer.shadowMap.needsUpdate = true; carsDirty = true; kick(); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { renderer.shadowMap.needsUpdate = true; kick(); } });
 
   return {
-    renderer, cam, hcam, canvas: canvasEl, world, hud,
-    resize, setView, setMarks, setSeatColors, setQuality, setSpeed, refreshFonts, snapshot,
-    flyCard, dropTrains, focus, focusCities, wait, tween, resetCamera, toggleOverview, showHandCount, hideFace, handTarget,
-    anchors: () => anchors, screenOfRoute, screenOfCity, cityOnScreen, project, routeMid, pickTray, pickBoard,
-    on(name, fn) { handlers[name] = fn; },
-    get zoom() { return camState.zoom; }, get busy() { return tweens.size > 0; },
+    canvas: el, renderer, world, cam,
+    resize, setView, setMarks, setSeatColors, setHomeCities, setQuality, setSpeed(s) { speed = s || 1; },
+    refreshFonts() { paintBoardTexture(); kick(); },
+    runTrain, ride, puff, tween, wait, glide, tidy, home, overview, isOverview, focusPoints, showRoute, routePoints, frameFor,
+    project, scale, pickBoard, screenOfRoute(r) { const m = GEO[r].mid; return project(m.x, 0.25, m.y); }, screenOfCity(i) { const c = M.cities[i]; return project(c.x, 0.08, c.y); },
+    halt,
+    get aim() { return aim && aim.serial === glideSerial ? { ...aim.to } : { tx: C.tx, tz: C.tz, zoom: C.zoom }; },
+    get cam2() { return { tx: C.tx, tz: C.tz, zoom: C.zoom }; }, set cam2(c) { Object.assign(C, c); clampCam(); placeCamera(); },
+    get base() { return C.base; }, get zoom() { return C.zoom; }, get busy() { return tweens.size > 0; }, get size() { return { w: V.w, h: V.h }; },
+    pose(o) { C.free = !!o.free; Object.assign(C, o); placeCamera(); },
+    setLive(on) { opts.live = on; kick(); },
+    on(name, fn) { handlers[name] = fn; }, kick,
     spacesOf: (r) => spacesOf[r].map((i) => SPACES[i]),
-    kick
+    snapshot(type = 'image/jpeg', qv = 0.92) { if (carsDirty) writeCars(); renderer.shadowMap.needsUpdate = true; renderer.render(world, cam); return el.toDataURL(type, qv); }
   };
 }
-

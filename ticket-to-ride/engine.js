@@ -4,7 +4,8 @@
    The rules of Ticket to Ride (Alan R. Moon, Days of Wonder 2004), the North America map, 2-5 players:
    - 110 train cards: 12 of each of the 8 colours + 14 locomotives (SL, wild). 4 to each player, 5 face up.
    - 30 destination tickets: 3 to each player, who keeps at least 2 (all choose at the same time).
-   - 45 trains each. On a turn a player does exactly one of:
+   - 45 trains each (newGame({ trains: 30 }) deals a shorter game; everything else stays the same). On a turn a player
+     does exactly one of:
        draw two train cards (face up or from the deck). A face-up locomotive may only be taken as the first card
        and then it is the only card that turn; a locomotive drawn blind from the deck counts as one card.
        A face-up card taken is replaced at once. Whenever three of the five face-up cards are locomotives all
@@ -66,7 +67,7 @@
       phase: 'setup', turn: -1, first: opt.first == null ? -1 : opt.first, ply: 0, turns: 0,
       deck: [], disc: [], face: [-1, -1, -1, -1, -1], tdeck: [],
       owner: ROUTES.map(function () { return -1; }),
-      pl: [], step: null, endIn: -1, trig: -1, result: null, wipes: 0
+      pl: [], step: null, endIn: -1, trig: -1, result: null, wipes: 0, len: opt.trains || TRAINS
     };
     for (var c = 0; c < 8; c++) for (var k = 0; k < 12; k++) s.deck.push(c);
     for (var l = 0; l < 14; l++) s.deck.push(LOCO);
@@ -77,7 +78,7 @@
     for (var p = 0; p < n; p++) {
       var hand = [0, 0, 0, 0, 0, 0, 0, 0, 0];
       for (var j = 0; j < 4; j++) hand[s.deck.pop()]++;
-      s.pl.push({ hand: hand, tix: [], offer: null, keepMin: 2, trains: TRAINS, pts: 0, routes: [], ready: false });
+      s.pl.push({ hand: hand, tix: [], offer: null, keepMin: 2, trains: s.len, pts: 0, routes: [], ready: false });
     }
     fillFace(s, []);
     for (var q = 0; q < n; q++) s.pl[q].offer = [s.tdeck.pop(), s.tdeck.pop(), s.tdeck.pop()];
@@ -412,7 +413,7 @@
     return {
       n: s.n, me: me, phase: s.phase, turn: s.turn, first: s.first, ply: s.ply, turns: s.turns,
       face: s.face.slice(), deckN: s.deck.length, discN: s.disc.length, tdeckN: s.tdeck.length,
-      owner: s.owner.slice(), step: s.step ? { k: s.step.k } : null, endIn: s.endIn, trig: s.trig,
+      owner: s.owner.slice(), step: s.step ? { k: s.step.k } : null, endIn: s.endIn, trig: s.trig, len: s.len || TRAINS,
       hand: P ? P.hand.slice() : null, tix: P ? P.tix.slice() : [], offer: P && P.offer ? P.offer.slice() : null, keepMin: P ? P.keepMin : 1,
       pl: s.pl.map(function (Q) { return { cards: sum(Q.hand), tixN: Q.tix.length, offerN: Q.offer ? Q.offer.length : 0, trains: Q.trains, pts: Q.pts, routes: Q.routes.slice(), ready: Q.ready }; }),
       result: s.result ? clone(s.result) : null

@@ -1,65 +1,45 @@
-// Focused regressions for the review-before-spending flow. No WebGL or browser required.
-import fs from 'node:fs';
-import vm from 'node:vm';
-import assert from 'node:assert/strict';
+// チケット・トゥ・ライド: the things the interface tells the player must be true. No browser required.
+//   node tools/ttr-ui-test.mjs [games]
+// Plays CPU games and, every few turns, checks what ticket-to-ride/plan.js would show the player on turn against the rules
+// engine: finished / lost / still possible tickets, the way the guide draws, the list of lines that can be laid and its
+// prices, the hint and its reason, and the order in which the engine rides a ticket or the longest line.
+// (What taps do is checked in a real browser: tools/ttr-browser-check.mjs.)
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
-const M = require('../ticket-to-ride/map.js'), E = require('../ticket-to-ride/engine.js');
-const source = fs.readFileSync(new URL('../ticket-to-ride/app.js', import.meta.url), 'utf8')
-  .replace(/^import .*?;\n/m, '').replace(/\nboot\(\);\s*$/, '\n');
-const ctx = vm.createContext({
-  window: { TTR_MAP: M, TTR_ENG: E, TTR_NET: { makeCid: () => 'TEST123' } },
-  document: { addEventListener: () => {} },
-  location: { search: '' }, navigator: {}, URLSearchParams, console,
-  localStorage: { getItem: () => null }, sessionStorage: { getItem: () => 'TEST123' },
-  setTimeout: () => 0, clearTimeout: () => {},
-  CARD_HEX: Array(9).fill('#777777'), COLOR_NAME: ['桃', '白', '青', '黄', '橙', '黒', '赤', '緑', 'SL'],
-  SEATS: Array.from({ length: 5 }, (_, i) => ({ hex: '#777777', ink: '#ffffff', name: String(i) })),
-  paintTicket: () => ({ toDataURL: () => 'data:image/png;base64,' })
-});
-vm.runInContext(source, ctx);
-vm.runInContext(`
-  let submitted = [], promptText = '', buttons = [], modal = '', confirmButton = {}, closed = 0;
-  sfx.unlock = () => {}; sfx.play = () => {};
-  renderPanel = () => {}; renderMarks = () => {}; renderAll = () => {}; toast = () => {};
-  setPrompt = (text, list) => { promptText = text; buttons = list || []; };
-  act = (a) => { submitted.push(a); ui.confirm = null; presenting = true; };
-  openLayer = (html) => { modal = html; confirmButton = {}; return { querySelector: () => confirmButton }; };
-  closeLayer = () => { closed++; };
-  function reset(step = null) {
-    submitted = []; presenting = false; closed = 0;
-    match = { players: [{color:0}, {color:1}], waiting:false };
-    view = { me:0, turn:0, n:2, phase:'play', ply:10, step, owner:M.routes.map(()=>-1), hand:Array(9).fill(8),
-      pl:[{routes:[],trains:45},{routes:[],trains:45}], tix:[], face:[2,8,3,4,5], deckN:30,discN:0,tdeckN:20 };
-    ui = {sel:-1,pay:0,color:-1,confirm:null,tixFocus:-1};
+const M = require('../ticket-to-ride/map.js'), E = require('../ticket-to-ride/engine.js'), AI = require('../ticket-to-ride/ai.js'), P = require('../ticket-to-ride/plan.js');
+const games = Number(process.argv[2] || 80);
+let checks = 0, bad = 0; const why = {};
+const check = (ok, what, info) => { checks++; if (!ok) { bad++; if (bad < 12) console.log('FAIL ' + what, info == null ? '' : JSON.stringify(info)); } };
+/* a list of { r, rev } that leads from a to b without a gap */
+function rides(hops, a, b) { let at = a; for (const h of hops) { const R = M.routes[h.r]; if ((h.rev ? R.b : R.a) !== at) return false; at = h.rev ? R.a : R.b; } return b == null || at === b; }
+const start = (hops) => { const R = M.routes[hops[0].r]; return hops[0].rev ? R.b : R.a; };
+
+for (let g = 0; g < games; g++) {
+  const n = 2 + g % 4, s = E.newGame({ n, seed: g + 1, trains: g % 5 === 4 ? 30 : 45 });
+  for (let p = 0; p < n; p++) {
+    const v = E.viewFor(s, p), some = v.offer.slice(0, 2), T = P.together(v, some);
+    check(some.every((t) => E.connected(T.lay, M.tickets[t].a, M.tickets[t].b)) && T.trains === T.lay.reduce((x, r) => x + M.routes[r].len, 0), 'the way shown while choosing tickets joins them', { g, p });
+    E.apply(s, Object.assign({ p }, AI.choose(v, 3, E.mulberry32(p + 1))));
   }
-`, ctx);
-const run = (code) => vm.runInContext(code, ctx);
-const read = (code) => JSON.parse(JSON.stringify(run(code)));
-let checks = 0;
-function check(code, expected, message) { assert.deepEqual(read(code), expected, message); checks++; }
-run("reset(); onTrayTap({kind:'face',i:0})");
-check('[ui.confirm, submitted.length, view.ply, view.hand[2]]', ['card', 0, 10, 8], 'tapping a card only reviews it');
-run('buttons[0].fn()'); check('[ui.confirm, submitted.length]', [null, 0], 'cancel draws nothing');
-run("onTrayTap({kind:'face',i:0}); buttons[1].fn()"); check('submitted', [{t:'card',i:0}], 'confirm draws the reviewed card');
-run("reset({k:'draw2'}); onTrayTap({kind:'face',i:0})");
-check("promptText.includes('2枚目') && buttons.length === 2", true, 'second draw still offers confirmation');
-run('buttons[0].fn()'); check("view.step.k", 'draw2', 'cancel preserves the remaining draw');
-run("onTrayTap({kind:'face',i:1})"); check('submitted.length', 0, 'face-up SL is blocked as second draw');
-run("reset(); onTrayTap({kind:'face',i:1})"); check("promptText.includes('この1枚で手番終了')", true, 'SL warns that it ends the turn');
-run("reset(); onTrayTap({kind:'deck'}); buttons[1].fn()"); check('submitted', [{t:'card',i:5}], 'deck also requires confirmation');
-run("reset(); onTrayTap({kind:'face',i:0}); view.face[0]=6; buttons[1].fn()"); check('submitted.length', 0, 'a changed card cannot be taken by a stale confirmation');
-run("reset(); onTrayTap({kind:'face',i:0}); view.ply++; buttons[1].fn()"); check('submitted.length', 0, 'an outdated turn cannot be confirmed');
-run("reset(); view.turn=1; onTrayTap({kind:'deck'})"); check('[ui.confirm,submitted.length]', [null,0], 'cannot draw on an opponent turn');
-run('reset(); ui.sel=0; const pay=claimInfo(0).pays[0]; confirmClaim(0,pay)');
-check('submitted.length', 0, 'route review does not spend cards or place trains');
-check("modal.includes(cityName(M.routes[0].a)) && modal.includes(cityName(M.routes[0].b)) && modal.includes('払うカード') && modal.includes('残り')", true, 'review identifies cities, payment and remaining trains');
-run('closeLayer()'); check('[ui.sel,submitted.length]', [0,0], 'back preserves selected route without spending');
-run('confirmClaim(0,pay); confirmButton.onclick()');
-check('submitted', [{t:'claim',r:0,c:run('pay.c'),k:run('pay.k')}], 'only confirmation submits the exact route payment');
-run('confirmButton.onclick()'); check('submitted.length', 1, 'a repeated confirm cannot submit twice');
-run('reset(); confirmClaim(0,pay); view.owner[0]=1; confirmButton.onclick()'); check('submitted.length', 0, 'a route taken while reviewing cannot be confirmed');
-run('reset(); confirmClaim(0,pay); view.hand.fill(0); confirmButton.onclick()'); check('submitted.length', 0, 'payment is checked again at confirmation');
-run('reset(); confirmClaim(0,pay); view.ply++; confirmButton.onclick()'); check('submitted.length', 0, 'stale route confirmation is rejected');
-check("ticketCard(0,false,false,false).includes(cityName(M.tickets[0].a)) && ticketCard(0,false,false,false).includes(cityName(M.tickets[0].b))", true, 'ticket endpoint names are readable HTML');
-console.log('all ' + checks + ' UI flow checks passed');
+  for (let i = 1; s.phase === 'play' && i < 1200; i++) {
+    const p = s.turn, v = E.viewFor(s, p), own = v.pl[p].routes;
+    if (i % 5 === 0 && !s.step) {
+      for (const t of v.tix) {
+        const T = M.tickets[t], w = P.ticket(v, t), done = E.connected(own, T.a, T.b);
+        check(w.done === done, 'a ticket is marked done exactly when it is', { g, t });
+        if (done) check(rides(P.ownWay(own, T.a, T.b), T.a, T.b), 'the train rides a finished ticket from end to end', { g, t });
+        else if (!w.lost) { check(E.connected(own.concat(w.lay), T.a, T.b), 'the way shown for a ticket joins its cities', { g, t }); check(w.lay.every((r) => { const b = E.laneBlock({ owner: v.owner, n: v.n, pl: v.pl }, p, r); return !b || b === 'trains'; }), 'the way shown uses only free lines', { g, t }); check(rides(w.hops, T.a, T.b), 'the way shown has no gap', { g, t }); }
+        else check(!E.connected(M.routes.map((R, r) => r).filter((r) => own.includes(r) || P.open(v, r)), T.a, T.b), 'a ticket is marked lost only when nothing can join it', { g, t });
+      }
+      const list = P.options(v), legal = new Set(E.legalActions(s).filter((a) => a.t === 'claim').map((a) => a.r));
+      check(list.length === legal.size && list.every((o) => legal.has(o.r)), 'the list has every line that can be laid and no other', { g, i });
+      for (const o of list) { const pay = E.payments(v.hand, M.routes[o.r])[0], c = E.clone(s), r = E.apply(c, { p, t: 'claim', r: o.r, c: pay.c, k: pay.k }); check(r.ok && c.pl[p].pts - v.pl[p].pts === o.pts, 'a listed line can be laid for the points shown', { g, r: o.r }); check(o.gain.every((t) => E.connected(own.concat([o.r]), M.tickets[t].a, M.tickets[t].b)), 'チケット達成 is shown only when it is true', { g, r: o.r }); }
+      const h = P.hint(v), r = h && E.apply(E.clone(s), Object.assign({ p }, h.a)); check(!!r && r.ok, 'a hint is a legal move', h && h.a); if (h) { why[h.why.k] = (why[h.why.k] || 0) + 1; if (h.why.k === 'done') check(h.why.t.every((t) => E.connected(own.concat([h.a.r]), M.tickets[t].a, M.tickets[t].b)), 'a hint that promises a ticket keeps it', h); if (h.why.k === 'card') check(v.hand[h.why.c] < M.routes[h.why.r].len && h.why.miss === M.routes[h.why.r].len - v.hand[h.why.c], 'a hint counts the missing cards right', h); if (h.why.k === 'way' || h.why.k === 'detour') check(v.tix.includes(h.why.t) && !E.connected(own, M.tickets[h.why.t].a, M.tickets[h.why.t].b), 'a hint names an unfinished ticket', h); }
+      for (let q = 0; q < n; q++) { const L = E.longestPath(v.pl[q].routes), hops = P.trailHops(L.path); check(!hops.length || (rides(hops, start(hops)) && new Set(L.path).size === L.path.length && L.path.reduce((x, r2) => x + M.routes[r2].len, 0) === L.len), 'the longest line is ridden in one go', { g, q }); }
+    }
+    const a = AI.choose(v, 1 + (g + p) % 3, E.mulberry32(g * 1000 + i)); if (!E.apply(s, Object.assign({ p }, a)).ok) E.apply(s, Object.assign({ p }, E.legalActions(s)[0]));
+  }
+  check(s.phase === 'over', 'every game ends', { g });
+}
+console.log((bad ? bad + ' FAILED of ' : 'all ') + checks + ' checks' + (bad ? '' : ' passed') + '   hints: ' + Object.entries(why).sort((a, b) => b[1] - a[1]).map(([k, c]) => k + ' ' + c).join(', '));
+process.exit(bad ? 1 : 0);

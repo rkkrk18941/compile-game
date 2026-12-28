@@ -76,13 +76,25 @@ function movePlace(id){ // during a game
  if(isPlace(cfg.field)){cfg.field=id;keep()}stored(placeKey,placeBag().filter(x=>x!==id));if(N)stored(hereKey,{game:N.code+':'+N.games,id});else g.field=id;
  if(id!==here){goTo(id);cue('arrive-'+id)}
 }
-const placeField=value=>`<div class="field"><b>背景</b>${btn('places',placeName(value)+'　›','where')}</div>`;
+const poseKey='playroom.ww.full',guest=k=>!!window.WWCHARA[k]?.stand;
+let fullBody=stored(poseKey)===true;
+function poseField(sample=false){
+ if(!casting())return '';
+ const k=(g?g.ps.map(p=>p.who):cfg.who).find(guest)??CAST.order.find(guest);
+ if(k==null)return '';
+ const choices=['上半身','全身'].map((label,j)=>{
+  const icon=sample?(j?CAST.preview(k):CAST.tag(k)):'';
+  return `<button type="button" data-a="figure:${j}" aria-pressed="${j===+fullBody}" class="${j===+fullBody?'sel':''}">${icon}${label}</button>`
+ }).join('');
+ return `<div class="field"><b>ゲストの駒</b><div class="seg">${choices}</div></div>`
+}
+const placeField=value=>`${poseField()}<div class="field"><b>背景</b>${btn('places',placeName(value)+'　›','where')}</div>`;
 /* whether what a recipe has made may go into the next recipe, as the printed rules have it. The page starts without that: see plans() in engine.js */
 const chainField=(key,value)=>`<div class="field"><b>できた素材</b><div class="seg">${[[0,'渡すだけ'],[1,'材料にも使う']].map(([k,t])=>btn(key+':'+k,t,+!!value===k?'sel':'')).join('')}</div></div>`;
 const chainNote=value=>value?'次のカードの材料にも使えます。原作のルールです。':'次のカードの材料には使えません（原作では使えます）。';
 function placeMenu(){
  const fixed=isPlace(cfg.field),value=g?here:cfg.field,view=id=>'field/'+id+'-view.webp';
- modal('<h2>背景を選ぶ</h2>'+(N||g?'<p class="prompt">自分の画面だけ変わります。</p>':'')
+ modal('<h2>表示設定</h2>'+poseField(true)+'<h3>背景</h3>'+(N||g?'<p class="prompt">自分の画面だけ変わります。</p>':'')
  +(g?`<div class="field stay"><b>次の対戦では</b><div class="seg">${btn('placestay:0','また変わる',fixed?'':'sel')}${btn('placestay:1','このまま',fixed?'sel':'')}</div></div>`:'')
  +'<div class="placelist">'+(g?'':btn('place:auto','<span class="any">'+PLACES.slice(0,4).map(([id])=>'<i style="background-image:url('+view(id)+')"></i>').join('')+'</span><b>一戦ごとに変わる</b>',fixed?'':'sel'))
  +PLACES.map(([id,t])=>btn('place:'+id,'<img src="'+view(id)+'" alt="" width="320" height="200" loading="lazy"><b>'+t+'</b>',id===value?'sel':'')).join('')+'</div>',true)
@@ -129,7 +141,7 @@ function home(){
  <div class="prompt">${cpus?'<b>CPU '+AI.LEVELS[cfg.level]+'</b>　'+LEVEL_NOTE[cfg.level]+'<br>':''}<b>できた素材</b>　${chainNote(cfg.chain)}<br>${cfg.advanced?'魔女は12種から各自2枚引き、1枚を選びます。':'全員が見習い。1度だけ手札を交換できます。'}</div>
  ${btn('start',(x?'新しく始める':'対戦開始')+'　›　'+cfg.h+'人'+(cpus?' ＋ CPU '+cpus+'人':''),x?'full':'primary full')}
  <div class="fine">${cfg.h>1?'同じ端末で交代します。':''}レシピは原作の60枚です。 ${btn('guide','詳細','text')}</div>`}
- </section></div><footer><nav><a href="${pdf}" target="_blank" rel="noopener">公式説明書 PDF ↗</a><a href="https://tabletopia.com/games/whirling-witchcraft" target="_blank" rel="noopener">Tabletopia ↗</a><a href="chara/?v=20261228trio3">魔女の肖像画・ボイス・勝利ムービー ›</a><a href="stardust.html">星屑のまわし鍋 ›</a></nav>Game by Erik Andersson Sundén　·　Illustration by Weberson Santiago<br>© 2021 Alderac Entertainment Group</footer>`);
+ </section></div><footer><nav><a href="${pdf}" target="_blank" rel="noopener">公式説明書 PDF ↗</a><a href="https://tabletopia.com/games/whirling-witchcraft" target="_blank" rel="noopener">Tabletopia ↗</a><a href="chara/?v=20261228stand4">魔女の肖像画・ボイス・勝利ムービー ›</a><a href="stardust.html">星屑のまわし鍋 ›</a></nav>Game by Erik Andersson Sundén　·　Illustration by Weberson Santiago<br>© 2021 Alderac Entertainment Group</footer>`);
  wantTable()
 }
 
@@ -148,7 +160,7 @@ function castMenu(i){modal('<h2>'+(cfg.names[i]||(cfg.h>1?(i+1)+'人目':'あな
 let table=null,flat=false,loading=null;
 function wantTable(){
  if(table||flat||loading)return loading;
- return loading=import('./scene.js?v='+VER).then(m=>m.createTable($('stage'),{onTap:tapped,onScore:scored,face:CAST.canvas,cast:casting(),onView:v=>{$('level').hidden=!v},still:window.WW_STILL})).then(t=>{table=t;loading=null;goTo(g?placeFor(g.field):nextPlace(cfg.field))},e=>{console.warn('3D table not available',e);flat=true;loading=null})
+ return loading=import('./scene.js?v='+VER).then(m=>m.createTable($('stage'),{onTap:tapped,onScore:scored,face:(k,m)=>CAST.canvas(k,m,fullBody),cast:casting(),onView:v=>{$('level').hidden=!v},still:window.WW_STILL})).then(t=>{table=t;loading=null;goTo(g?placeFor(g.field):nextPlace(cfg.field))},e=>{console.warn('3D table not available',e);flat=true;loading=null})
 }
 CAST.listen(()=>{if(table)table.faces()});
 function stage(on){if(on&&table&&!document.body.classList.contains('t3'))window.scrollTo(0,0);document.body.classList.toggle('t3',!!(on&&table));$('stage').hidden=!(on&&table);if(!table)return;if(on)table.start();else{table.stop();table.reset()}}
@@ -590,8 +602,12 @@ function render(reset=false){
 }
 
 /* ------------------------------------------------------------------ the flat table, for devices without 3D */
+function flatPiece(k,m){
+ return fullBody?CAST.preview(k,m):CAST.tag(k,m)
+}
 function board(p,compact=false,mark=null){
- return `<div class="board ${compact?'mini':''}"><div class="score"><b>${face(p)}${p.name}</b><span class="circle">✧ ${sum(p.circle)} / 5</span></div>
+ const icon=casting()&&guest(p.who)&&flat?`<span class="flat-piece" data-id="${p.who}" data-m="${mood(g.ps.indexOf(p))}">${flatPiece(p.who,mood(g.ps.indexOf(p)))}</span>`:face(p);
+ return `<div class="board ${compact?'mini':''}"><div class="score"><b>${icon}${p.name}</b><span class="circle">✧ ${sum(p.circle)} / 5</span></div>
  ${all.map(i=>`<div class="row">${sym(i)}<span class="cubes col${i}">${stockSlots(i,p.s[i],mark?mark[i]:0)}</span><b>${p.s[i]}<small>/${cap[i]}</small></b></div>`).join('')}</div>`
 }
 function details(){
@@ -696,6 +712,15 @@ function dispatch(key){
  if(a==='music')return WWMusic.open();
  if(a==='showcast'){cfg.cast=!!j;if(!j)WWMusic.quiet();return home()}
  if(a==='pickcast')WWMusic.speak(t,'select');
+ if(a==='figure'){
+  fullBody=j===1;stored(poseKey,fullBody);
+  document.querySelectorAll('button[data-a^="figure:"]').forEach(b=>{
+   const on=b.dataset.a===key;b.classList.toggle('sel',on);b.setAttribute('aria-pressed',String(on))
+  });
+  document.querySelectorAll('.flat-piece').forEach(el=>{el.innerHTML=flatPiece(+el.dataset.id,el.dataset.m)});
+  if(table)table.faces();
+  return
+ }
  if(a==='places')return placeMenu();
  if(a==='place'&&g){closeDialog();return movePlace(x)}
  if(a==='placestay'&&g){cfg.field=j?here:'auto';keep();const y=$('dialog').scrollTop;placeMenu();$('dialog').scrollTop=y;return}
@@ -780,7 +805,7 @@ function dispatch(key){
 }
 document.addEventListener('click',e=>{
  const b=e.target.closest('button[data-a]');
- if(hasten&&!(b&&/^(audio|music|guide|place)/.test(b.dataset.a)))hasten();
+ if(hasten&&!(b&&/^(audio|music|guide|place|figure)/.test(b.dataset.a)))hasten();
  if(e.target===$('shroud'))return dismiss();
  if(!b||b.disabled||(!$('shroud').hidden&&!$('dialog').contains(b)))return;
  dispatch(b.dataset.a)

@@ -34,8 +34,8 @@ for(const [id,name,spell,second,third] of [
  ['bruno','ブチャラティ','黄金のジッパー','特急列車の奇襲','運命のコイン']
 ]){
  const base='encore/'+id,rev='?v=20261228score2';
- window.WWCHARA.push({name,spell,wide:true,lines:{},cover:base+'.webp'+rev,spells:[spell,second,third],
-  movies:['','-2','-3'].map(part=>base+part+'.mp4'+rev),
-  covers:['','-2','-3'].map(part=>base+part+'.webp'+rev),
+ window.WWCHARA.push({name,spell,wide:true,stand:base+'-stand.webp?v=20261228stand4',lines:{},cover:base+'.webp'+rev,spells:[spell,second,third],
+  movies:['','-2','-3'].map(part=>base+part+'.mp4'+(id==='bruno'&&part==='-2'?'?v=20261228stand4':rev)),
+  covers:['','-2','-3'].map(part=>base+part+'.webp'+(id==='bruno'&&part==='-2'?'?v=20261228stand4':rev)),
   normal:base+'-normal.webp'+rev,happy:base+'-happy.webp'+rev,panic:base+'-panic.webp'+rev,sleepy:base+'-sleepy.webp'+rev});
 }

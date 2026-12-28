@@ -408,7 +408,7 @@ function dollAt(q,counts){
  const e=edge(r);return {x:p.x+e*(BW/2-DOLL/2+.03)*p.s,z:p.z-1.66*p.s,h:DOLL*1.02*p.s,tag:2.5*p.s,tx:0,tz:.06*p.s}
 }
 function dress(d){ // the picture for its mood, once the page has it
- if(!DOLL){d.body.visible=false;return}const c=opt.face&&opt.face(d.who,d.mood);if(!c)return;const k=d.who+d.mood;let t=dolls.get(k);if(!t){t=tex(c);dolls.set(k,t)}if(d.body.material.map!==t){d.body.material.map=t;d.body.material.needsUpdate=true}d.body.visible=true
+ if(!DOLL){d.body.visible=false;return}const c=opt.face&&opt.face(d.who,d.mood);if(!c)return;const k=d.who+d.mood+(c.pose||'');d.full=c.pose==='full';let t=dolls.get(k);if(!t){t=tex(c);dolls.set(k,t)}if(d.body.material.map!==t){d.body.material.map=t;d.body.material.needsUpdate=true}d.body.visible=true
 }
 function faces(){seats.forEach(q=>dress(q.doll));wake()}
 function cast(v){ // show the characters or leave them out
@@ -432,7 +432,7 @@ function moveDolls(t,dt){
   if(m==='panic'){x=.018*Math.sin(w*37);turn=.05*Math.sin(w*19);sy=1+.03*Math.sin(w*15)}else if(m==='sleepy'){turn=.075*Math.sin(w*.95);sy=.975+.025*Math.sin(w*1.4)}
   else if(m==='happy'){y=.13*Math.abs(Math.sin(w*4.6));turn=.05*Math.sin(w*4.6)}else{turn=.018*Math.sin(w*1.3);sy=1+.014*Math.sin(w*2.1)}
   if(d.pop>0){d.pop=Math.max(0,d.pop-dt*2.4);sy*=1+.22*Math.sin(d.pop*9)*d.pop}
-  d.body.position.y=.07;d.body.scale.set(a.h*(2-sy),a.h*sy,1);d.body.center.set(.5+x,-y);d.body.material.rotation=turn;
+  d.body.position.y=.07;d.body.scale.set(a.h*(2-sy),a.h*sy,1);d.body.center.set(.5+x,-y-(d.full?.105:0));d.body.material.rotation=turn;
   d.fx.forEach((f,j)=>{
    if(!f.visible)return;let u=calm?.5:(w*(m==='sleepy'?.34:m==='panic'?.95:.7)+j/3)%1,ox,oy,z,o=Math.sin(Math.PI*u);
    if(m==='panic'){const l=j===1?-1:1;ox=l*(.4+.15*u);oy=.7+.03*j+.2*u-.32*u*u;z=.24;o=Math.min(1,o*1.6)}else if(m==='sleepy'){ox=.27+.24*u+.03*Math.sin(u*9);oy=.72+.4*u;z=.16+.15*u}else{ox=[-.44,.44,.3][j];oy=[.62,.82,.36][j];z=.2+.12*o}

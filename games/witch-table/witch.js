@@ -13,7 +13,10 @@ try{const c=JSON.parse(localStorage.getItem(cfgKey));if(c&&c.n>1&&c.n<6&&c.h>0&&
 cfg.goal=WW.seriesGoal(cfg.goal);
 const casting=()=>!!cfg.cast;
 const clean=s=>String(s||'').replace(/[<>&"'`\\]/g,'').trim().slice(0,8);
-cfg.names=(Array.isArray(cfg.names)?cfg.names:[]).map(clean);if(!Array.isArray(cfg.who)||cfg.who.length!==5||new Set(cfg.who).size!==5||cfg.who.some(k=>!(k>=0&&k<CAST.count)))cfg.who=[0,1,2,3,4];
+cfg.names=(Array.isArray(cfg.names)?cfg.names:[]).map(clean);if(!Array.isArray(cfg.who)||cfg.who.length!==5||new Set(cfg.who).size!==5)cfg.who=[0,1,2,3,4];
+// Keep valid seats when loading an older selection.
+const spare=CAST.order.filter(k=>!cfg.who.includes(k));
+cfg.who=cfg.who.map(k=>CAST.order.includes(k)?k:spare.shift());
 
 /* ------------------------------------------------------------------ small pieces of HTML */
 const btn=(a,t,cls='',disabled=false)=>`<button type="button" class="${cls}" data-a="${a}" ${disabled?'disabled':''}>${t}</button>`;
@@ -86,7 +89,7 @@ function poseField(sample=false){
   const icon=sample?(j?CAST.preview(k):CAST.tag(k)):'';
   return `<button type="button" data-a="figure:${j}" aria-pressed="${j===+fullBody}" class="${j===+fullBody?'sel':''}">${icon}${label}</button>`
  }).join('');
- return `<div class="field"><b>ゲストの駒</b><div class="seg">${choices}</div></div>`
+ return `<div class="field"><b>猫猫の駒</b><div class="seg">${choices}</div></div>`
 }
 const placeField=value=>`${poseField()}<div class="field"><b>背景</b>${btn('places',placeName(value)+'　›','where')}</div>`;
 /* whether what a recipe has made may go into the next recipe, as the printed rules have it. The page starts without that: see plans() in engine.js */
@@ -141,7 +144,7 @@ function home(){
  <div class="prompt">${cpus?'<b>CPU '+AI.LEVELS[cfg.level]+'</b>　'+LEVEL_NOTE[cfg.level]+'<br>':''}<b>できた素材</b>　${chainNote(cfg.chain)}<br>${cfg.advanced?'魔女は12種から各自2枚引き、1枚を選びます。':'全員が見習い。1度だけ手札を交換できます。'}</div>
  ${btn('start',(x?'新しく始める':'対戦開始')+'　›　'+cfg.h+'人'+(cpus?' ＋ CPU '+cpus+'人':''),x?'full':'primary full')}
  <div class="fine">${cfg.h>1?'同じ端末で交代します。':''}レシピは原作の60枚です。 ${btn('guide','詳細','text')}</div>`}
- </section></div><footer><nav><a href="${pdf}" target="_blank" rel="noopener">公式説明書 PDF ↗</a><a href="https://tabletopia.com/games/whirling-witchcraft" target="_blank" rel="noopener">Tabletopia ↗</a><a href="chara/?v=20261228stand4">魔女の肖像画・ボイス・勝利ムービー ›</a><a href="stardust.html">星屑のまわし鍋 ›</a></nav>Game by Erik Andersson Sundén　·　Illustration by Weberson Santiago<br>© 2021 Alderac Entertainment Group</footer>`);
+ </section></div><footer><nav><a href="${pdf}" target="_blank" rel="noopener">公式説明書 PDF ↗</a><a href="https://tabletopia.com/games/whirling-witchcraft" target="_blank" rel="noopener">Tabletopia ↗</a><a href="chara/?v=20261228cat">魔女の肖像画・ボイス・勝利ムービー ›</a><a href="stardust.html">星屑のまわし鍋 ›</a></nav>Game by Erik Andersson Sundén　·　Illustration by Weberson Santiago<br>© 2021 Alderac Entertainment Group</footer>`);
  wantTable()
 }
 
@@ -187,7 +190,7 @@ const calm=()=>!!window.WW_STILL||matchMedia('(prefers-reduced-motion: reduce)')
 let hasten=null;const read=ms=>new Promise(r=>{const go=()=>{clearTimeout(t);if(hasten===go)hasten=null;r()},t=setTimeout(go,window.WW_STILL?0:ms);hasten=go});
 function begin(){closeDialog();g=create(cfg.n,cfg.h,cfg.advanced,cfg.goal,null,null,!cfg.chain);g.level=cfg.level;g.field=takePlace(cfg.field);seatNames(WW.seating(cfg.n));return enter()}
 async function enter(){ // from the title screen into a game
- g.ps.forEach((p,i)=>{if(p.who===undefined)p.who=i});if(casting())CAST.all(g.ps.map(p=>p.who));if(table)table.cast(casting());
+ const openSeats=CAST.order.filter(k=>!g.ps.some(p=>p.who===k));g.ps.forEach(p=>{if(!CAST.order.includes(p.who))p.who=openSeats.shift()??0});if(casting())CAST.all(g.ps.map(p=>p.who));if(table)table.cast(casting());
  if(loading){const r=++run;main('<div class="pass paper"><h2>卓を用意しています…</h2></div>',true);await loading;if(r!==run||!g)return}
  {const r=++run,t=setTimeout(()=>{if(r===run)main('<div class="pass paper"><h2>卓を用意しています…</h2></div>',true)},400);await goTo(placeFor(g.field||(g.field=takePlace(cfg.field))));clearTimeout(t);if(r!==run||!g)return}
  stage(true);hint={instant:true};undo=[];sel=look=pickup=raised=null;busy=false;bulk=null;

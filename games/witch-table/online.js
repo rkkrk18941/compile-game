@@ -29,7 +29,7 @@ const pressed=(on,t)=>{document.querySelectorAll('.setup button').forEach(b=>{b.
 
 /* ------------------------------------------------------------------ the person who opens the room */
 const unique=(t,used)=>{let x=t;for(let k=2;used.includes(x);k++)x=t.slice(0,7)+k;return x};
-const freeWho=(want,used)=>!used.includes(want)&&want>=0&&want<CAST.count?want:Array.from({length:CAST.count},(_,k)=>k).find(k=>!used.includes(k))??0;
+const freeWho=(want,used)=>!used.includes(want)&&CAST.order.includes(want)?want:CAST.order.find(k=>!used.includes(k))??0;
 async function openRoom(){
  const name=named();if(!name)return;pressed(true,'部屋をつくっています…');let hub,code;
  for(let k=0;;k++){code=WWNET.makeCode();try{hub=await WWNET.host(code);break}catch(e){if(e&&e.code==='taken'&&k<4)continue;console.warn('room',e);pressed(false);return netSay(netError(e),true)}}

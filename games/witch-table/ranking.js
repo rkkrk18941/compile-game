@@ -32,6 +32,7 @@ const WWRank=(()=>{
   for(const item of history){
    if(cast&&!item.cast)continue;
    for(const row of item.rows){
+    if(cast&&!CAST.order.includes(row.who))continue;
     const key=keyOf(row,cast);
     const a=map.get(key)||{key,name:cast?CAST.name(row.who)||'キャラ '+(row.who+1):row.name,cpu:!cast&&row.cpu,n:0,w:0,l:0};
     a.n++;a.w+=+(row.delta===1);a.l+=+(row.delta===-1);map.set(key,a)

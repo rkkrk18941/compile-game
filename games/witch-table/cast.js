@@ -113,8 +113,7 @@ const WWCAST=(()=>{
  };
  const all=ks=>Promise.all(ks.flatMap(k=>MOODS.map(m=>load(k,m))));
  // Display order is independent of saved seat and ranking IDs.
- const last=['スバル','エミリア','レム','ラム','ラインハルト'];
- const count=Math.max(5,list.length);
- const order=Array.from({length:count},(_,k)=>k).sort((a,b)=>last.indexOf(name(a))-last.indexOf(name(b))||a-b);
+ const order=Array.from({length:Math.max(5,list.length)},(_,k)=>k).filter(k=>k<5||list[k]);
+ const count=order.length;
  return {MOODS,order,count,name,movie,nextMovie,speech,voice,drawTake,own,load,tag,preview,canvas,all,listen:f=>ears.add(f)}
 })();

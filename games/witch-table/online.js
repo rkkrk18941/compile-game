@@ -20,7 +20,7 @@ function friendsBody(){ // the second page of the title screen
  const inv=N===null&&invited(),old=lately(),prefer=new URLSearchParams(location.search).has('watch');
  return `<div class="people"><div class="person c${cfg.who[0]%5}">${btn('cast:0',CAST.tag(cfg.who[0])+'<small>変える</small>')}<input data-name="0" id="myname" maxlength="8" autocomplete="off" enterkeyhint="done" aria-label="あなたの名前" placeholder="あなたの名前" value="${cfg.names[0]||''}"></div></div>
  ${friendDisplay()}
- ${inv?`<p class="lead">部屋 <b class="code">${inv}</b> に招待されています。</p>${btn('joinroom:'+inv,'対戦に参加',prefer?'full':'primary full')+btn('watchroom:'+inv,'観戦する',prefer?'primary full':'full')}<div class="or">または</div>${btn('hostroom','自分で部屋をつくる','full')}`
+ ${inv?`<p class="lead">部屋 <b class="code">${inv}</b> に招待されています。</p>${btn('joinroom:'+inv,old?.code===inv&&!old.watching?'対戦に戻る':'対戦に参加',prefer?'full':'primary full')+btn('watchroom:'+inv,old?.code===inv&&old.watching?'観戦に戻る':'観戦する',prefer?'primary full':'full')}<div class="or">または</div>${btn('hostroom','自分で部屋をつくる','full')}`
  :`${old?btn('backroom','部屋 '+old.code+(old.watching?' の観戦に戻る　›':' に戻る　›'),'primary full'):''}${btn('hostroom','部屋をつくる　›',old?'full':'primary full')}<div class="or">友達の部屋に入る</div>
  <div class="joinrow"><input id="roomcode" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go" aria-label="部屋コード" placeholder="部屋コード4文字">${btn('joinroom','参加')+btn('watchroom','観戦')}</div>`}
  ${poseField()}
@@ -89,7 +89,7 @@ function spectatorMessage(cid,m){
  if(m.k!=='hello')return;
  const name=clean(m.name)||'ゲスト';
  if(!N.watchers.has(cid))notice(name+'さんが観戦を始めました');
- N.watchers.set(cid,name);sendPublic(cid)
+ N.watchers.set(cid,name);updateWatchers();sendPublic(cid)
 }
 function watchScreen(v){
  if(!N?.watching||!v)return;
@@ -113,14 +113,18 @@ function watchScreen(v){
  main('<section class="watch-top"><div><small>観戦中　／　部屋 '+N.code+(lobby?'':'　'+(s?'第'+s.number+'戦　':'')+'第'+v.round+'ラウンド')+'</small><h2 aria-live="polite">'+status+'</h2></div>'+btn('leaveroom','観戦を終了')+'</section><div class="watch-grid">'+cards+'</div><p class="watch-note">自動更新中　・　手札と伏せたカードは表示されません。</p>',first);
  $('brand').textContent='観戦中'
 }
+function updateWatchers(){
+ const e=$('roomwatchers');
+ if(e&&N?.role==='host')e.textContent='観戦中　'+(Array.from(N.watchers.values()).join('、')||'なし')
+}
 function roomMenu(){
  if(!N)return;
  const host=N.role==='host',watch=N.watching;
- const people=host&&N.watchers.size?'<p>観戦中　'+Array.from(N.watchers.values()).join('、')+'</p>':'';
+ const people=host?'<p id="roomwatchers"></p>':'';
  modal('<h2>部屋 <span class="code">'+N.code+'</span></h2>'+people+
   (host?btn('invite','招待リンクを送る','primary full')+btn('watchinvite','観戦リンクを送る','full')+
   btn('pauseask','部屋を一時中断して出る','full'):'')+
-  btn('leaveroom',host?'部屋を閉じる':watch?'観戦を終了':'部屋を出る','full')+btn('close','もどる','full'))
+  btn('leaveroom',host?'部屋を閉じる':watch?'観戦を終了':'部屋を出る','full')+btn('close','もどる','full'));updateWatchers()
 }
 function pauseRoom(){
  if(N?.role!=='host')return;
@@ -173,7 +177,7 @@ function books(cid,m){
  if(x.n++<3)N.hub.send(cid,{k:'book',list:WWRank.all(a,b)})
 }
 function left_(cid,forGood){
- if(watchingId(cid)){N?.watchers.delete(cid);return}
+ if(watchingId(cid)){N?.watchers.delete(cid);updateWatchers();return}
  if(!N||N.role!=='host')return;const p=N.people.find(p=>p.cid===cid);if(!p||p.cid===N.people[0].cid)return;p.on=false;
  if(N.state==='lobby'){if(forGood){N.people=N.people.filter(q=>q!==p);notice(p.name+'さんが出ました')}return spread()}
  const s=N.room.seats.findIndex(x=>x.cid===cid);if(s<0||N.room.seats[s].away)return;notice(p.name+(forGood?'さんが退出しました。':'さんの接続が切れました。')+'CPUが代わります');N.room.away(s,true)
@@ -346,7 +350,7 @@ function before(M){
 }
 async function showView(v){
  const owner=N,G=WWROOM.open(v),me=v.me,old=N.shown?g:null,was=old&&old.phase,same=!!old&&N.step===v.step&&N.games===v.games;
- const who=G.ps[me].who,changed=same&&G.ps.some((p,i)=>p.who!==old.ps[i].who);
+ const who=G.ps[me].who,changed=same&&G.ps.some((p,i)=>p.who!==old.ps[i].who||p.name!==old.ps[i].name||p.cpu!==old.ps[i].cpu||v.on[i]!==N.on[i]);
  if(changed&&casting())CAST.all(G.ps.map(p=>p.who));
  WWRank.record(G,casting());
  if(N.sent&&(N.sent.step!==v.step||N.sent.games!==v.games||!v.todo.includes(me)))N.sent=null;

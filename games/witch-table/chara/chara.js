@@ -28,12 +28,12 @@ for(const [id,name,spell] of [
  ['ram','ラム','花吹雪の刃'],
  ['emilia','エミリア','氷花の祝福'],
  ['reinhard','ラインハルト','天を分かつ一閃'],
- ['maomao','猫猫','毒見の時間'],
+ ['maomao','猫猫','間に合え！'],
  ['eren','エレン','壁の向こうへ'],
  ['mikasa','ミカサ','紅の軌跡'],
  ['bruno','ブチャラティ','黄金のジッパー']
 ]){
- const base='encore/'+id;
- window.WWCHARA.push({name,spell,wide:true,lines:{},cover:base+'.webp',movies:[base+'.mp4'],
-  normal:base+'-normal.webp',happy:base+'-happy.webp',panic:base+'-panic.webp',sleepy:base+'-sleepy.webp'});
+ const base='encore/'+id,rev='?v=20261228score2';
+ window.WWCHARA.push({name,spell,wide:true,lines:{},cover:base+'.webp'+rev,movies:[base+'.mp4'+rev],
+  normal:base+'-normal.webp'+rev,happy:base+'-happy.webp'+rev,panic:base+'-panic.webp'+rev,sleepy:base+'-sleepy.webp'+rev});
 }

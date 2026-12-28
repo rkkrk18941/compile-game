@@ -129,7 +129,7 @@ function home(){
  <div class="prompt">${cpus?'<b>CPU '+AI.LEVELS[cfg.level]+'</b>　'+LEVEL_NOTE[cfg.level]+'<br>':''}<b>できた素材</b>　${chainNote(cfg.chain)}<br>${cfg.advanced?'魔女は12種から各自2枚引き、1枚を選びます。':'全員が見習い。1度だけ手札を交換できます。'}</div>
  ${btn('start',(x?'新しく始める':'対戦開始')+'　›　'+cfg.h+'人'+(cpus?' ＋ CPU '+cpus+'人':''),x?'full':'primary full')}
  <div class="fine">${cfg.h>1?'同じ端末で交代します。':''}レシピは原作の60枚です。 ${btn('guide','詳細','text')}</div>`}
- </section></div><footer><nav><a href="${pdf}" target="_blank" rel="noopener">公式説明書 PDF ↗</a><a href="https://tabletopia.com/games/whirling-witchcraft" target="_blank" rel="noopener">Tabletopia ↗</a><a href="chara/?v=20261228encore">魔女の肖像画・ボイス・勝利ムービー ›</a><a href="stardust.html">星屑のまわし鍋 ›</a></nav>Game by Erik Andersson Sundén　·　Illustration by Weberson Santiago<br>© 2021 Alderac Entertainment Group</footer>`);
+ </section></div><footer><nav><a href="${pdf}" target="_blank" rel="noopener">公式説明書 PDF ↗</a><a href="https://tabletopia.com/games/whirling-witchcraft" target="_blank" rel="noopener">Tabletopia ↗</a><a href="chara/?v=20261228score2">魔女の肖像画・ボイス・勝利ムービー ›</a><a href="stardust.html">星屑のまわし鍋 ›</a></nav>Game by Erik Andersson Sundén　·　Illustration by Weberson Santiago<br>© 2021 Alderac Entertainment Group</footer>`);
  wantTable()
 }
 
@@ -142,7 +142,7 @@ function seatNames(order){
  const people=order.map((_,id)=>{const cpu=id>=g.h,who=cfg.who[id];let t=cpu?casting()&&CAST.name(who)||'CPU '+(++c):cfg.names[id]||(g.h>1?'プレイヤー'+(id+1):'あなた');const t0=t;for(let k=2;used.has(t);k++)t=t0.slice(0,7)+k;used.add(t);return {id,cpu,who,name:t}});
  g.ps.forEach((p,i)=>Object.assign(p,people[order[i]]));shown=g.ps.findIndex(p=>!p.cpu)
 }
-function castMenu(i){modal('<h2>'+(cfg.names[i]||(cfg.h>1?(i+1)+'人目':'あなた'))+'のキャラ</h2><p>台と鍋の色も、キャラに合わせて変わります。</p><div class="castlist">'+Array.from({length:CAST.count},(_,k)=>btn('pickcast:'+i+':'+k,CAST.tag(k,k===cfg.who[i]?'happy':'normal')+(CAST.name(k)?'<small>'+CAST.name(k)+'</small>':''),'c'+k%5+(k===cfg.who[i]?' sel':''))).join('')+'</div>')}
+function castMenu(i){modal('<h2>'+(cfg.names[i]||(cfg.h>1?(i+1)+'人目':'あなた'))+'のキャラ</h2><p>台と鍋の色も、キャラに合わせて変わります。</p><div class="castlist">'+CAST.order.map(k=>btn('pickcast:'+i+':'+k,CAST.tag(k,k===cfg.who[i]?'happy':'normal')+(CAST.name(k)?'<small>'+CAST.name(k)+'</small>':''),'c'+k%5+(k===cfg.who[i]?' sel':''))).join('')+'</div>')}
 
 /* ------------------------------------------------------------------ the 3D table, loaded while the title screen is up */
 let table=null,flat=false,loading=null;

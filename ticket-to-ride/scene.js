@@ -3,9 +3,11 @@
    Board units: one route space ≈ 1, x east, z south, y up. The camera looks almost straight down when the whole map
    is in view, so the map is as large and as readable as it can be, and leans over as the player zooms in.
 
-   Free route spaces are flat and printed; claimed ones get a coloured track bed with 3D trains on it. That is the
-   whole visual language of the board: flat = still free, standing up = taken, and the colour under it says by whom. */
-import { COLORS, SEATS, GRAY_HEX, markPath } from './art.js?v=20261230';
+   The board is drawn like a railway's route map: pale land, nothing on it that is not needed for the game. A line
+   that is still free is a row of thin dashes in its colour; a line somebody took is one thick band in that player's
+   colour with plain wagons on it. When the player looks at something (a ticket, a colour, a line) everything else
+   steps back towards the paper. */
+import { COLORS, SEATS, LINE_HEX, markPath } from './art.js?v=20261231';
 
 const THREE_URLS = [
   'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js',
@@ -23,134 +25,46 @@ export async function loadThree() {
 
 const M = window.TTR_MAP, LAND = window.TTR_LAND;
 const GRAY = 9;
-const INK = '#1b2636';
-export const GEO = M.geometry({ lane: 0.232, gap: 0.075, rc: 0.35 });
-const SLOT_W = 0.38;
+const INK = '#33404d';
+export const GEO = M.geometry({ lane: 0.2, gap: 0.12, rc: 0.34 });
+const SLOT_W = 0.27, GOAL = '#0a8fb0';
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const lerp = (a, b, t) => a + (b - a) * t;
 const easeIO = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
-const easeOut = (t) => 1 - Math.pow(1 - t, 3);
 function canvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
 function rr(x, X, Y, w, h, r) { x.beginPath(); x.moveTo(X + r, Y); x.arcTo(X + w, Y, X + w, Y + h, r); x.arcTo(X + w, Y + h, X, Y + h, r); x.arcTo(X, Y + h, X, Y, r); x.arcTo(X, Y, X + w, Y, r); x.closePath(); }
-function rand32(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
 /* ================================================================== the printed map */
-const SEA = '#abc6d3', SEA_LINE = '#8fb0c0', LAND_IN = '#efe8d6', LAND_OUT = '#e6dcc4', COAST = '#6f7f86';
+export const PAPER = '#fcfbf8', SEA = '#e3ebef';
+const COAST = '#c9d4da';
+/* land, sea and lakes; the land runs out softly at the edge of the sheet, so the map has no frame */
 function paintBoard(W) {
   const B = M.BOX, bw = B.x1 - B.x0, bh = B.y1 - B.y0, H = Math.round(W * bh / bw);
   const c = canvas(W, H), x = c.getContext('2d'), S = W / bw;
   const X = (u) => (u - B.x0) * S, Y = (v) => (v - B.y0) * S;
-  const rnd = rand32(11);
-  const trace = (flat, close) => {
-    for (let i = 0; i < flat.length; i += 2) { const px = X(flat[i] / 100), py = Y(flat[i + 1] / 100); if (i) x.lineTo(px, py); else x.moveTo(px, py); }
-    if (close) x.closePath();
-  };
-  const path = (flat, close) => { x.beginPath(); trace(flat, close); };
+  const path = (flat) => { x.beginPath(); for (let i = 0; i < flat.length; i += 2) { const px = X(flat[i] / 100), py = Y(flat[i + 1] / 100); if (i) x.lineTo(px, py); else x.moveTo(px, py); } x.closePath(); };
   x.fillStyle = SEA; x.fillRect(0, 0, W, H);
-  x.lineJoin = 'round'; x.lineCap = 'round';
-  // two quiet water lines along the coast
-  [[1.05, 'rgba(255,255,255,.16)'], [0.62, 'rgba(255,255,255,.2)'], [0.26, 'rgba(255,255,255,.34)']].forEach(([w, col]) => {
-    x.strokeStyle = col; x.lineWidth = w * S; LAND.land.forEach((r) => { path(r, true); x.stroke(); });
-  });
-  const land = x.createRadialGradient(W * 0.46, H * 0.46, W * 0.06, W * 0.5, H * 0.5, W * 0.66);
-  land.addColorStop(0, LAND_IN); land.addColorStop(1, LAND_OUT);
-  x.fillStyle = land; LAND.land.forEach((r) => { path(r, true); x.fill(); });
-  // little printed hills and woods, very light, so the land is not empty where no line runs
-  x.save(); x.beginPath(); LAND.land.forEach((r) => trace(r, true)); x.clip();
-  const near = (u, v) => { let d = 9; GEO.forEach((g) => { for (let i = 0; i < g.path.length; i += 4) d = Math.min(d, Math.hypot(g.path[i][0] - u, g.path[i][1] - v)); }); M.cities.forEach((ct) => { d = Math.min(d, Math.hypot(ct.x - u, ct.y - v) - 0.25); }); return d; };
-  const hills = [[-8.6, -4.2, 2.6], [-6.2, -1, 2.2], [-9.8, -6.6, 1.8], [-3.4, 0.6, 1.6], [7.2, 0.2, 1.8], [8.6, -5.4, 1.8], [-6.4, 5.8, 1.8]];
-  const woods = [[2.2, -8.6, 3.2], [-2.6, -9.6, 2.6], [8, -8.4, 2.6], [3.4, 4.2, 2], [6.6, 5.2, 1.6], [-11.6, -8, 1.6]];
-  x.strokeStyle = 'rgba(96,86,60,.34)'; x.fillStyle = 'rgba(120,132,92,.2)'; x.lineWidth = 0.035 * S;
-  const spots = [];
-  const scatter = (list, n, fn) => list.forEach(([cu, cv, r0]) => { for (let i = 0; i < n; i++) { const a = rnd() * 6.283, q = Math.sqrt(rnd()) * r0, u = cu + Math.cos(a) * q * 1.5, v = cv + Math.sin(a) * q; if (near(u, v) < 0.62 || spots.some((s) => Math.hypot(s[0] - u, s[1] - v) < 0.62)) continue; spots.push([u, v]); fn(X(u), Y(v), (0.8 + rnd() * 0.45) * S); } });
-  scatter(hills, 26, (px, py, k) => { x.beginPath(); x.moveTo(px - 0.3 * k, py + 0.16 * k); x.lineTo(px - 0.03 * k, py - 0.2 * k); x.lineTo(px + 0.26 * k, py + 0.16 * k); x.stroke(); x.beginPath(); x.moveTo(px - 0.03 * k, py - 0.2 * k); x.lineTo(px + 0.05 * k, py + 0.14 * k); x.stroke(); });
-  scatter(woods, 22, (px, py, k) => { x.beginPath(); x.moveTo(px, py - 0.24 * k); x.lineTo(px + 0.14 * k, py + 0.12 * k); x.lineTo(px - 0.14 * k, py + 0.12 * k); x.closePath(); x.fill(); x.stroke(); });
-  x.restore();
-  x.strokeStyle = COAST; x.lineWidth = Math.max(1.4, 0.042 * S); LAND.land.forEach((r) => { path(r, true); x.stroke(); });
-  x.fillStyle = SEA; LAND.lakes.forEach((r) => { path(r, true); x.fill(); });
-  x.strokeStyle = COAST; x.lineWidth = Math.max(1, 0.03 * S); LAND.lakes.forEach((r) => { path(r, true); x.stroke(); });
-  x.strokeStyle = SEA_LINE; x.lineWidth = Math.max(1, 0.032 * S); LAND.rivers.forEach((r) => { path(r, false); x.stroke(); });
-  x.setLineDash([0.05 * S, 0.13 * S]); x.strokeStyle = 'rgba(94,88,72,.3)'; x.lineWidth = Math.max(1, 0.026 * S);
-  LAND.states.forEach((r) => { path(r, false); x.stroke(); });
-  x.setLineDash([0.34 * S, 0.14 * S, 0.05 * S, 0.14 * S]); x.strokeStyle = 'rgba(94,72,58,.62)'; x.lineWidth = Math.max(1.4, 0.05 * S);
-  LAND.borders.forEach((r) => { path(r, false); x.stroke(); });
-  x.setLineDash([]);
-  legend(x, X(-14.45), Y(6.05), S);
-  compass(x, X(12.5), Y(7.3), 0.95 * S);
-  // frame
-  x.strokeStyle = '#1d3557'; x.lineWidth = 0.5 * S; x.strokeRect(0, 0, W, H);
-  x.strokeStyle = '#f3e6c4'; x.lineWidth = 0.07 * S; x.strokeRect(0.36 * S, 0.36 * S, W - 0.72 * S, H - 0.72 * S);
+  x.lineJoin = 'round'; x.lineCap = 'round'; x.strokeStyle = COAST; x.lineWidth = Math.max(1, 0.05 * S);
+  x.fillStyle = PAPER; LAND.land.forEach((r) => { path(r); x.stroke(); x.fill(); });
+  x.fillStyle = SEA; LAND.lakes.forEach((r) => { path(r); x.fill(); });
+  const m = 1.5 * S, fade = (x0, y0, x1, y1, a, b, w, h) => { const g = x.createLinearGradient(x0, y0, x1, y1); g.addColorStop(0, SEA); g.addColorStop(1, SEA + '00'); x.fillStyle = g; x.fillRect(a, b, w, h); };
+  fade(0, 0, 0, m, 0, 0, W, m); fade(0, H, 0, H - m, 0, H - m, W, m); fade(0, 0, m, 0, 0, 0, m, H); fade(W, 0, W - m, 0, W - m, 0, m, H);
   return c;
 }
-const JP_FONT = '"Zen Maru Gothic", "Hiragino Maru Gothic ProN", "Hiragino Sans", "Noto Sans JP", "Noto Sans CJK JP", sans-serif';
-const NUM_FONT = '"Barlow Condensed", "Zen Maru Gothic", "Arial Narrow", sans-serif';
-/* how many points a line of each length is worth, printed in the Pacific */
-function legend(x, X0, Y0, S) {
-  const w = 4.5 * S, rowH = 0.46 * S;
-  x.save();
-  x.fillStyle = 'rgba(251,246,230,.94)'; rr(x, X0, Y0, w, rowH * 6 + 0.72 * S, 0.12 * S); x.fill();
-  x.strokeStyle = INK; x.lineWidth = 0.035 * S; x.stroke();
-  x.fillStyle = INK; x.textBaseline = 'middle'; x.textAlign = 'left'; x.font = '900 ' + Math.round(0.3 * S) + 'px ' + JP_FONT;
-  x.fillText('線路の長さと得点', X0 + 0.22 * S, Y0 + 0.34 * S);
-  for (let n = 1; n <= 6; n++) {
-    const y = Y0 + 0.62 * S + rowH * (n - 0.5);
-    for (let i = 0; i < n; i++) { rr(x, X0 + (0.22 + i * 0.5) * S, y - 0.12 * S, 0.42 * S, 0.24 * S, 0.05 * S); x.fillStyle = '#8b98a5'; x.fill(); }
-    x.fillStyle = '#b5322c'; x.textAlign = 'right'; x.font = '700 ' + Math.round(0.44 * S) + 'px ' + NUM_FONT; x.fillText(String(M.SCORE[n]), X0 + w - 0.5 * S, y + 0.02 * S);
-    x.fillStyle = INK; x.font = '700 ' + Math.round(0.22 * S) + 'px ' + JP_FONT; x.fillText('点', X0 + w - 0.2 * S, y + 0.04 * S);
-  }
-  x.restore();
-}
-function compass(x, cx, cy, r) {
-  x.save(); x.translate(cx, cy);
-  x.strokeStyle = 'rgba(27,38,54,.6)'; x.lineWidth = r * 0.035;
-  x.beginPath(); x.arc(0, 0, r * 0.8, 0, Math.PI * 2); x.stroke();
-  for (let k = 0; k < 4; k++) {
-    x.save(); x.rotate(k * Math.PI / 2);
-    x.beginPath(); x.moveTo(0, -r); x.lineTo(r * 0.17, 0); x.lineTo(0, 0); x.closePath(); x.fillStyle = k ? '#3c4d63' : '#b5322c'; x.fill();
-    x.beginPath(); x.moveTo(0, -r); x.lineTo(-r * 0.17, 0); x.lineTo(0, 0); x.closePath(); x.fillStyle = '#fbf6e6'; x.fill(); x.stroke();
-    x.restore();
-  }
-  x.fillStyle = INK; x.font = '700 ' + Math.round(r * 0.42) + 'px ' + NUM_FONT; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('N', 0, -r * 1.24);
-  x.restore();
-}
-function paintTable() {
-  const c = canvas(512, 512), x = c.getContext('2d'), rnd = rand32(5);
-  x.fillStyle = '#152a47'; x.fillRect(0, 0, 512, 512);
-  for (let i = 0; i < 5200; i++) { x.fillStyle = rnd() < 0.5 ? 'rgba(255,255,255,.022)' : 'rgba(0,0,0,.06)'; const px = rnd() * 512, py = rnd() * 512; x.fillRect(px, py, 1 + rnd() * 2, 1 + rnd() * 2); }
+/* one dash of a line: a plain white shape, coloured per piece */
+function paintDash() {
+  const W = 256, H = 72, c = canvas(W, H), x = c.getContext('2d');
+  rr(x, 3, 3, W - 6, H - 6, 22); x.fillStyle = '#ffffff'; x.fill();
   return c;
 }
-/* a printed route space: flat colour, dark edge, the colour's mark in the middle */
-function paintSlot(col) {
-  const W = 256, H = 104, c = canvas(W, H), x = c.getContext('2d');
-  const base = col === GRAY ? GRAY_HEX : COLORS[col].bg;
-  rr(x, 4, 4, W - 8, H - 8, 20); x.fillStyle = INK; x.fill();
-  rr(x, 14, 14, W - 28, H - 28, 12); x.fillStyle = base; x.fill();
-  x.save(); x.clip();
-  x.fillStyle = 'rgba(255,255,255,.2)'; x.fillRect(0, 14, W, 12);
-  x.fillStyle = 'rgba(0,0,0,.12)'; x.fillRect(0, H - 26, W, 12);
-  x.restore();
-  if (col !== GRAY && markPath(col)) {
-    const light = col === 1 || col === 3 || col === 4;
-    x.save(); x.translate(W / 2 - 21, H / 2 - 21); x.scale(42 / 16, 42 / 16);
-    x.fillStyle = light ? 'rgba(27,38,54,.62)' : 'rgba(255,255,255,.82)'; x.fill(new Path2D(markPath(col))); x.restore();
-  }
-  return c;
-}
-function paintClosed() {
-  const W = 256, H = 104, c = canvas(W, H), x = c.getContext('2d');
-  rr(x, 10, 10, W - 20, H - 20, 16); x.fillStyle = 'rgba(120,120,112,.2)'; x.fill();
-  x.strokeStyle = 'rgba(70,72,72,.42)'; x.lineWidth = 6; x.setLineDash([16, 12]); x.stroke();
+function paintMark(col) {       // for players who cannot tell some colours apart (a setting)
+  const c = canvas(64, 64), x = c.getContext('2d'), light = col === 1 || col === 3 || col === 4;
+  x.scale(4, 4); x.fillStyle = light ? '#33404d' : '#ffffff'; x.fill(new Path2D(markPath(col)));
   return c;
 }
 
 /* ================================================================== geometry helpers */
-function roundRectShape(w, h, r) {
-  const s = new T.Shape(), x0 = -w / 2, y0 = -h / 2;
-  s.moveTo(x0 + r, y0); s.lineTo(x0 + w - r, y0); s.quadraticCurveTo(x0 + w, y0, x0 + w, y0 + r); s.lineTo(x0 + w, y0 + h - r);
-  s.quadraticCurveTo(x0 + w, y0 + h, x0 + w - r, y0 + h); s.lineTo(x0 + r, y0 + h); s.quadraticCurveTo(x0, y0 + h, x0, y0 + h - r); s.lineTo(x0, y0 + r); s.quadraticCurveTo(x0, y0, x0 + r, y0);
-  return s;
-}
 /* several simple solids in one geometry, each with its own colour */
 function merge(parts) {
   let n = 0;
@@ -165,37 +79,23 @@ function merge(parts) {
 const box = (w, h, d) => new T.BoxGeometry(w, h, d);
 const cyl = (r0, r1, h, n = 14) => new T.CylinderGeometry(r0, r1, h, n);
 function mixHex(a, b, k) { const c = new T.Color(a).lerp(new T.Color(b), k); return '#' + c.getHexString(); }
-/* the engine at the head of every line */
-function locoGeometry(seat) {
-  const body = seat.hex, dark = seat.dark, pale = mixHex(seat.hex, '#ffffff', 0.34), gold = '#f6cf5a', ink = '#1b222d';
-  const P = [
-    { g: box(0.8, 0.05, 0.26), at: [0, 0.075, 0], c: ink },
-    { g: cyl(0.115, 0.115, 0.5, 16), rot: [0, 0, Math.PI / 2], at: [0.1, 0.225, 0], c: body },
-    { g: cyl(0.121, 0.121, 0.045, 16), rot: [0, 0, Math.PI / 2], at: [0.02, 0.225, 0], c: gold },
-    { g: cyl(0.121, 0.121, 0.045, 16), rot: [0, 0, Math.PI / 2], at: [0.2, 0.225, 0], c: gold },
-    { g: cyl(0.125, 0.125, 0.09, 16), rot: [0, 0, Math.PI / 2], at: [0.375, 0.225, 0], c: ink },
-    { g: cyl(0.075, 0.05, 0.13, 12), at: [0.36, 0.375, 0], c: ink },
-    { g: new T.SphereGeometry(0.062, 12, 8), at: [0.11, 0.335, 0], c: gold },
-    { g: box(0.25, 0.24, 0.29), at: [-0.27, 0.22, 0], c: dark },
-    { g: box(0.17, 0.09, 0.3), at: [-0.27, 0.27, 0], c: '#fff3d0' },
-    { g: box(0.32, 0.04, 0.35), at: [-0.27, 0.36, 0], c: pale },
-    { g: box(0.07, 0.07, 0.24), at: [0.44, 0.06, 0], rot: [0, 0, 0.5], c: gold }
-  ];
-  [-0.27, -0.06, 0.13, 0.32].forEach((wx) => [-1, 1].forEach((z) => P.push({ g: cyl(0.075, 0.075, 0.035, 12), rot: [Math.PI / 2, 0, 0], at: [wx, 0.075, z * 0.145], c: ink })));
-  return merge(P);
-}
+/* plain pieces of one colour, like the plastic trains of a board game; the one at the head has a cab and a chimney */
+const vault = (r, len) => new T.CylinderGeometry(r, r, len, 18, 1, false, 0, Math.PI);
 function coachGeometry(seat) {
-  const body = seat.dark, roof = seat.hex, pale = mixHex(seat.hex, '#ffffff', 0.42), ink = '#1b222d';
-  const vault = new T.CylinderGeometry(0.175, 0.175, 0.82, 16, 1, false, 0, Math.PI);
-  const P = [
-    { g: box(0.8, 0.05, 0.25), at: [0, 0.07, 0], c: ink },
-    { g: box(0.79, 0.17, 0.31), at: [0, 0.175, 0], c: body },
-    { g: box(0.66, 0.075, 0.32), at: [0, 0.2, 0], c: '#fff3d0' },
-    { g: vault, rot: [0, 0, Math.PI / 2], at: [0, 0.255, 0], sc: [0.52, 1, 1], c: roof },
-    { g: box(0.7, 0.02, 0.05), at: [0, 0.352, 0], c: pale }
-  ];
-  [-0.29, -0.17, 0.17, 0.29].forEach((wx) => [-1, 1].forEach((z) => P.push({ g: cyl(0.055, 0.055, 0.03, 10), rot: [Math.PI / 2, 0, 0], at: [wx, 0.055, z * 0.135], c: ink })));
-  return merge(P);
+  const side = mixHex(seat.hex, seat.dark, 0.16), roof = seat.hex;
+  return merge([
+    { g: box(0.84, 0.12, 0.33), at: [0, 0.07, 0], c: side },
+    { g: vault(0.165, 0.84), rot: [0, 0, Math.PI / 2], at: [0, 0.13, 0], sc: [0.62, 1, 1], c: roof }
+  ]);
+}
+function locoGeometry(seat) {
+  const side = mixHex(seat.hex, seat.dark, 0.16), roof = seat.hex, deep = mixHex(seat.hex, seat.dark, 0.5);
+  return merge([
+    { g: box(0.84, 0.12, 0.33), at: [0, 0.07, 0], c: side },
+    { g: vault(0.165, 0.56), rot: [0, 0, Math.PI / 2], at: [0.14, 0.13, 0], sc: [0.62, 1, 1], c: roof },
+    { g: box(0.24, 0.2, 0.33), at: [-0.3, 0.2, 0], c: deep },
+    { g: cyl(0.07, 0.055, 0.14, 14), at: [0.3, 0.27, 0], c: deep }
+  ]);
 }
 
 /* ================================================================== the scene */
@@ -203,7 +103,7 @@ export function createScene(host, opts = {}) {
   const renderer = new T.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: !!opts.keepFrame });
   renderer.outputColorSpace = T.SRGBColorSpace;
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false;
-  renderer.setClearColor(0x152a47, 1);
+  renderer.setClearColor(new T.Color(SEA), 1);
   host.appendChild(renderer.domElement);
   const el = renderer.domElement;
   el.style.touchAction = 'none'; el.style.display = 'block';
@@ -224,28 +124,21 @@ export function createScene(host, opts = {}) {
   /* ------------------------------------------------ the world */
   const world = new T.Scene();
   const cam = new T.PerspectiveCamera(26, 1, 1, 700);
-  world.add(new T.HemisphereLight(0xffffff, 0x8f9bb0, 1.55));
-  const key = new T.DirectionalLight(0xfff4e0, 1.95);
+  world.add(new T.HemisphereLight(0xffffff, 0xc9d3da, 2.1));
+  const key = new T.DirectionalLight(0xffffff, 1.5);
   key.position.set(-13, 30, -9); key.target.position.set(0, 0, 0);
   key.shadow.mapSize.set(2048, 2048);
   Object.assign(key.shadow.camera, { left: -18, right: 18, top: 14, bottom: -14, near: 5, far: 70 });
-  key.shadow.bias = -0.0006; key.shadow.normalBias = 0.02; key.shadow.radius = 3;
+  key.shadow.bias = -0.0006; key.shadow.normalBias = 0.02; key.shadow.radius = 4;
   world.add(key, key.target);
 
   const tex = (cv) => { const t = new T.CanvasTexture(cv); t.colorSpace = T.SRGBColorSpace; t.anisotropy = ANISO; return t; };
-  const tableTex = tex(paintTable()); tableTex.wrapS = tableTex.wrapT = T.RepeatWrapping; tableTex.repeat.set(26, 26);
-  const table = new T.Mesh(new T.PlaneGeometry(260, 260), new T.MeshLambertMaterial({ map: tableTex }));
-  table.rotation.x = -Math.PI / 2; table.position.y = -0.5; table.receiveShadow = true;
-  world.add(table);
-
   const BX = M.BOX, BW = BX.x1 - BX.x0, BH = BX.y1 - BX.y0, BCX = (BX.x0 + BX.x1) / 2, BCZ = (BX.y0 + BX.y1) / 2;
-  const boardMat = new T.MeshLambertMaterial({}), sideMat = new T.MeshLambertMaterial({ color: 0x0f2039 });
-  const board = new T.Mesh(new T.BoxGeometry(BW, 0.45, BH), [sideMat, sideMat, boardMat, sideMat, sideMat, sideMat]);
-  board.position.set(BCX, -0.225, BCZ); board.receiveShadow = true; board.castShadow = true;
-  world.add(board);
+  // the sheet lies in a sea of its own colour: what is printed on it keeps its exact colour, light only touches the trains
+  const sea = new T.Mesh(new T.PlaneGeometry(260, 260), new T.MeshBasicMaterial({ color: SEA })); sea.rotation.x = -Math.PI / 2; sea.position.y = -0.06; world.add(sea);
+  const boardMat = new T.MeshBasicMaterial({}), board = new T.Mesh(new T.PlaneGeometry(BW, BH), boardMat); board.rotation.x = -Math.PI / 2; board.position.set(BCX, 0, BCZ); world.add(board);
   function paintBoardTexture() {
-    const W = Math.min(quality === 'high' ? 4096 : 2048, renderer.capabilities.maxTextureSize || 4096);
-    const t = tex(paintBoard(W));
+    const W = Math.min(quality === 'high' ? 4096 : 2048, renderer.capabilities.maxTextureSize || 4096), t = tex(paintBoard(W));
     if (boardMat.map) boardMat.map.dispose();
     boardMat.map = t; boardMat.needsUpdate = true;
   }
@@ -293,84 +186,101 @@ export function createScene(host, opts = {}) {
     }
     return { set, mat, mesh };
   }
-  const L_HI = ribbonLayer(1, 0.004), L_PLAN = ribbonLayer(2, 0.006), L_SEL = ribbonLayer(3, 0.008), L_BED = ribbonLayer(5, 0.012, true), L_GLOW = ribbonLayer(6, 0.014);
+  const L_HI = ribbonLayer(1, 0.004), L_PLAN = ribbonLayer(2, 0.006), L_SEL = ribbonLayer(3, 0.008), L_BED = ribbonLayer(6, 0.012), L_GLOW = ribbonLayer(7, 0.014);
+  // soft shadows of the trains, over everything printed
+  const shade = flat(new T.Mesh(new T.PlaneGeometry(BW + 8, BH + 8), new T.ShadowMaterial({ opacity: 0.2, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })), 8); shade.rotation.x = -Math.PI / 2; shade.position.set(BCX, 0.016, BCZ); shade.receiveShadow = true;
 
   /* printed spaces: one instanced mesh per colour, one for the closed lanes of double routes */
   const SPACES = [], spacesOf = M.routes.map(() => []);
   GEO.forEach((g, r) => g.spaces.forEach((s, k) => { spacesOf[r].push(SPACES.length); SPACES.push({ r, k, x: s.x, z: s.y, ang: s.ang, len: s.len }); }));
   const slotGeo = new T.PlaneGeometry(1, 1); slotGeo.rotateX(-Math.PI / 2);
-  const slotMesh = [];
-  for (let c = 0; c <= 10; c++) {
-    if (c === 8) { slotMesh.push(null); continue; }
-    const n = c === 10 ? SPACES.length : SPACES.filter((s) => M.routes[s.r].col === c).length;
-    const mesh = flat(new T.InstancedMesh(slotGeo, new T.MeshLambertMaterial(flatMat({ map: tex(c === 10 ? paintClosed() : paintSlot(c)) })), n), 4);
-    mesh.receiveShadow = true; mesh.count = 0; mesh.name = 'spaces-' + c;
-    slotMesh.push(mesh);
-  }
-  let slotKey = '';
+  const dashTex = tex(paintDash()), dashMat = () => new T.MeshBasicMaterial(flatMat({ map: dashTex }));
+  const dashEdge = flat(new T.InstancedMesh(slotGeo, dashMat(), SPACES.length), 4), dashes = flat(new T.InstancedMesh(slotGeo, dashMat(), SPACES.length), 5);
+  const shown = []; let edged = 0, slotKey = '', marksOn = false; const marks = [];
+  dashes.count = dashEdge.count = 0;
   function refreshSlots(v) {
     const key = v ? v.n + ':' + v.owner.join(',') : 'none';
     if (key === slotKey) return;
-    slotKey = key;
-    const count = new Array(11).fill(0);
+    slotKey = key; shown.length = 0; edged = 0; const count = new Array(9).fill(0);
     SPACES.forEach((s) => {
       const R = M.routes[s.r], own = v ? v.owner[s.r] : -1;
-      if (own >= 0) return;
-      const closed = v && R.twin >= 0 && v.owner[R.twin] >= 0 && v.n <= 3;
-      const c = closed ? 10 : R.col, mesh = slotMesh[c];
+      // a lane nobody can use any more (two or three players) is simply gone
+      if (own >= 0 || (v && R.twin >= 0 && v.owner[R.twin] >= 0 && v.n <= 3)) return;
       q.setFromAxisAngle(UP, -s.ang);
-      m4.compose(v3.set(s.x, 0.01, s.z), q, s3.set(s.len + 0.03, 1, SLOT_W));
-      mesh.setMatrixAt(count[c]++, m4);
+      dashes.setMatrixAt(shown.length, m4.compose(v3.set(s.x, 0.01, s.z), q, s3.set(s.len, 1, SLOT_W)));
+      if (R.col === 1) { dashEdge.setMatrixAt(edged, m4.compose(v3.set(s.x, 0.009, s.z), q, s3.set(s.len + 0.055, 1, SLOT_W + 0.075))); s.edge = edged++; }
+      if (marksOn && marks[R.col]) marks[R.col].setMatrixAt(count[R.col]++, m4.compose(v3.set(s.x, 0.011, s.z), q.identity(), s3.set(0.2, 1, 0.2)));
+      shown.push(s);
     });
-    slotMesh.forEach((m, c) => { if (m) { m.count = count[c]; m.instanceMatrix.needsUpdate = true; } });
-    kick();
+    dashes.count = shown.length; dashEdge.count = edged; dashes.instanceMatrix.needsUpdate = dashEdge.instanceMatrix.needsUpdate = true;
+    marks.forEach((m, c) => { if (m) { m.count = marksOn ? count[c] : 0; m.instanceMatrix.needsUpdate = true; } });
+    tintKey = ''; tint(); kick();
+  }
+  /* the lines that matter now keep their colour, the others step back towards the paper */
+  let focusOn = null, near = new Set(), tintKey = '';
+  const steps = {}, faded = (hex, k) => {       // mixed as the eye sees it, not as light adds up
+    const id = hex + k; if (steps[id]) return steps[id];
+    const a = parseInt(hex.slice(1), 16), b = parseInt(PAPER.slice(1), 16), m = (s) => Math.round(lerp((a >> s) & 255, (b >> s) & 255, k));
+    return steps[id] = new T.Color((m(16) << 16) | (m(8) << 8) | m(0));
+  };
+  function tint() {
+    const key = slotKey + '|' + (focusOn ? [...focusOn].join() : '-') + '|' + [...near].join();
+    if (key === tintKey) return; tintKey = key;
+    shown.forEach((s, i) => {
+      const k = near.has(s.r) || (focusOn && focusOn.has(s.r)) ? 0 : focusOn ? 0.76 : 0, col = M.routes[s.r].col;
+      dashes.setColorAt(i, faded(LINE_HEX[col], k)); if (col === 1) dashEdge.setColorAt(s.edge, faded('#a4b0b9', k));
+    });
+    if (dashes.instanceColor) dashes.instanceColor.needsUpdate = true; if (dashEdge.instanceColor) dashEdge.instanceColor.needsUpdate = true;
+  }
+  function setColorMarks(on) {
+    if (on === marksOn) return; marksOn = on;
+    if (on && !marks.length) for (let c = 0; c < 8; c++) { const m = flat(new T.InstancedMesh(slotGeo, new T.MeshBasicMaterial(flatMat({ map: tex(paintMark(c)) })), SPACES.filter((s) => M.routes[s.r].col === c).length), 5); m.count = 0; marks[c] = m; }
+    slotKey = ''; refreshSlots(view); marks.forEach((m) => { if (m && !on) m.count = 0; }); kick();
   }
 
   /* cities */
   const pinTex = (() => {
     const c = canvas(128, 128), x = c.getContext('2d');
-    x.fillStyle = INK; x.beginPath(); x.arc(64, 64, 63, 0, Math.PI * 2); x.fill();
+    x.fillStyle = INK; x.beginPath(); x.arc(64, 64, 62, 0, Math.PI * 2); x.fill();
     x.fillStyle = '#ffffff'; x.beginPath(); x.arc(64, 64, 45, 0, Math.PI * 2); x.fill();
     return tex(c);
   })();
-  const pinTopMat = new T.MeshLambertMaterial({ map: pinTex }), pinSideMat = new T.MeshLambertMaterial({ color: 0x1b2636 });
-  const pins = new T.InstancedMesh(new T.CylinderGeometry(0.29, 0.31, 0.09, 26), [pinSideMat, pinTopMat, pinSideMat], M.cities.length);
-  M.cities.forEach((c, i) => { m4.makeTranslation(c.x, 0.045, c.y); pins.setMatrixAt(i, m4); pins.setColorAt(i, color.set('#ffffff')); });
-  pins.castShadow = true; pins.receiveShadow = true; pins.frustumCulled = false; world.add(pins);
-  const ringGeo = new T.RingGeometry(0.36, 0.52, 40); ringGeo.rotateX(-Math.PI / 2);
-  const ringMat = new T.MeshBasicMaterial(flatMat({ color: 0xffffff, side: T.DoubleSide }));
-  const rings = flat(new T.InstancedMesh(ringGeo, ringMat, M.cities.length), 8); rings.count = 0;
-  const ringInk = new T.RingGeometry(0.32, 0.57, 40); ringInk.rotateX(-Math.PI / 2);
-  const rings0 = flat(new T.InstancedMesh(ringInk, new T.MeshBasicMaterial(flatMat({ color: 0x1b2636 })), M.cities.length), 7); rings0.count = 0;
+  const disc = new T.PlaneGeometry(1, 1); disc.rotateX(-Math.PI / 2);
+  const pins = flat(new T.InstancedMesh(disc, new T.MeshBasicMaterial(flatMat({ map: pinTex })), M.cities.length), 12);
+  M.cities.forEach((c, i) => { m4.compose(v3.set(c.x, 0.03, c.y), q.identity(), s3.set(0.52, 1, 0.52)); pins.setMatrixAt(i, m4); });
+  const goalTex = (() => {
+    const c = canvas(192, 192), x = c.getContext('2d');
+    x.fillStyle = '#ffffff'; x.beginPath(); x.arc(96, 96, 95, 0, Math.PI * 2); x.fill();
+    x.fillStyle = GOAL; x.beginPath(); x.arc(96, 96, 80, 0, Math.PI * 2); x.fill();
+    x.fillStyle = '#ffffff'; x.beginPath(); x.arc(96, 96, 36, 0, Math.PI * 2); x.fill();
+    return tex(c);
+  })();
+  const rings = flat(new T.InstancedMesh(disc, new T.MeshBasicMaterial(flatMat({ map: goalTex })), M.cities.length), 13); rings.count = 0;
 
-  /* train pieces: an engine and coaches per seat, with a dark outline so they stand out from the printed spaces */
+  /* train pieces: an engine and coaches per seat */
   let seats = SEATS.slice();
   const trainMat = new T.MeshLambertMaterial({ vertexColors: true });
-  const hullGeo = new T.ExtrudeGeometry(roundRectShape(0.9, 0.41, 0.07), { depth: 0.36, bevelEnabled: false, curveSegments: 3 }); hullGeo.rotateX(-Math.PI / 2);
-  const hullMat = new T.MeshBasicMaterial({ color: 0x141b27, side: T.BackSide });
   const mk = (geo, mat, n) => { const m = new T.InstancedMesh(geo, mat, n); m.count = 0; m.frustumCulled = false; world.add(m); return m; };
   const fleet = SEATS.map((s) => {
     const loco = mk(locoGeometry(s), trainMat, 48), coach = mk(coachGeometry(s), trainMat, 48);
     loco.castShadow = coach.castShadow = true;
     return { loco, coach };
   });
-  const hulls = mk(hullGeo, hullMat, 240);
+  const me = () => (view && !opts.even ? view.me : -1);      // one's own trains are a little wider than the others'
   const cars = [];             // every piece on the board: { seat, r, k, head, x, z, ang, sc, y, vis }
   let carsDirty = true;
-  function restCar(seat, r, k) { const s = SPACES[spacesOf[r][k]]; return { seat, r, k, head: k === spacesOf[r].length - 1, x: s.x, z: s.z, ang: s.ang, sc: Math.min(1.1, (s.len + 0.035) / 0.86), y: 0.012, vis: 1 }; }
+  function restCar(seat, r, k) { const s = SPACES[spacesOf[r][k]]; return { seat, r, k, head: k === spacesOf[r].length - 1, x: s.x, z: s.z, ang: s.ang, sc: Math.min(1.15, (s.len + 0.02) / 0.84), y: 0.012, vis: 1 }; }
   function writeCars() {
     carsDirty = false;
-    const nl = [0, 0, 0, 0, 0], nc = [0, 0, 0, 0, 0]; let nh = 0;
+    const nl = [0, 0, 0, 0, 0], nc = [0, 0, 0, 0, 0];
     cars.forEach((c) => {
       if (c.vis <= 0.01) return;
       q.setFromAxisAngle(UP, -c.ang);
-      m4.compose(v3.set(c.x, c.y, c.z), q, s3.set(c.sc * c.vis, c.vis, c.vis));
+      m4.compose(v3.set(c.x, c.y, c.z), q, s3.set(c.sc * c.vis, c.vis, c.vis * (c.seat === me() ? 1.06 : 0.84)));
       const F = fleet[c.seat];
       if (c.head) F.loco.setMatrixAt(nl[c.seat]++, m4); else F.coach.setMatrixAt(nc[c.seat]++, m4);
-      hulls.setMatrixAt(nh++, m4);
     });
     fleet.forEach((F, i) => { F.loco.count = nl[i]; F.coach.count = nc[i]; F.loco.instanceMatrix.needsUpdate = true; F.coach.instanceMatrix.needsUpdate = true; });
-    hulls.count = nh; hulls.instanceMatrix.needsUpdate = true;
     renderer.shadowMap.needsUpdate = true;
   }
   function setSeatColors(idx) {       // idx[p] = which of the five colours player p has
@@ -382,12 +292,12 @@ export function createScene(host, opts = {}) {
   let bedKey = '';
   const bedSkip = new Set();
   function refreshBeds(v) {
-    const key = v.owner.join(',') + '|' + [...bedSkip].join(',') + '|' + seats.map((s) => s.id).join(',');
+    const key = v.owner.join(',') + '|' + [...bedSkip].join(',') + '|' + seats.map((s) => s.id).join(',') + me();
     if (key === bedKey) return;
     bedKey = key;
     const list = [];
-    v.owner.forEach((p, r) => { if (p >= 0 && seats[p] && !bedSkip.has(r)) list.push({ r, hw: 0.225, c: INK, pad: 0.16 }); });
-    v.owner.forEach((p, r) => { if (p >= 0 && seats[p] && !bedSkip.has(r)) list.push({ r, hw: 0.178, c: seats[p].hex, pad: 0.18 }); });
+    v.owner.forEach((p, r) => { if (p >= 0 && seats[p] && !bedSkip.has(r)) list.push({ r, hw: p === me() ? 0.275 : 0.24, c: PAPER, pad: 0.1 }); });
+    v.owner.forEach((p, r) => { if (p >= 0 && seats[p] && !bedSkip.has(r)) list.push({ r, hw: p === me() ? 0.2 : 0.158, c: mixHex(seats[p].hex, seats[p].dark, 0.12), pad: 0.14 }); });
     L_BED.set(list);
   }
 
@@ -473,8 +383,9 @@ export function createScene(host, opts = {}) {
     return tidy(to, inset);
   }
   /* when the camera moves by itself it does not show bare table beside a map that could fill the window */
+  function seen(zoom) { const s = V.h / (2 * (C.fit / zoom) * Math.tan(cam.fov * Math.PI / 360)); return { s, x: V.w / 2 / s, z: V.h / 2 / s / Math.cos(tiltFor(zoom)) }; }      // px per board unit, half the window in board units
   function tidy(to, inset = {}) {
-    const s = V.h / (2 * (C.fit / to.zoom) * Math.tan(cam.fov * Math.PI / 360)), hx = V.w / 2 / s, hz = V.h / 2 / s / Math.cos(tiltFor(to.zoom)), m = 0.3;
+    const { s, x: hx, z: hz } = seen(to.zoom), m = 0.3;
     const fitIn = (v, lo, hi) => (lo > hi ? (lo + hi) / 2 : clamp(v, lo, hi));
     return { zoom: to.zoom, tx: fitIn(to.tx, BX.x0 + hx - m - (inset.left || 0) / s, BX.x1 - hx + m + (inset.right || 0) / s), tz: fitIn(to.tz, BX.y0 + hz - m - (inset.top || 0) / s, BX.y1 - hz + m + (inset.bottom || 0) / s) };
   }
@@ -562,28 +473,23 @@ export function createScene(host, opts = {}) {
   }
 
   /* ------------------------------------------------ marks: what may be taken, what is planned, what is chosen */
-  const COL = { can: '#ffffff', plan: '#12c4dc', planInk: '#0b6b7c', sel: '#ffffff', gold: '#ffd23e' };
+  const COL = { can: '#ffe9b0', plan: '#a9e3ef', sel: '#33404d' };
   let pulse = 0;
+  /* can: lines that may be laid (they win a tie under a finger), show: mark them, plan: the way to the tickets,
+     sel: the chosen line, only: everything else steps back, glow: a trail to look at, rings: cities to reach */
   function setMarks(m) {
     const can = m.can || [], plan = m.plan || [], sel = m.sel == null ? -1 : m.sel, glow = m.glow || [];
-    prefer = new Set(can);
-    const planSet = new Set(plan), hi = [];
-    can.forEach((r) => { if (r !== sel) hi.push({ r, hw: planSet.has(r) ? 0.32 : 0.285, c: INK, pad: 0.1 }); });
-    can.forEach((r) => { if (r !== sel) hi.push({ r, hw: planSet.has(r) ? 0.28 : 0.25, c: planSet.has(r) ? COL.plan : COL.can, pad: 0.14 }); });
-    L_HI.set(hi);
-    const pl = [];
-    plan.forEach((r) => { if (r === sel || prefer.has(r)) return; pl.push({ r, hw: 0.27, c: COL.planInk, pad: 0.12 }); });
-    plan.forEach((r) => { if (r === sel || prefer.has(r)) return; pl.push({ r, hw: 0.238, c: COL.plan, pad: 0.15 }); });
-    L_PLAN.set(pl);
-    L_SEL.set(sel >= 0 ? [{ r: sel, hw: 0.4, c: INK, pad: 0.02 }, { r: sel, hw: 0.345, c: COL.gold, pad: 0.07 }] : []);
-    L_GLOW.set(glow.map((r) => ({ r, hw: 0.27, c: m.glowColor || COL.gold, pad: 0.12 })));
+    prefer = new Set(can); near = new Set(plan.concat(sel >= 0 ? [sel] : [])); focusOn = m.only ? new Set(m.only) : null; tint();
+    L_HI.set(m.show ? can.filter((r) => r !== sel).map((r) => ({ r, hw: 0.27, c: COL.can, pad: 0.12 })) : []);
+    L_PLAN.set(plan.filter((r) => r !== sel).map((r) => ({ r, hw: 0.27, c: COL.plan, pad: 0.1 })));
+    L_SEL.set(sel >= 0 ? [{ r: sel, hw: 0.36, c: COL.sel, pad: 0.03 }, { r: sel, hw: 0.29, c: PAPER, pad: 0.1 }] : []);
+    L_GLOW.set(glow.map((r) => ({ r, hw: 0.3, c: m.glowColor || COL.can, pad: 0.1 })));
     const list = m.rings || [];
-    list.forEach((o, i) => { const c = M.cities[o.i]; m4.makeTranslation(c.x, 0.1, c.y); rings.setMatrixAt(i, m4); rings0.setMatrixAt(i, m4); rings.setColorAt(i, color.set(o.c || COL.plan)); });
-    rings.count = rings0.count = list.length; rings.instanceMatrix.needsUpdate = rings0.instanceMatrix.needsUpdate = true; if (rings.instanceColor) rings.instanceColor.needsUpdate = true;
+    list.forEach((o, i) => { const c = M.cities[o.i]; m4.compose(v3.set(c.x, 0.032, c.y), q.identity(), s3.set(0.92, 1, 0.92)); rings.setMatrixAt(i, m4); });
+    rings.count = list.length; rings.instanceMatrix.needsUpdate = true;
     pulse = performance.now() + (m.still ? 0 : 5200);
     kick();
   }
-  function setHomeCities(set, hex) { M.cities.forEach((c, i) => pins.setColorAt(i, color.set(set.has(i) ? hex : '#ffffff'))); pins.instanceColor.needsUpdate = true; kick(); }
 
   /* ------------------------------------------------ state → board */
   let view = null;
@@ -634,7 +540,6 @@ export function createScene(host, opts = {}) {
     if (!riderMesh || riderMesh.userData.id !== s.id) {
       if (riderMesh) { rider.remove(riderMesh); riderMesh.geometry.dispose(); }
       riderMesh = new T.Mesh(locoGeometry(s), trainMat); riderMesh.castShadow = true; riderMesh.userData.id = s.id; rider.add(riderMesh);
-      const hull = new T.Mesh(hullGeo, hullMat); riderMesh.add(hull);
     }
     const legs = hops.map((h) => ({ h, L: SAMPLES[h.r].L })), total = legs.reduce((a, b) => a + b.L, 0);
     rider.visible = true; const size = o.size || 1.9; let last = 0, lit = 0;
@@ -668,7 +573,7 @@ export function createScene(host, opts = {}) {
     const pulsing = !opts.still && real < pulse;
     if (pulsing || L_HI.mat.opacity !== 1) {
       const s = pulsing ? 0.5 + 0.5 * Math.cos((pulse - real) / 210) : 1;
-      L_HI.mat.opacity = pulsing ? 0.62 + 0.38 * s : 1; L_GLOW.mat.opacity = pulsing ? 0.7 + 0.3 * s : 1; ringMat.opacity = pulsing ? 0.7 + 0.3 * s : 1;
+      L_HI.mat.opacity = pulsing ? 0.55 + 0.45 * s : 1; L_GLOW.mat.opacity = pulsing ? 0.6 + 0.4 * s : 1;
       dirty = true;
     }
     if (dirty) {
@@ -700,20 +605,19 @@ export function createScene(host, opts = {}) {
   }
   function setQuality(qv) {
     if (qv === quality) return; quality = qv;
-    renderer.shadowMap.enabled = qv === 'high'; key.castShadow = qv === 'high';
+    renderer.shadowMap.enabled = qv === 'high'; key.castShadow = qv === 'high'; shade.visible = qv === 'high';
     world.traverse((o) => { if (o.material) [].concat(o.material).forEach((m) => { m.needsUpdate = true; }); });
     paintBoardTexture(); resize({ w: V.w, h: V.h, keep: true });
   }
-  key.castShadow = quality === 'high'; renderer.shadowMap.enabled = quality === 'high'; renderer.shadowMap.needsUpdate = true;
+  key.castShadow = quality === 'high'; renderer.shadowMap.enabled = quality === 'high'; shade.visible = quality === 'high'; renderer.shadowMap.needsUpdate = true;
   el.addEventListener('webglcontextlost', (e) => e.preventDefault());
   el.addEventListener('webglcontextrestored', () => { renderer.shadowMap.needsUpdate = true; carsDirty = true; kick(); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { renderer.shadowMap.needsUpdate = true; kick(); } });
 
   return {
     canvas: el, renderer, world, cam,
-    resize, setView, setMarks, setSeatColors, setHomeCities, setQuality, setSpeed(s) { speed = s || 1; },
-    refreshFonts() { paintBoardTexture(); kick(); },
-    runTrain, ride, puff, tween, wait, glide, tidy, home, overview, isOverview, focusPoints, showRoute, routePoints, frameFor,
+    resize, setView, setMarks, setSeatColors, setColorMarks, setQuality, setSpeed(s) { speed = s || 1; },
+    runTrain, ride, puff, tween, wait, glide, tidy, seen, home, overview, isOverview, focusPoints, showRoute, routePoints, frameFor,
     project, scale, pickBoard, screenOfRoute(r) { const m = GEO[r].mid; return project(m.x, 0.25, m.y); }, screenOfCity(i) { const c = M.cities[i]; return project(c.x, 0.08, c.y); },
     halt,
     get aim() { return aim && aim.serial === glideSerial ? { ...aim.to } : { tx: C.tx, tz: C.tz, zoom: C.zoom }; },

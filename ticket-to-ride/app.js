@@ -3,13 +3,13 @@
    Online: the host's browser runs the engine and the CPUs; every guest sends its moves and gets back its own view.
    Whatever happens arrives as (events, view): the presenter replays the events one by one (engine.reduceView), then
    settles on the view. One rule runs through the whole interface: the first tap only looks, the second one commits. */
-import { COLORS, COLOR_NAME, SEATS, cardFace, cardVars, wagonSVG, markSVG, faceSVG, FACE_IDS, icon, postmark } from './art.js?v=20261230';
-import { loadThree, createScene } from './scene.js?v=20261230';
-import { createLabels } from './labels.js?v=20261230';
-import { CAST, castBy, lineOf, STAMPS } from './cast.js?v=20261230';
-import { createSound } from './sound.js?v=20261230';
-import { createFx } from './fx.js?v=20261230';
-import * as REC from './records.js?v=20261230';
+import { COLORS, COLOR_NAME, SEATS, cardFace, cardVars, wagonSVG, faceSVG, FACE_IDS, icon, postmark } from './art.js?v=20261231';
+import { loadThree, createScene } from './scene.js?v=20261231';
+import { createLabels } from './labels.js?v=20261231';
+import { CAST, castBy, lineOf, STAMPS } from './cast.js?v=20261231';
+import { createSound } from './sound.js?v=20261231';
+import { createFx } from './fx.js?v=20261231';
+import * as REC from './records.js?v=20261231';
 
 const M = window.TTR_MAP, E = window.TTR_ENG, AI = window.TTR_AI, P = window.TTR_PLAN, N = window.TTR_NET;
 const $ = (s) => document.querySelector(s), $$ = (s) => [...document.querySelectorAll(s)];
@@ -25,6 +25,7 @@ const prefs = {
   name: store.get('name', ''), face: store.get('face', 'kitsune'), level: store.get('level', 2), count: store.get('count', 3), color: store.get('color', 0),
   len: store.get('len', 45), cast: store.get('cast', [0, 1, 2, 3, 4]), sound: store.get('sound', true), bgm: store.get('bgm', true), buzz: store.get('buzz', true),
   speed: store.get('pace', 1), guide: store.get('guide', 2), oneTap: store.get('oneTap', false), talk: store.get('talk', true), big: store.get('big', false),
+  names: store.get('names', 'fit'), marks: store.get('marks', false),
   quality: store.get('quality', navigator.deviceMemory && navigator.deviceMemory < 4 ? 'low' : 'high')
 };
 function pref(k, v) { prefs[k] = v; store.set(k === 'speed' ? 'pace' : k, v); }
@@ -32,7 +33,6 @@ if (TEST && params.get('speed')) prefs.speed = Number(params.get('speed')) || 1;
 if (TEST && params.get('q')) prefs.quality = params.get('q') === 'low' ? 'low' : 'high';
 const LEVEL_NAME = { 1: 'やさしい', 2: 'ふつう', 3: 'つよい', 4: '最強' };
 const LEVEL_NOTE = { 1: 'よく寄り道をします。はじめての人に。', 2: 'チケットを素直につなぎにきます。', 3: '長い線路と近道を取り合う、手ごわい相手。', 4: '1手ごとに終点まで何十回も試し打ちして決めます。' };
-const COUNT_NOTE = { 2: '2本ならんだ線路は、どちらか1本しか使えません。', 3: '2本ならんだ線路は、どちらか1本しか使えません。', 4: '2本ならんだ線路は、別々の人が1本ずつ使えます。', 5: '2本ならんだ線路は、別々の人が1本ずつ使えます。' };
 const MAX_SEATS = 5, LOCO = 8, GRAY = 9, DECK = 5;
 const RM = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -48,7 +48,7 @@ const CID = myCid();
 let scene = null, labels = null, fx = null, match = null, view = null, lobby = null;
 let presenting = false, presentStep = '', ff = false, skip = false;
 const queue = [];
-const freshUi = () => ({ sel: -1, pay: 0, card: -1, cardC: -1, ply: -1, color: -1, tix: -1, ask: null, hint: null, pick: null, lines: null });
+const freshUi = () => ({ sel: -1, pay: 0, card: -1, cardC: -1, ply: -1, color: -1, tix: -1, ask: null, hint: null, pick: null, lines: null, lay: false, who: -1, only: null });
 let ui = freshUi();
 let log = [];
 const snd = createSound(prefs, TEST);
@@ -68,6 +68,7 @@ const seat = (p) => SEATS[match && match.players[p] && match.players[p].color !=
 const nameOf = (p) => (!match || !view ? '' : p === view.me ? 'あなた' : (match.players[p] ? match.players[p].nm : 'P' + (p + 1)));
 const faceOf = (p) => (match && match.players[p] && match.players[p].face) || FACE_IDS[p % FACE_IDS.length];
 function chip(c, n) { const cls = c === GRAY ? 'gray' : 'c' + c; return '<span class="chip ' + cls + '"' + (c < 8 ? ' style="' + cardVars(c) + '"' : ' style="color:' + (c === GRAY ? 'var(--ink)' : '#fff') + '"') + '>' + (c === GRAY ? '灰' : COLORS[c].kanji) + (n != null ? '<b>×' + n + '</b>' : '') + '</span>'; }
+const DECKCHIP = '<span class="chip" style="--bg:#5d6a76;--on:#fff">山札</span>';
 const payHTML = (pay, R) => (pay.c === LOCO ? chip(LOCO, pay.k) : chip(pay.c, R.len - pay.k) + (pay.k ? chip(LOCO, pay.k) : ''));
 const rect = (el) => { const r = el.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height, cx: r.left + r.width / 2, cy: r.top + r.height / 2 }; };
 function toast(html, cls = '', ms = 2700) {
@@ -76,7 +77,7 @@ function toast(html, cls = '', ms = 2700) {
   while (box.children.length > 2) box.firstChild.remove();
   setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 260); }, ms / Math.min(2, prefs.speed || 1));
 }
-function addLog(p, html) { log.unshift({ p, h: html }); if (log.length > 160) log.length = 160; renderLog(); }
+function addLog(p, html) { log.unshift({ p, h: html }); if (log.length > 160) log.length = 160; }
 
 /* ================================================================ sheets */
 let layerClose = null;
@@ -104,9 +105,9 @@ function hideCoach() { $('#coach').hidden = true; }
 function nextTip() {
   if (!view || presenting || $('#layer').firstChild) return;
   if (view.phase === 'play' && view.turn === view.me && !view.step) {
-    if (coach('turn', '1回の番でできるのは<b>1つだけ</b>。<span class="nb"><b>カードを2枚取る</b></span>・<span class="nb"><b>線路を敷く</b></span>・<span class="nb"><b>チケットを引く</b></span>のどれかです。')) return;
-    if (prefs.guide && planLanes().length && coach('guide', '<b>水色のふち</b>の線路が、チケットをつなぐ近道です。同じ色のカードを、マスの数だけ集めましょう。')) return;
-    if (options().length && coach('claim', 'カードがそろった線路は<b>白いふち</b>で光ります。地図をタップするか「線路を敷く」から選べます。')) return;
+    if (coach('turn', '1回の番でできるのは<b>1つだけ</b>。<span class="nb"><b>カードを2枚取る</b>（2回タップ）</span>・<span class="nb"><b>線路を敷く</b></span>・<span class="nb"><b>チケットを引く</b></span>のどれかです。')) return;
+    if (prefs.guide && planLanes().length && coach('guide', '<b>水色の道</b>が、チケットをつなぐ近道です。同じ色のカードを、点線の数だけ集めましょう。')) return;
+    if (options().length && coach('claim', 'カードがそろいました。<b>「線路を敷く」</b>を押すと、いま敷ける線路だけが地図に残ります。')) return;
     if (view.face.includes(LOCO) && coach('loco', '<b>SL</b>はどの色の代わりにもなります。ただし表のSLを取ると、その番はその1枚で終わりです。')) return;
   }
 }
@@ -116,7 +117,7 @@ const slots = [], hands = [];
 function buildDesk() {
   $('#market').innerHTML = [0, 1, 2, 3, 4].map((i) => '<button class="tc" data-i="' + i + '"></button>').join('') + '<button class="tc back deck" data-i="5" aria-label="山札"><span class="tc-in"><b></b><i>山札</i></span></button>';
   $$('#market .tc').forEach((el) => { slots.push(el); el.onclick = () => tapCard(Number(el.dataset.i)); });
-  $('#hand').innerHTML = COLORS.map((C, c) => '<button class="hc c' + c + '" data-c="' + c + '" style="' + (c === LOCO ? '--on:#fff' : cardVars(c)) + '"><span class="hc-k">' + C.kanji + '</span>' + markSVG(c) + '<span class="hc-n"></span></button>').join('');
+  $('#hand').innerHTML = COLORS.map((C, c) => '<button class="hc c' + c + '" data-c="' + c + '" style="' + cardVars(c) + '"><span class="hc-k">' + C.kanji + '</span><span class="hc-n"></span></button>').join('');
   $$('#hand .hc').forEach((el) => { hands.push(el); el.onclick = () => tapHand(Number(el.dataset.c)); });
   $('#btnMenu').innerHTML = icon('menu'); $('#btnHint').innerHTML = icon('bulb'); $('#btnStamp').innerHTML = icon('chat'); $('#btnView').innerHTML = icon('fit');
   $$('[data-back],#lobLeave').forEach((b) => { b.innerHTML = icon('back'); });
@@ -157,27 +158,28 @@ function put(el, html) { if (el._h !== html) { el._h = html; el.innerHTML = html
 function renderAll() { if (!view || !match) return; renderPlayers(); renderTickets(); renderMarket(); renderHand(); renderPanel(); renderBar(); renderMarks(); renderButtons(); }
 const seatOrder = () => { const o = []; for (let i = 0; i < view.n; i++) o.push((view.me + i) % view.n); return o; };
 function renderPlayers() {
-  const box = $('#players'), n = view.n, lens = view.pl.map((q, p) => longest(p).len), top = Math.max(...lens);
-  const each = box.clientWidth / n, words = n <= 3 && each > 118; box.className = 'n' + n + (each < 81 && !document.body.classList.contains('roomy') ? ' slim' : '');
+  const box = $('#players'), n = view.n, lens = view.pl.map((q, p) => longest(p).len), top = Math.max(...lens), roomy = document.body.classList.contains('roomy');
+  const each = roomy ? 999 : box.clientWidth / n, mini = each < 82;
+  box.className = 'n' + n + (n === 2 && each > 205 ? ' flat' : '') + (each < 96 ? ' slim' : '') + (mini ? ' mini' : '') + (!roomy && match.mode !== 'cpu' ? ' named' : '');
   put(box, seatOrder().map((p) => {
-    const Q = view.pl[p], pl = match.players[p] || {}, turn = view.phase === 'play' && view.turn === p, lead = top > 0 && lens[p] === top;
-    let tag = '';
-    if (view.phase === 'setup') tag = Q.ready ? '選んだ' : '選び中'; else if (pl.sub) tag = '代打'; else if (pl.here === false) tag = '切断';
-    return '<button class="pl' + (turn ? ' turn' : '') + (Q.trains <= 8 ? ' low' : '') + (pl.here === false ? ' off' : '') + (view.phase === 'setup' && !Q.ready ? ' pick' : '') + '" data-p="' + p + '" style="--pc:' + seat(p).hex + ';--pi:' + seat(p).ink + '" aria-label="' + esc(nameOf(p)) + ' ' + Q.pts + '点、列車' + Q.trains + '両、カード' + Q.cards + '枚、チケット' + Q.tixN + '枚、一筆書き' + lens[p] + '両">' +
-      '<span class="pl-f">' + faceSVG(faceOf(p)) + '</span><span class="pl-n">' + esc(p === view.me ? (n <= 3 && prefs.name ? prefs.name : 'あなた') : pl.nm || '') + '</span>' +
-      '<span class="pl-p">' + Q.pts + '<i>点</i></span><span class="pl-w' + (lead ? ' lead' : '') + '">' + (words ? '<small>一筆書き</small>' : icon('way')) + lens[p] + '</span>' +
-      '<span class="pl-s" style="--hole:' + (turn ? '#fbf6e6' : '#2a4a75') + '"><span class="tr">' + icon('train') + Q.trains + '</span><span>' + icon('card') + Q.cards + '</span><span>' + icon('ticket') + (Q.tixN + (Q.offerN && view.phase === 'play' ? '+' + Q.offerN : '')) + '</span></span>' + (tag ? '<span class="tagx">' + tag + '</span>' : '') + '</button>';
+    const Q = view.pl[p], pl = match.players[p] || {}, turn = view.phase === 'play' && view.turn === p, lead = top > 0 && lens[p] === top, setup = view.phase === 'setup';
+    const tag = setup ? (Q.ready ? '選んだ' : '選び中') : pl.sub ? '代打' : pl.here === false ? '切断' : '';
+    const long = tag ? '<span class="tagx">' + tag + '</span>' : lens[p] ? '<span class="' + (lead ? 'lead' : '') + '">' + (lead && !mini ? '<small>最長</small>' : icon('way')) + lens[p] + '</span>' : '';
+    return '<button class="pl' + (turn ? ' turn' : '') + (Q.trains <= 8 ? ' low' : '') + (pl.here === false ? ' off' : '') + (setup && !Q.ready ? ' pick' : '') + '" data-p="' + p + '" style="--pc:' + seat(p).hex + '" aria-label="' + esc(nameOf(p)) + ' ' + Q.pts + '点、列車' + Q.trains + '両、カード' + Q.cards + '枚、チケット' + Q.tixN + '枚、一筆書き' + lens[p] + '両">' +
+      '<span class="pl-f">' + faceSVG(faceOf(p)) + '</span><span class="pl-n">' + esc(p === view.me ? prefs.name || 'あなた' : pl.nm || '') + '</span><span class="pl-p">' + Q.pts + '<i>点</i></span><span class="pl-s">' + (did[p] ? '<span class="did">' + did[p].html + '</span>' : (setup ? '' : '<span class="tr">' + icon('train') + Q.trains + '</span>') + long) + '</span></button>';
   }).join(''));
   const left = view.endIn > 0 && view.phase === 'play';
   $('#finalTag').hidden = !left; if (left) $('#finalTag').textContent = '最後の1周　あと' + view.endIn + '手番';
 }
+const late = {};      // tickets whose short way somebody has just taken: how many trains more it is now
+function tellLate(t, d) { const x = late[t] = { d }; renderTickets(); const el = $('#tickets .tk[data-t="' + t + '"]'); if (el) el.scrollIntoView({ inline: 'nearest', block: 'nearest' }); setTimeout(() => { if (late[t] !== x) return; delete late[t]; if (match && view) renderTickets(); }, 5200); }
 function renderTickets() {
   const list = view.tix.map((t) => ({ t, w: wayOf(t) })), rank = (x) => (x.w.done ? 2 : x.w.lost ? 1 : 0);
   list.sort((a, b) => rank(a) - rank(b));
   put($('#tickets'), list.length ? list.map(({ t, w }) => {
     const T = M.tickets[t], own = w.own.reduce((s, r) => s + M.routes[r].len, 0), k = w.done ? 100 : w.lost ? 0 : Math.round(own / Math.max(1, own + w.trains) * 100);
     const line = w.done ? '達成 ＋' + T.pts + '点' : w.lost ? 'つなげません −' + T.pts : w.short ? '列車が足りない' : 'あと' + w.trains + '両';
-    return '<button class="tk' + (w.done ? ' done' : w.lost ? ' lost' : '') + (ui.tix === t ? ' on' : '') + '" data-t="' + t + '" style="--k:' + k + '%" aria-label="' + tixName(t) + ' ' + T.pts + '点 ' + line + '"><span class="tk-c"><span>' + city(T.a) + '</span><span>' + city(T.b) + '</span></span><span class="tk-p">' + T.pts + '</span><span class="tk-l">' + line + '</span></button>';
+    return '<button class="tk' + (w.done ? ' done' : w.lost ? ' lost' : '') + (ui.tix === t ? ' on' : '') + '" data-t="' + t + '" style="--k:' + k + '%" aria-label="' + tixName(t) + ' ' + T.pts + '点 ' + line + '"><span class="tk-c"><span>' + city(T.a) + '</span><span>' + city(T.b) + '</span></span><span class="tk-p">' + (w.done ? icon('check') : '') + T.pts + '</span>' + (late[t] && !w.done && !w.lost ? '<span class="tk-b">回り道 ＋' + late[t].d + '両</span>' : '') + '</button>';
   }).join('') : '<div class="tk-none">' + (view.phase === 'setup' ? '行き先チケットを選んでください' : '行き先チケットはまだありません') + '</div>');
   $$('#tickets .tk').forEach((b) => { b.onclick = () => tapTicket(Number(b.dataset.t)); });
 }
@@ -200,16 +202,17 @@ function renderHand(keep) {
   if (!keep && view.hand) handShown = view.hand.slice();
   let pay = null;
   if (ui.sel >= 0 && myTurn() && !view.step) { const ci = claimInfo(ui.sel), p = ci.pays[ui.pay] || ci.pays[0]; if (p) { pay = new Array(9).fill(0); if (p.c !== LOCO) pay[p.c] = ci.R.len - p.k; pay[LOCO] += p.k; } }
-  const need = pay || view.phase !== 'play' ? null : missing(planLanes());
+  $('#hand').classList.toggle('pick', !!pay || ui.color >= 0);
   hands.forEach((el, c) => {
-    const n = handShown[c];
-    el.classList.toggle('zero', !n); put(el.querySelector('.hc-n'), n ? String(n) : '');
+    const n = handShown[c]; el.classList.toggle('zero', !n); if (n) el.classList.remove('new'); put(el.querySelector('.hc-n'), n ? String(n) : '');
     el.classList.toggle('up', ui.color === c || !!(pay && pay[c]));
-    let b = el.querySelector('.hc-d'); const t = pay ? (pay[c] ? '−' + pay[c] : '') : need && need[c] ? '+' + need[c] : '';
-    if (!t) { if (b) b.remove(); } else { if (!b) { b = document.createElement('span'); el.appendChild(b); } b.className = 'hc-d' + (pay ? ' out' : ''); if (b.textContent !== t) b.textContent = t; }
-    el.setAttribute('aria-label', COLOR_NAME[c] + ' ' + n + '枚' + (need && need[c] ? '、あと' + need[c] + '枚ほしい' : ''));
+    let b = el.querySelector('.hc-d'); const s = pay && pay[c] ? '−' + pay[c] : '';
+    if (!s) { if (b) b.remove(); } else { if (!b) { b = document.createElement('span'); b.className = 'hc-d'; el.appendChild(b); } if (b.textContent !== s) b.textContent = s; }
+    el.setAttribute('aria-label', COLOR_NAME[c] + ' ' + n + '枚');
   });
 }
+/* where a card of colour c lands in the hand, also when it is the first of its colour */
+function handRect(c) { hands[c].classList.add('new'); return rect(hands[c]); }
 /* the message flips over like a departure board */
 let flapText = '';
 function flap(text, quiet) {
@@ -220,46 +223,44 @@ function flap(text, quiet) {
 function bar(text, sub, acts, o = {}) {
   flap(text, o.quiet !== false);
   put($('#sub'), sub || '');
-  const box = $('#actions'), key = (acts || []).map((a) => a.t + (a.s || '') + (a.cls || '') + (a.off ? '-' : '')).join('|');
-  if (box._k !== key) { box._k = key; box.innerHTML = (acts || []).map((a) => '<button class="act ' + (a.cls || '') + '"' + (a.off ? ' disabled' : '') + '><span>' + a.t + '</span>' + (a.s ? '<small>' + a.s + '</small>' : '') + '</button>').join(''); }
+  const box = $('#actions'), key = (acts || []).map((a) => a.t + (a.cls || '') + (a.off ? '-' : '')).join('|');
+  if (box._k !== key) { box._k = key; box.innerHTML = (acts || []).map((a) => '<button class="act ' + (a.cls || '') + '"' + (a.off ? ' disabled' : '') + '><span>' + a.t + '</span>' + '</button>').join(''); }
   (acts || []).forEach((a, i) => { const el = box.children[i]; if (el) el.onclick = () => { snd.unlock(); a.fn(); }; });
 }
 function renderBar() {
-  const v = view, m = match;
-  if (v.phase === 'over') { bar('ゲーム終了', '', [{ t: '結果を見る', cls: 'go', fn: () => runFinale(true) }]); return; }
-  if (m.waiting) { bar('送信中', '<span class="dots">相手の画面を待っています</span>', []); return; }
+  const v = view, m = match, no = (fn) => ({ t: 'やめる', cls: 'quiet', fn: () => { snd.play('tap'); fn(); } });
+  if (v.phase === 'over') { bar('ゲーム終了', '', [{ t: '結果を見る', fn: () => runFinale(true) }]); return; }
+  if (m.waiting) { bar('送信中', '', []); return; }
   if (v.phase === 'setup') {
-    if (v.offer) bar('行き先を選ぶ', '3枚のうち2枚以上を残します', [{ t: 'チケットを見る', cls: 'go', fn: openChoose }]);
-    else bar('まもなく出発', '<span class="dots">ほかの人が選んでいます</span>', []);
+    if (v.offer) bar('行き先を選ぶ', '', [{ t: 'チケットを見る', fn: openChoose }]);
+    else bar('まもなく出発', '', []);
     return;
   }
   if (v.turn !== v.me || presenting) {
-    const pl = m.players[v.turn] || {}, mine = v.turn === v.me;
-    if (mine) { bar('あなたの番', '', []); return; }
-    const sub = pl.kind === 'cpu' || pl.sub ? '<span class="dots">考えています</span>' : pl.here === false ? '接続を待っています。戻らなければCPUが代わります' : '<span class="dots">考えています</span>';
-    bar(nameOf(v.turn) + 'の番', sub, m.mode === 'cpu' ? [{ t: ff ? 'ふつうに戻す' : '早送り', cls: 'quiet', fn: () => { setFF(!ff); renderBar(); } }] : []);
+    const pl = m.players[v.turn] || {};
+    if (v.turn === v.me) { bar('あなたの番', '', []); return; }
+    bar(nameOf(v.turn) + 'の番', pl.kind !== 'cpu' && !pl.sub && pl.here === false ? '戻るのを待っています' : '', m.mode === 'cpu' ? [{ t: ff ? 'ふつうに戻す' : '早送り', cls: 'quiet', fn: () => { setFF(!ff); renderBar(); } }] : []);
     return;
   }
-  if (v.step && v.step.k === 'tix') { bar('残す行き先', '1枚以上を残します', [{ t: 'チケットを見る', cls: 'go', fn: openChoose }]); return; }
+  if (v.step && v.step.k === 'tix') { bar('残す行き先', '', [{ t: 'チケットを見る', fn: openChoose }]); return; }
   if (ui.sel >= 0) {
     const ci = claimInfo(ui.sel), ok = !ci.why && ci.pays.length && !v.step;
-    bar(ok ? 'ここに敷く？' : 'この線路', ok ? '列車 残り' + v.pl[v.me].trains + '→' + (v.pl[v.me].trains - ci.R.len) + '両' : '', ok ? [{ t: 'やめる', cls: 'quiet', fn: () => { snd.play('tap'); clearSel(); } }, { t: '線路を敷く', s: '＋' + E.SCORE[ci.R.len] + '点', cls: 'go', fn: () => claim(ui.sel) }] : [{ t: 'とじる', cls: 'quiet', fn: () => { snd.play('tap'); clearSel(); } }]);
+    bar(ok ? 'ここに敷く？' : 'この線路', '', ok ? [no(clearSel), { t: '線路を敷く', cls: 'go', fn: () => claim(ui.sel) }] : [{ t: 'とじる', cls: 'quiet', fn: () => { snd.play('tap'); clearSel(); } }]);
     return;
   }
   if (ui.card >= 0) {
-    const c = ui.card === DECK ? -1 : v.face[ui.card], loco = c === LOCO;
-    const why = ui.hint ? hintText(ui.hint) : loco ? 'SLは1枚で番が終わります' : second() ? 'これで番が終わります' : 'このあともう1枚取れます';
-    bar(ui.card === DECK ? '山札から1枚？' : COLORS[c].kanji + 'を取る？', why, [{ t: 'やめる', cls: 'quiet', fn: () => { snd.play('tap'); ui.card = -1; ui.hint = null; renderAll(); } }, { t: '取る', s: 'もう一度押しても可', cls: 'go', fn: () => takeCard(ui.card) }]);
+    const loco = ui.card !== DECK && v.face[ui.card] === LOCO;
+    bar(ui.card === DECK ? '山札から取る？' : COLORS[v.face[ui.card]].kanji + 'を取る？', ui.hint ? hintText(ui.hint) : loco ? 'SLは1枚で番が終わります' : '', [no(() => { ui.card = -1; ui.hint = null; renderAll(); }), { t: '取る', cls: 'go', fn: () => takeCard(ui.card) }]);
     return;
   }
-  if (second()) { bar('もう1枚', '表のSLは2枚目には取れません', [{ t: '山札から', cls: 'quiet', fn: () => tapCard(DECK) }]); return; }
+  if (second()) { bar('もう1枚取る', '', []); return; }
   if (ui.ask === 'tickets') {
-    bar('チケットを引く？', ui.hint ? hintText(ui.hint) : Math.min(3, v.tdeckN) + '枚引いて1枚以上残す。つなげないと減点', [{ t: 'やめる', cls: 'quiet', fn: () => { ui.ask = null; ui.hint = null; renderAll(); } }, { t: '引く', cls: 'go', fn: () => act({ t: 'tickets' }) }]);
+    bar('チケットを引く？', ui.hint ? hintText(ui.hint) : Math.min(3, v.tdeckN) + '枚から1枚以上残します', [no(() => { ui.ask = null; ui.hint = null; renderAll(); }), { t: '引く', cls: 'go', fn: () => act({ t: 'tickets' }) }]);
     return;
   }
-  const n = options().filter(sameTwin).length, canCards = v.deckN + v.discN > 0 || v.face.some((c) => c >= 0);
-  if (!n && !canCards && v.tdeckN <= 0) { bar('できることがない', 'カードもチケットもないのでパスします', [{ t: 'パスする', cls: 'go', fn: () => act({ t: 'pass' }) }]); return; }
-  bar('あなたの番', 'カードを取るか、右から選ぶ', [{ t: 'チケット', s: '山に' + v.tdeckN + '枚', cls: 'quiet', off: v.tdeckN <= 0, fn: () => { snd.play('tap'); ui.ask = 'tickets'; renderAll(); } }, { t: '線路を敷く', s: n ? n + '本から選ぶ' : 'まだ敷けません', off: !n, cls: n ? '' : 'quiet', fn: openOptions }]);
+  const n = options().length, canCards = v.deckN + v.discN > 0 || v.face.some((c) => c >= 0);
+  if (!n && !canCards && v.tdeckN <= 0) { bar('できることがない', '', [{ t: 'パスする', fn: () => act({ t: 'pass' }) }]); return; }
+  bar('あなたの番', '', [{ t: 'チケット', off: v.tdeckN <= 0, cls: 'quiet', fn: () => { snd.play('tap'); ui.ask = 'tickets'; renderAll(); } }, { t: '線路を敷く', off: !n, fn: openOptions }]);
 }
 /* the chosen line, in place of the tickets and the market: where, how much, how to pay */
 function renderPanel() {
@@ -268,16 +269,16 @@ function renderPanel() {
   const r = ui.sel, ci = claimInfo(r), R = ci.R, own = view.owner[r], mine = myTurn() && !view.step;
   let body = '';
   if (own >= 0) body = '<div class="pn-t"><b>' + esc(nameOf(own)) + '</b>の線路です</div>';
-  else if (ci.why) body = '<div class="pn-t no">' + { closed: '2〜3人のときは、2本ならんだ線路の片方しか使えません', both: '2本ならんだ線路を、同じ人が両方は取れません', trains: '列車が足りません（残り' + view.pl[view.me].trains + '両）' }[ci.why] + '</div>';
+  else if (ci.why) body = '<div class="pn-t no">' + { closed: '2〜3人のときは、ならんだ線路の片方しか使えません', both: 'ならんだ線路を、同じ人が両方は取れません', trains: '列車が足りません（残り' + view.pl[view.me].trains + '両）' }[ci.why] + '</div>';
   else if (!ci.pays.length) {
     const have = R.col === GRAY ? Math.max(...view.hand.slice(0, 8)) : view.hand[R.col], lack = R.len - have - view.hand[LOCO];
-    body = '<div class="pn-t">' + (R.col === GRAY ? '好きな1色のカードが' : chip(R.col) + ' が') + R.len + '枚いります。いま' + have + '枚' + (view.hand[LOCO] ? '＋SL' + view.hand[LOCO] + '枚' : '') + 'なので、<span class="no">あと' + lack + '枚</span></div>';
+    body = '<div class="pn-t">' + (R.col === GRAY ? '好きな1色' : chip(R.col)) + ' ' + R.len + '枚の線路。<span class="no">あと' + lack + '枚</span></div>';
   } else {
     const gain = P.claimGain(view, r), left = view.pl[view.me].trains - R.len;
-    const tip = ui.hint ? '<b>' + hintText(ui.hint) + '</b>' : gain.length ? '<span class="yes">' + gain.map((t) => '「' + tixName(t) + '」達成 ＋' + M.tickets[t].pts + '点').join('、') + '</span>' : mine ? '列車は残り' + left + '両になります' : 'あなたの番になったら敷けます';
-    body = (ci.pays.length > 1 ? '<div class="pays">' + ci.pays.map((p, i) => '<button class="pay' + (i === ui.pay ? ' on' : '') + '" data-i="' + i + '" aria-pressed="' + (i === ui.pay) + '">' + payHTML(p, R) + '</button>').join('') + '</div>' : '<div class="pn-t">はらうカード　' + payHTML(ci.pays[0], R) + '</div>') + '<div class="pn-t">' + tip + '</div>';
+    const tip = ui.hint ? '<b>' + hintText(ui.hint) + '</b>' : gain.length ? '<span class="yes">' + gain.map((t) => '「' + tixName(t) + '」達成 ＋' + M.tickets[t].pts + '点').join('、') + '</span>' : !mine ? 'あなたの番になったら敷けます' : left <= 8 ? '敷くと、列車は残り' + left + '両です' : '';
+    body = (ci.pays.length > 1 ? '<div class="pays">' + ci.pays.map((p, i) => '<button class="pay' + (i === ui.pay ? ' on' : '') + '" data-i="' + i + '" aria-pressed="' + (i === ui.pay) + '">' + payHTML(p, R) + '</button>').join('') + '</div>' : '<div class="pn-t">' + payHTML(ci.pays[0], R) + ' をはらいます</div>') + (tip ? '<div class="pn-t">' + tip + '</div>' : '');
   }
-  if (put(el, '<div class="pn-h"><h3>' + nb(R.a) + '<em>―</em>' + nb(R.b) + '</h3><span class="pn-pt">' + E.SCORE[R.len] + '<small>点</small></span><button class="pn-x" aria-label="閉じる">' + icon('x') + '</button></div><div class="cars" style="--bg:' + (R.col === GRAY ? '#b3b9bc' : COLORS[R.col].bg) + '">' + '<i></i>'.repeat(R.len) + '<span>' + (R.col === GRAY ? '好きな1色' : COLOR_NAME[R.col]) + ' ' + R.len + '枚</span></div>' + body)) {
+  if (put(el, '<div class="pn-h"><h3>' + nb(R.a) + '<em>―</em>' + nb(R.b) + '</h3><span class="pn-pt">' + E.SCORE[R.len] + '<small>点</small></span><button class="pn-x" aria-label="閉じる">' + icon('x') + '</button></div>' + body)) {
     el.querySelector('.pn-x').onclick = () => { snd.play('tap'); clearSel(); };
     el.querySelectorAll('.pay').forEach((b) => { b.onclick = () => { ui.pay = Number(b.dataset.i); snd.play('tap'); renderPanel(); renderHand(); }; });
   }
@@ -288,22 +289,24 @@ function renderMarks() {
   const over = view.phase === 'over', mine = myTurn() && !view.step;
   let can = mine ? options().map((o) => o.r) : [];
   if (mine && ui.color >= 0) can = can.filter((r) => { const R = M.routes[r]; return ui.color === LOCO ? E.payments(view.hand, R).some((p) => p.k > 0) : E.payments(view.hand, R).some((p) => p.c === ui.color); });
-  const lanes = over ? [] : planLanes(), goal = new Map(), focus = new Set(), rings = [];
-  if (!over && !ui.pick) view.tix.forEach((t) => { if (ui.tix >= 0 && ui.tix !== t) return; if (wayOf(t).done && ui.tix !== t) return; const T = M.tickets[t]; goal.set(T.a, t); goal.set(T.b, t); });
+  const lanes = over || ui.who >= 0 || ui.only ? [] : planLanes(), goal = new Map(), focus = new Set(), rings = [];
+  if (!over && !ui.pick && !(ui.who >= 0)) view.tix.forEach((t) => { if (ui.tix >= 0 && ui.tix !== t) return; const w = wayOf(t); if ((w.done || w.lost) && ui.tix !== t) return; const T = M.tickets[t]; goal.set(T.a, t); goal.set(T.b, t); });
   if (ui.pick) ui.pick.forEach((t) => { const T = M.tickets[t]; goal.set(T.a, t); goal.set(T.b, t); });
-  goal.forEach((t, c) => rings.push({ i: c, c: '#12c4dc' }));
+  goal.forEach((t, c) => rings.push({ i: c }));
   if (ui.sel >= 0) { focus.add(M.routes[ui.sel].a); focus.add(M.routes[ui.sel].b); }
   if (ui.city >= 0) focus.add(ui.city);
-  scene.setMarks({ can, plan: lanes, sel: ui.sel, rings, glow: ui.glow || (ui.tix >= 0 ? wayOf(ui.tix).own : []), glowColor: ui.glowC || '#ffd23e' });
-  const home = new Set(); view.pl[view.me].routes.forEach((r) => { home.add(M.routes[r].a); home.add(M.routes[r].b); });
-  scene.setHomeCities(home, seat(view.me).hex);
-  labels.set({ goal, focus });
+  // looking at something: the lines that belong to it stay, the rest of the map steps back
+  const trail = ui.glow || (ui.tix >= 0 ? wayOf(ui.tix).own : []), show = mine && (ui.lay || ui.color >= 0) && ui.sel < 0;
+  const only = over ? [] : ui.only ? ui.only : ui.sel >= 0 ? [ui.sel].concat(lanes) : show ? can : ui.glow ? (trail.length ? trail : null) : ui.tix >= 0 || (ui.pick && lanes.length) ? lanes : null;
+  scene.setMarks({ can, show, plan: show ? lanes.filter((r) => can.includes(r)) : lanes, sel: ui.sel, only, rings, glow: trail, glowColor: '#ffd45c' });
+  const way = new Set(); (over || ui.sel >= 0 ? [] : lanes).concat(over ? [] : trail).forEach((r) => { way.add(M.routes[r].a); way.add(M.routes[r].b); });
+  labels.set({ goal, focus, way });
 }
+function clearOfButtons() { const w = rect($('#window')); labels.avoid(['#btnMenu', '#btnView', '#btnStamp'].map((s) => $(s)).filter((b) => !b.hidden).map(rect).filter((r) => r.w).map((r) => ({ x0: r.x - w.x - 3, y0: r.y - w.y - 3, x1: r.x - w.x + r.w + 3, y1: r.y - w.y + r.h + 3 }))); }
 function renderButtons() {
-  const h = $('#btnHint'); h.hidden = !match || match.mode !== 'cpu'; h.disabled = !(myTurn() && !(view.step && view.step.k === 'tix')); h.classList.toggle('on', !!ui.hint);
-  $('#btnStamp').hidden = !match || match.mode === 'cpu';
+  const h = $('#btnHint'); h.hidden = !match || match.mode !== 'cpu' || ui.sel >= 0 || ui.card >= 0 || !!ui.ask; h.disabled = !(myTurn() && !(view.step && view.step.k === 'tix')); h.classList.toggle('on', !!ui.hint);
+  $('#btnStamp').hidden = !match || match.mode === 'cpu'; $('#btnMenu').hidden = !match; if (labels) clearOfButtons();
 }
-function renderLog() { const B = document.body.classList; if (!B.contains('wide')) return; const el = $('#log'); put(el, logHTML(B.contains('roomy') ? 40 : Math.max(0, Math.floor((el.clientHeight - 4) / 20)))); }
 const logHTML = (n) => log.slice(0, n).map((l) => '<div class="logline" style="--pc:' + (l.p >= 0 ? seat(l.p).hex : 'var(--edge)') + '"><i></i><span>' + l.h + '</span></div>').join('');
 
 /* ================================================================ taps */
@@ -333,10 +336,10 @@ function tapHand(c) {
 function tapTicket(t) {
   snd.unlock(); snd.play('tap'); ui.sel = -1; ui.hint = null; ui.city = -1;
   ui.tix = ui.tix === t ? -1 : t; renderAll();
-  if (ui.tix < 0) return;
-  const w = wayOf(t), pts = [t].flatMap(() => [M.tickets[t].a, M.tickets[t].b]).map((i) => [M.cities[i].x, M.cities[i].y]);
+  if (ui.tix < 0) { comeBack(); return; }
+  lend(); const w = wayOf(t), pts = [t].flatMap(() => [M.tickets[t].a, M.tickets[t].b]).map((i) => [M.cities[i].x, M.cities[i].y]);
   w.hops.forEach((h) => scene.routePoints(h.r).forEach((q) => pts.push(q)));
-  scene.focusPoints(pts, insetNow(), 2.2);
+  const cover = insetNow(); cover.bottom += 52; scene.focusPoints(pts, cover, 2);      // the note under the map must not hide a city
   const T = M.tickets[t];
   if (w.done) toast('<b>' + tixName(t) + '</b> 達成　＋' + T.pts + '点', 'good');
   else if (w.lost) toast('<b>' + tixName(t) + '</b> は、もうつなげません。最後に−' + T.pts + '点', 'bad');
@@ -344,7 +347,7 @@ function tapTicket(t) {
 }
 function onBoardTap(hit) {
   if (!view || !match) return; snd.unlock(); $('#stampPad').hidden = true;
-  if (!hit) { if (ui.sel >= 0 || ui.tix >= 0 || ui.color >= 0 || ui.city >= 0) { Object.assign(ui, { tix: -1, color: -1 }); clearSel(); } return; }
+  if (!hit) { if (ui.sel >= 0 || ui.tix >= 0 || ui.color >= 0 || ui.city >= 0) { if (ui.tix >= 0) comeBack(); Object.assign(ui, { tix: -1, color: -1 }); clearSel(); } return; }
   if (hit.kind === 'city') {
     snd.play('tap'); ui.sel = -1; ui.city = hit.i; renderAll();
     const c = M.cities[hit.i], tx = view.tix.filter((t) => (M.tickets[t].a === hit.i || M.tickets[t].b === hit.i) && !wayOf(t).done);
@@ -357,7 +360,7 @@ function onBoardTap(hit) {
 }
 function selectRoute(r, o = {}) {
   hideCoach(); snd.play('lift'); Object.assign(ui, { sel: r, pay: o.pay || 0, card: -1, ask: null, hint: o.hint || null, city: -1 }); renderAll();
-  scene.showRoute(r, insetNow());
+  lend(); scene.showRoute(r, insetNow());
 }
 function claim(r) {
   if (!myTurn() || view.step) return;
@@ -369,8 +372,7 @@ function claim(r) {
 function insetNow() {
   const w = rect($('#window')); let bottom = 0;
   [$('#panel'), $('#layer .sheet'), $('#finale')].forEach((el) => { if (!el || el.hidden) return; const r = rect(el); if (r.h && r.x < w.x + w.w - 8 && r.y < w.y + w.h) bottom = Math.max(bottom, w.y + w.h - r.y); });
-  const btn = $('#btnView'), b = btn && rect(btn);      // and the column of map buttons
-  return { bottom: Math.min(bottom, w.h * 0.8), right: b && b.w && b.x > w.x + w.w * 0.5 && b.x < w.x + w.w && b.y < w.y + w.h - bottom ? w.x + w.w - b.x : 0 };
+  return { bottom: Math.min(bottom, w.h * 0.8), right: 18 };
 }
 
 /* ================================================================ a hint: what a good player would do, and why */
@@ -441,33 +443,41 @@ function saveSolo() {
 function beginMatch(m, v) {
   if (match && match !== m) { match.alive = false; clearTimeout(match.awayTimer); }
   stopAttract(); match = m; queue.length = 0; presenting = false; ff = false; skip = false; setPace();
-  ui = freshUi(); m.busySay = 0;
+  ui = freshUi(); m.busySay = 0; [did, late].forEach((o) => Object.keys(o).forEach((k) => delete o[k]));
   closeLayer(); hideScreens(); hideCoach(); document.body.classList.remove('counting'); $('#finale').hidden = true; $('#moment').hidden = true; $('#bubbles').innerHTML = ''; $('#stampPad').hidden = true; $('#fly').innerHTML = ''; fx.clear();
   document.body.classList.add('ingame'); musicTab(false); snd.setMood('game'); stayAwake(true);
   view = v; flapText = ''; slots.forEach((s) => { s._away = false; });
   scene.setSeatColors(m.players.map((pl) => pl.color));
-  scene.pose({ free: false, lean: 0, orbit: 0 }); layout(); renderAll(); renderLog();
+  scene.pose({ free: false, lean: 0, orbit: 0 }); layout(); renderAll();
   scene.setView(v, { force: true }); layout();
-  if (v.phase === 'play') focusHome(false);
+  hand = null; if (v.phase === 'play') focusHome(false);
   if (m.mode === 'cpu' && v.phase === 'setup') setTimeout(() => { if (match === m) m.players.forEach((pl, p) => { if (pl.kind === 'cpu' && p === 1 + Math.floor(Math.random() * (m.players.length - 1))) say(p, lineOf(pl.nm, 'start')); }); }, 700);
   if (v.phase === 'setup') setTimeout(() => { if (match === m) maybeOpenTickets(); }, dur(350));
   afterIdle();
 }
 /* the view a player starts from: the part of the map their tickets lie in */
-function focusHome(animate) {
+const there = (to) => { const c = scene.cam2; return Math.hypot(c.tx - to.tx, c.tz - to.tz) < 0.3 && Math.abs(c.zoom - to.zoom) < 0.03; };
+function focusHome(animate, close) {
   if (!view) return Promise.resolve();
   const pts = []; view.tix.forEach((t) => { if (!wayOf(t).done) pts.push(M.tickets[t].a, M.tickets[t].b); });
-  if (scene.base < 1.15 || pts.length < 2) return scene.home(animate);
-  const xs = pts.map((i) => M.cities[i].x), mid = (Math.min(...xs) + Math.max(...xs)) / 2, B = M.BOX;
-  const to = scene.tidy({ zoom: scene.base, tx: mid, tz: (B.y0 + B.y1) / 2 });
-  if (animate) return scene.glide(to, 480);
+  if (view.phase === 'over' || scene.base < 1.15 || pts.length < 2) { const B = M.BOX; return animate && there({ zoom: scene.base, tx: (B.x0 + B.x1) / 2, tz: (B.y0 + B.y1) / 2 }) ? Promise.resolve() : scene.home(animate); }
+  // every goal stands in the window with room for its name; when they lie too far apart the view steps back a little
+  const B = M.BOX, ends = (k) => { const v = pts.map((i) => M.cities[i][k]); return [Math.min(...v), Math.max(...v)]; }, [x0, x1] = ends('x'), [z0, z1] = ends('y');
+  const q0 = scene.seen(scene.base), side = 24, top = 42, foot = 28, fit = Math.max(1, scene.base * Math.min(1, q0.x * 2 * q0.s / ((x1 - x0) * q0.s + 2 * side), q0.z * 2 * q0.s / ((z1 - z0) * q0.s + top + foot))), zoom = close && fit < 1.15 ? scene.base : fit;
+  const q = scene.seen(zoom), within = (v, lo, hi) => (lo > hi ? (lo + hi) / 2 : Math.max(lo, Math.min(hi, v)));
+  const to = scene.tidy({ zoom, tx: (x0 + x1) / 2, tz: within((B.y0 + B.y1) / 2, z1 + foot / q.s - q.z, z0 - top / q.s + q.z) });
+  // near a coast the view goes all the way to it, so the cities there keep room for their names
+  const west = scene.tidy({ ...to, tx: B.x0 }).tx, east = scene.tidy({ ...to, tx: B.x1 }).tx, holds = (tx) => x0 - tx > side / q.s - q.x && x1 - tx < q.x - side / q.s;
+  const sea = (x, dir) => { for (let d = 1; d > 0.05; d -= 0.25) if (holds(x + dir * d)) return x + dir * d; return x; };
+  if (to.tx - west < 3 && to.tx - west <= east - to.tx && holds(west)) to.tx = sea(west, -1); else if (east - to.tx < 3 && holds(east)) to.tx = sea(east, 1);
+  if (animate) return there(to) ? Promise.resolve() : scene.glide(to, 480);
   scene.cam2 = to; return Promise.resolve();
 }
 
 /* the local player acts */
 function act(a) {
   const m = match; if (!m || !view) return;
-  snd.unlock(); Object.assign(ui, { sel: -1, card: -1, ask: null, color: -1, hint: null, city: -1, pay: 0 }); hideCoach();
+  snd.unlock(); Object.assign(ui, { sel: -1, card: -1, ask: null, color: -1, hint: null, city: -1, pay: 0, pick: null, lines: null }); hideCoach();
   if (m.mode === 'guest') {
     m.waiting = true; renderAll(); m.link.send({ k: 'act', a, ply: view.ply }); clearTimeout(m.waitTo);
     m.waitTo = setTimeout(() => { if (match === m && m.waiting) { m.waiting = false; renderAll(); toast('部屋をつくった人からの返事がありません', 'bad'); } }, 9000);
@@ -493,7 +503,7 @@ function cpuChoose(v, level, style) {
   if (!workerFailed && typeof Worker !== 'undefined') {
     try {
       if (!worker) {
-        worker = new Worker('cpu-worker.js?v=20261230');
+        worker = new Worker('cpu-worker.js?v=20261231');
         worker.onmessage = (e) => { const r = workerWait.get(e.data.id); if (r) { workerWait.delete(e.data.id); r(e.data.a); } };
         worker.onerror = () => { workerFailed = true; workerWait.forEach((r) => r(undefined)); workerWait.clear(); };
       }
@@ -588,15 +598,21 @@ function fly(o) {
   if (!o.ticket) { const u0 = o.up0 === false ? 180 : 0, u1 = o.up1 === false ? 180 : 0; el.firstChild.animate([{ transform: `rotateY(${u0}deg)` }, { transform: `rotateY(${u1}deg)` }], { duration: d, easing: 'ease-in-out', fill: 'forwards' }); }
   return Promise.race([a.finished.catch(() => {}), sleep(d + 300)]).then(() => el.remove());
 }
-/* bubbles by a player's name plate: what they did (dark), what they say (white), stamps */
+/* what another player just did stands in their own plate for a moment, in place of the trains left: nothing lies on the map */
+const did = {};
+function showDid(p, html, ms = 2600) {
+  const hold = Math.max(900, ms / Math.min(2.2, pace())), d = did[p] = { html }; if (view) renderPlayers();
+  setTimeout(() => { if (did[p] !== d) return; delete did[p]; if (match && view) renderPlayers(); }, hold);
+}
+/* bubbles by a player's plate: what they say, stamps */
 function bubble(p, html, kind, ms = 2600) {
   const box = $('#bubbles'), w = rect($('#window')), wide = document.body.classList.contains('wide'), c = chipEl(p); if (!c) return;
   const key = p + kind; box.querySelectorAll('[data-k="' + key + '"]').forEach((e) => e.remove());
   const el = document.createElement('div'); el.className = 'bub ' + (kind || ''); el.dataset.k = key; el.dataset.p = p; el.style.setProperty('--pi', seat(p).ink); el.innerHTML = html; box.appendChild(el);
   const r = rect(c), b = rect(el), same = [...box.querySelectorAll('[data-p="' + p + '"]')].filter((x) => x !== el && !x.classList.contains('out')).reduce((s, x) => s + x.offsetHeight + 5, 0);
-  if (wide && r.x > w.x + w.w - 4 && document.body.classList.contains('roomy')) { el.style.right = '10px'; el.style.top = Math.max(6, r.cy - w.y - b.h / 2 + same) + 'px'; }
-  else if (wide) { el.style.right = '8px'; el.style.top = 7 + same + 'px'; }
-  else { el.style.left = Math.max(5, Math.min(w.w - b.w - 5, r.cx - w.x - b.w / 2)) + 'px'; el.style.top = 7 + same + 'px'; }
+  if (wide && r.x > w.x + w.w - 4 && document.body.classList.contains('roomy')) { const top = Math.max(6, r.cy - w.y - b.h / 2 + same); el.style.right = (top < 70 ? 68 : 10) + 'px'; el.style.top = top + 'px'; }
+  else if (wide) { el.style.right = '58px'; el.style.top = 7 + same + 'px'; }
+  else { el.style.left = Math.max(6, Math.min(w.w - b.w - 58, r.cx - w.x - b.w / 2)) + 'px'; el.style.top = 7 + same + 'px'; }
   // two people's bubbles never lie on top of each other: the older one leaves
   const me = rect(el); [...box.children].forEach((x) => { if (x === el || x.classList.contains('out')) return; const o = rect(x); if (o.x < me.x + me.w + 3 && o.x + o.w + 3 > me.x && o.y < me.y + me.h && o.y + o.h > me.y) gone(x); });
   setTimeout(() => gone(el), Math.max(700, ms / Math.min(2.2, pace())));
@@ -621,12 +637,12 @@ async function animate(e, v) {
       if (e.i !== DECK) { slots[e.i]._away = true; slots[e.i].classList.add('gone'); }
       snd.play('draw'); if (mine) snd.buzz(12);
       if (!mine) {
-        const m = match; if (m.drawn && m.drawn.p === e.p && m.drawn.turns === v.turns) m.drawn.l.push(e.i === DECK ? '山札' : chip(e.c)); else m.drawn = { p: e.p, turns: v.turns, l: [e.i === DECK ? '山札' : chip(e.c)] };
-        bubble(e.p, m.drawn.l.join(' ＋ ') + ' を取った', 'did', 3000);
+        const m = match; if (m.drawn && m.drawn.p === e.p && m.drawn.turns === v.turns) m.drawn.l.push(e.i === DECK ? DECKCHIP : chip(e.c)); else m.drawn = { p: e.p, turns: v.turns, l: [e.i === DECK ? DECKCHIP : chip(e.c)] };
+        showDid(e.p, m.drawn.l.join(''));
         addLog(e.p, '<b>' + esc(nameOf(e.p)) + '</b>が' + (e.i === DECK ? '山札から1枚' : chip(e.c) + 'を表から') + '取った'); if (e.c === LOCO && e.i !== DECK) sayOne(e.p, 'loco', 0.5);
       } else addLog(e.p, (known ? chip(e.c) : 'カード') + 'を' + (e.i === DECK ? '山札から' : '表から') + '取った');
       if (mine) {
-        const t = rect(hands[e.c]); await fly({ from, to: t, c: e.c, up0: e.i !== DECK, up1: true, d: e.i === DECK ? 560 : 430 });
+        const t = handRect(e.c); await fly({ from, to: t, c: e.c, up0: e.i !== DECK, up1: true, d: e.i === DECK ? 560 : 430 });
         handShown[e.c]++; renderHand(true); hands[e.c].classList.remove('bump'); void hands[e.c].offsetWidth; hands[e.c].classList.add('bump');
       } else await fly({ from, to: seatRect(e.p), c: known ? e.c : null, up0: e.i !== DECK, up1: e.i !== DECK, d: 460, fade: true, arc: 20 });
       break;
@@ -643,15 +659,15 @@ async function animate(e, v) {
     case 'claim': await animateClaim(e, v); break;
     case 'tdraw': {
       const n = e.ids ? e.ids.length : e.n; snd.play('ticket'); const from = rect($('#actions')), f = { x: from.x, y: from.y, w: 74, h: 34 };
-      if (!mine) { const b = rect(slots[5]); await Promise.all(Array.from({ length: n }, (x, i) => wait(i * 90).then(() => fly({ ticket: true, from: { x: b.x, y: b.y, w: 60, h: 28 }, to: { ...seatRect(e.p), h: 12 }, d: 420, fade: true })))); bubble(e.p, 'チケットを' + n + '枚引いた', 'did', 3000); addLog(e.p, '<b>' + esc(nameOf(e.p)) + '</b>が行き先チケットを' + n + '枚引いた'); }
+      if (!mine) { const b = rect(slots[5]); await Promise.all(Array.from({ length: n }, (x, i) => wait(i * 90).then(() => fly({ ticket: true, from: { x: b.x, y: b.y, w: 60, h: 28 }, to: { ...seatRect(e.p), h: 12 }, d: 420, fade: true })))); showDid(e.p, icon('ticket') + n + '枚引く'); addLog(e.p, '<b>' + esc(nameOf(e.p)) + '</b>が行き先チケットを' + n + '枚引いた'); }
       else { const t = rect($('#tickets')); await Promise.all(Array.from({ length: n }, (x, i) => wait(i * 90).then(() => fly({ ticket: true, from: f, to: { x: t.x + 14 + i * 40, y: t.y + 6, w: 110, h: 46 }, d: 400 })))); addLog(e.p, '行き先チケットを' + n + '枚引いた'); }
       break;
     }
     case 'tkeep': {
       const n = e.ids ? e.ids.length : e.n;
-      if (!mine) { if (v.phase !== 'setup') { bubble(e.p, 'チケットを' + n + '枚残した', 'did', 3000); sayOne(e.p, 'ticket', 0.6); } addLog(e.p, '<b>' + esc(nameOf(e.p)) + '</b>が' + n + '枚残した'); }
+      if (!mine) { if (v.phase !== 'setup') { showDid(e.p, icon('ticket') + n + '枚残す'); sayOne(e.p, 'ticket', 0.6); } addLog(e.p, '<b>' + esc(nameOf(e.p)) + '</b>が' + n + '枚残した'); }
       else { snd.play('punch'); addLog(e.p, e.ids.map(tixName).join('、') + ' を残した'); }
-      if (mine && v.phase === 'play') { view = E.reduceView(v, e); await focusHome(true); view = v; }
+      if (mine && v.phase === 'play') { hand = null; view = E.reduceView(v, e); await focusHome(true); view = v; }
       await wait(v.phase === 'setup' ? 60 : 220); break;
     }
     case 'start':
@@ -663,21 +679,21 @@ async function animate(e, v) {
       { const cs = match.players.map((pl, p) => p).filter((p) => match.players[p].kind === 'cpu'); if (cs.length) sayOne(cs[Math.floor(Math.random() * cs.length)], 'final', 1); } break;
     case 'turn':
       if (e.p === me) { match.drawn = null; setFF(false); snd.play('turn'); snd.buzz(match.mode === 'cpu' ? 18 : [30, 50, 30]); if (document.hidden) document.title = 'あなたの番です'; await comeBack(); } break;
-    case 'pass': bubble(e.p, 'パス', 'did'); addLog(e.p, '<b>' + esc(nameOf(e.p)) + '</b>はパス'); await wait(400); break;
+    case 'pass': showDid(e.p, 'パス'); addLog(e.p, '<b>' + esc(nameOf(e.p)) + '</b>はパス'); await wait(400); break;
   }
 }
-/* the camera follows other players' lines; on one's own turn it goes back to where one was looking */
-let look = null;
-async function comeBack() { if (!look) return; const to = look; look = null; const c = scene.cam2; if (Math.hypot(c.tx - to.tx, c.tz - to.tz) > 0.8 || Math.abs(c.zoom - to.zoom) > 0.1) await scene.glide(to, 380); }
+/* the camera follows what happens; on one's own turn it goes back. hand: null while the view rests on the tickets, true while
+   the map is where the player's fingers left it, a place while the game has moved the camera away from there */
+let hand = null;
+const lend = () => { if (hand === true) hand = scene.aim; };
+async function comeBack() { if (hand === true) return; if (!hand) { await focusHome(true); return; } const to = hand; hand = true; if (!there(to)) await scene.glide(to, 380); }
 async function animateClaim(e, v) {
   const R = M.routes[e.r], mine = e.p === v.me, m = match, own = v.pl[v.me].routes;
   const before = mine ? null : view.tix.filter((t) => { const w = wayOf(t); return !w.done && !w.lost; }).map((t) => ({ t, w: wayOf(t) }));
-  if (!mine && !look) look = scene.aim;
-  if (mine) look = null;
+  if (mine) hand = null; else lend();
   const starts = e.cards.map((c) => (mine ? rect(hands[c]) : seatRect(e.p)));
   await scene.showRoute(e.r, insetNow());
   const p0 = pagePoint(scene.screenOfRoute(e.r)), to = { x: p0[0] - 12, y: p0[1] - 16, w: 24, h: 32 };
-  if (!mine) bubble(e.p, routeName(e.r) + '<span class="pt">+' + e.pts + '</span>', 'did', 3400);
   await Promise.all(e.cards.map((c, i) => wait(i * 55).then(() => { if (mine) { handShown[c]--; renderHand(true); } snd.play('flip'); return fly({ from: starts[i], to, c, d: 330, fade: true, arc: mine ? 60 : 20 }); })));
   let lastChug = 0;
   await scene.runTrain(e.r, e.p, (k) => { const n = performance.now(); if (n - lastChug > dur(105) && k < 0.96) { lastChug = n; snd.play('chug'); } if (k === 1) snd.play('clack'); });
@@ -691,7 +707,7 @@ async function animateClaim(e, v) {
     // was that on my way?
     const v2 = E.reduceView(v, e); let worst = null;
     before.forEach(({ t, w }) => { if (!w.lay.some((r) => r === e.r || M.routes[r].twin === e.r)) return; const w2 = P.ticket(v2, t), d = w2.lost ? 99 : w2.trains - w.trains; if (d > 0 && (!worst || d > worst.d)) worst = { t, d, lost: w2.lost }; });
-    if (worst) { snd.play('fail'); snd.buzz([60, 40, 60]); toast(worst.lost ? '道がふさがれて、<b class="nb">' + tixName(worst.t) + '</b><span class="nb">はもうつなげません</span>' : '<b class="nb">' + tixName(worst.t) + '</b><span class="nb">の近道を取られました。</span><span class="nb">回り道で＋' + worst.d + '両</span>', 'bad', 4200); await wait(500); }
+    if (worst) { snd.play('fail'); snd.buzz([60, 40, 60]); if (worst.lost) toast('道がふさがれて、<b class="nb">' + tixName(worst.t) + '</b><span class="nb">はもうつなげません</span>', 'bad', 4200); else { view = v2; tellLate(worst.t, worst.d); view = v; } await wait(500); }
     return;
   }
   // tickets this line has finished
@@ -706,15 +722,15 @@ async function animateClaim(e, v) {
 /* a finished ticket: the train rides it from end to end, then the ticket is punched */
 async function ticketDone(t, routes) {
   const T = M.tickets[t], hops = P.ownWay(routes, T.a, T.b), lit = [];
-  ui.glow = []; ui.glowC = '#ffd23e'; renderMarks();
+  Object.assign(ui, { glow: [], pick: [t], only: hops.map((h) => h.r) }); renderMarks();
   const pts = hops.flatMap((h) => scene.routePoints(h.r)); const box = $('#moment'), w = rect($('#window')); box.style.top = Math.max(8, w.y + w.h - 150) + 'px';
   await scene.focusPoints(pts, { bottom: 150 }, 2.4, 420); snd.play('toot');
   box.innerHTML = '<div class="mo-t"><div class="mo-c">' + city(T.a) + '<br><em>→</em>' + city(T.b) + '</div><div class="mo-p">' + T.pts + '</div></div>'; box.hidden = false;
   let chug = 0; const iv = setInterval(() => { if (chug++ < 40) snd.play('chug'); }, dur(120));
   await scene.ride(hops, view.me, { onLeg: (i) => { lit.push(hops[i].r); ui.glow = lit.slice(); renderMarks(); } }); clearInterval(iv);
-  const card = box.firstChild; if (card) { snd.play('punch'); await wait(160); card.insertAdjacentHTML('beforeend', '<div class="mo-s">達成</div>'); snd.play('stamp'); snd.buzz([25, 40, 60]); renderTickets(); const r = rect(card); fx.burst(r.x + r.w - 90, r.cy, ['#fbf6e6', '#ffd23e', seat(view.me).hex, '#12c4dc'], 34, { v: 330 }); }
+  const card = box.firstChild; if (card) { snd.play('punch'); await wait(160); card.insertAdjacentHTML('beforeend', '<div class="mo-s">達成</div>'); snd.play('stamp'); snd.buzz([25, 40, 60]); renderTickets(); const r = rect(card); fx.burst(r.x + r.w - 90, r.cy, ['#ffffff', '#ffd23e', seat(view.me).hex, '#0a8fb0'], 34, { v: 330 }); }
   snd.play('done'); await wait(1250); if (card) card.classList.add('out'); await wait(240);
-  box.hidden = true; box.innerHTML = ''; ui.glow = null; renderMarks();
+  box.hidden = true; box.innerHTML = ''; Object.assign(ui, { glow: null, pick: null, only: null }); renderMarks();
 }
 async function moment(html, ms) { const box = $('#moment'), w = rect($('#window')); box.style.top = w.y + w.h * 0.36 + 'px'; box.innerHTML = html; box.hidden = false; await wait(ms); box.hidden = true; box.innerHTML = ''; }
 
@@ -731,13 +747,13 @@ function openChoose() {
   }).join(''), '<span class="sum"></span><button class="btn main" id="tkOk"></button>', { b: 'tl', noX: view.phase !== 'setup' && false }), { peek: true, onClose: () => { ui.pick = null; ui.lines = null; if (view) renderAll(); } });
   const foot = () => {
     const left = min - pick.size, ok = l.querySelector('#tkOk'), T = pick.size || view.tix.length ? P.together(view, [...pick]) : null, have = view.pl[view.me].trains;
-    l.querySelector('.sum').innerHTML = pick.size ? '<span>つなぐのに<br>いる列車</span><b>' + T.trains + '</b><span>／' + have + '両' + (T.trains > have * 0.9 ? '<br><span style="color:#b5322c">かなり大変</span>' : '') + '</span>' : '<span>タップすると<br>地図に近道が出ます</span>';
+    l.querySelector('.sum').innerHTML = pick.size ? '<span>列車</span><b' + (T.trains > have * 0.9 ? ' class="ng"' : '') + '>' + T.trains + '</b><span>／' + have + '両</span>' : '<span class="nb">タップすると</span> <span class="nb">地図に近道が出ます</span>';
     ok.disabled = left > 0; ok.textContent = left > 0 ? 'あと' + left + '枚' : 'この' + pick.size + '枚にする';
     l.querySelectorAll('.bt').forEach((b) => { const t = Number(b.dataset.t); b.setAttribute('aria-pressed', String(pick.has(t))); b.classList.toggle('look', lookAt === t && !pick.has(t)); });
   };
   l.querySelectorAll('.bt').forEach((b) => { b.onclick = () => {
     const t = Number(b.dataset.t); if (pick.has(t)) { pick.delete(t); snd.play('tap'); } else { pick.add(t); snd.play('ticket'); } lookAt = t; show(); foot();
-    const w = info.get(t), pts = [M.tickets[t].a, M.tickets[t].b].map((i) => [M.cities[i].x, M.cities[i].y]); w.hops.forEach((h) => scene.routePoints(h.r).forEach((q) => pts.push(q))); scene.focusPoints(pts, insetNow(), 1.5);
+    const see = pick.size ? [...pick] : [t], pts = see.flatMap((x) => [M.tickets[x].a, M.tickets[x].b]).map((i) => [M.cities[i].x, M.cities[i].y]); see.forEach((x) => info.get(x).hops.forEach((h) => scene.routePoints(h.r).forEach((q) => pts.push(q)))); scene.focusPoints(pts, insetNow(), 1.4);
   }; });
   l.querySelector('#tkOk').onclick = () => { if (pick.size < min || match !== m) return; const keep = offer.filter((t) => pick.has(t)); layerClose = null; closeLayer(); ui.pick = null; ui.lines = null; act({ t: 'keep', keep }); };
   show(); foot();
@@ -745,20 +761,23 @@ function openChoose() {
 }
 function openMyTickets() {
   if (!view) return; const list = view.tix.map((t) => ({ t, w: wayOf(t) })); let plus = 0, minus = 0; list.forEach(({ t, w }) => { if (w.done) plus += M.tickets[t].pts; else minus += M.tickets[t].pts; });
-  const l = openLayer(sheet('あなたの行き先チケット', list.length ? list.map(({ t, w }) => { const T = M.tickets[t]; return '<button class="bt' + (w.done ? ' done' : w.lost ? ' lost' : '') + '" data-t="' + t + '"><span class="hole">' + (w.done ? '' : '') + '</span><span><span class="c">' + nb(T.a) + '<em>→</em>' + nb(T.b) + '</span><br><span class="i">' + (w.done ? '<span class="ok">達成</span>' : w.lost ? '<span class="ng">もうつなげません</span>' : 'あと' + w.lay.map(routeName).join('、')) + '</span></span><span class="p">' + (w.done ? '+' : '') + T.pts + '</span></button>'; }).join('') : '<p class="note">まだありません。</p>', '<span class="note">達成 <b>＋' + plus + '点</b>' + (minus ? '　残りを落とすと <b>−' + minus + '点</b>' : '') + '</span><button class="btn plain" data-close>とじる</button>', { b: 'tl' }), { peek: true });
+  const rank = (x) => (x.w.done ? 1 : x.w.lost ? 2 : 0); list.sort((a, b) => rank(a) - rank(b));
+  const l = openLayer(sheet('あなたの行き先チケット', list.length ? list.map(({ t, w }) => { const T = M.tickets[t]; return '<button class="bt no' + (w.done ? ' done' : w.lost ? ' lost' : '') + '" data-t="' + t + '"><span><span class="c">' + nb(T.a) + '<em>→</em>' + nb(T.b) + '</span><br><span class="i">' + (w.done ? '<span class="ok">達成</span>' : w.lost ? '<span class="ng">もうつなげません</span>' : 'あと' + w.lay.length + '本・' + w.trains + '両') + '</span></span><span class="p">' + (w.done ? '＋' : '') + T.pts + '</span></button>'; }).join('') : '<p class="note">まだありません。</p>', '<span class="note">達成 <b>＋' + plus + '点</b>' + (minus ? '　残りを落とすと <b>−' + minus + '点</b>' : '') + '</span>', { b: 'tl' }), { peek: true });
   l.querySelectorAll('.bt').forEach((b) => { b.onclick = () => { closeLayer(); const t = Number(b.dataset.t); ui.tix = -1; tapTicket(t); }; });
 }
-/* every line that can be laid now, the useful ones first: no need to hit a thin line on a small map */
+/* the lines that can be laid now: the ones that help first, the rest on request. While it is open the map shows them too */
 const sameTwin = (o, i, all) => { const R = M.routes[o.r]; return !(R.twin >= 0 && M.routes[R.twin].col === R.col && all.some((x, j) => j < i && x.r === R.twin)); };
 function openOptions() {
-  const list = options().filter(sameTwin); if (!list.length || !myTurn() || view.step) return; snd.play('tap'); hideCoach(); Object.assign(ui, { card: -1, ask: null, hint: null });
+  const list = options().filter(sameTwin); if (!list.length || !myTurn() || view.step) return; snd.play('tap'); hideCoach(); Object.assign(ui, { card: -1, ask: null, hint: null, color: -1, tix: -1 });
   const row = (o) => {
     const R = M.routes[o.r], pay = claimInfo(o.r).pays[0];
-    return '<button class="op" data-r="' + o.r + '"><span class="c">' + nb(R.a) + '<em>―</em>' + nb(R.b) + (o.gain.length ? '<span class="t d">チケット達成</span>' : '') + '</span><span class="cars" style="--bg:' + (R.col === GRAY ? '#b3b9bc' : COLORS[R.col].bg) + '">' + '<i></i>'.repeat(R.len) + (pay ? payHTML(pay, R) : '') + '</span><span class="p">' + o.pts + '</span></button>';
+    return '<button class="op" data-r="' + o.r + '"><span class="c">' + nb(R.a) + '<em>―</em>' + nb(R.b) + (o.gain.length ? '<span class="t">達成</span>' : '') + '</span><span class="k">' + (pay ? payHTML(pay, R) : '') + '</span><span class="p">' + o.pts + '<small>点</small></span></button>';
   };
-  const good = list.filter((o) => o.gain.length || o.plan), rest = list.filter((o) => !(o.gain.length || o.plan));
-  const l = openLayer(sheet('敷ける線路（' + list.length + '本）', '<div class="ol">' + (good.length ? '<h4>チケットに近づく線路</h4>' + good.map(row).join('') : '') + (rest.length ? (good.length ? '<h4>そのほか（点の高い順）</h4>' : '') + rest.map(row).join('') : '') + '</div>', null, { max: '56%' }), { peek: true });
-  l.querySelectorAll('.op').forEach((b) => { b.onclick = () => { closeLayer(); selectRoute(Number(b.dataset.r)); }; });
+  const good = list.filter((o) => o.gain.length || o.plan), first = good.length ? good : list.slice(0, 4), rest = list.filter((o) => !first.includes(o));
+  const l = openLayer(sheet(good.length ? 'チケットに近づく線路' : '敷ける線路', '<div class="ol">' + first.map(row).join('') + (rest.length ? '<button class="btn" id="opAll">ほかの線路も見る（' + rest.length + '本）</button>' : '') + '</div>', null, { max: '56%' }), { peek: true, onClose: () => { ui.lay = false; if (view) renderAll(); } });
+  const wire = () => l.querySelectorAll('.op').forEach((b) => { b.onclick = () => { closeLayer(); selectRoute(Number(b.dataset.r)); }; }); wire();
+  const all = l.querySelector('#opAll'); if (all) all.onclick = () => { snd.play('tap'); all.outerHTML = '<h4>ほかの線路（点の高い順）</h4>' + rest.map(row).join(''); wire(); };
+  ui.lay = true; renderAll();
 }
 
 /* ================================================================ the last count */
@@ -769,46 +788,48 @@ async function runFinale(again) {
   if (!again) { snd.play('whistle'); await moment('<div class="mo-b">終点です<small>' + (res.why === 'stuck' ? '全員がパスしたので、ここで終わります' : '行き先チケットを開いて計算します') + '</small></div>', 1500); if (!live()) return; }
   const box = $('#finale'), top = Math.max(...res.rows.map((r) => r.route + r.plus + r.bonus), 1), pct = (n) => (n / top * 100).toFixed(1) + '%';
   const rowsOrder = again ? res.order : seatOrder();
-  box.innerHTML = '<div class="fi-h"><h3>最後の計算</h3><button class="btn" id="fiX">' + (again ? '地図を見る' : '先へ') + '</button></div><div class="fi-b">' + rowsOrder.map((p) => '<div class="fr" data-p="' + p + '" style="--pc:' + seat(p).hex + '">' + faceSVG(faceOf(p)) + '<div class="nm">' + esc(nameOf(p)) + '</div><div class="tot">0</div><div class="bar"><i class="r"></i><i class="t"></i><i class="l"></i></div><div class="ts"></div></div>').join('') + '</div>';
+  box.innerHTML = '<div class="fi-h"><h3>最後の計算</h3><button class="btn" id="fiX">' + (again ? '地図を見る' : '先へ') + '</button></div><div class="fi-b">' + rowsOrder.map((p) => '<button class="fr" data-p="' + p + '" style="--pc:' + seat(p).hex + '">' + faceSVG(faceOf(p)) + '<span class="nm">' + esc(nameOf(p)) + '</span><span class="tot">0</span><span class="bar"><i class="r"></i><i class="t"></i><i class="l"></i></span><span class="now-l">　</span><span class="ts"></span></button>').join('') + '</div>';
   box.hidden = false; const row = (p) => box.querySelector('.fr[data-p="' + p + '"]'), tot = {}, set = (p, n) => { tot[p] = n; row(p).querySelector('.tot').textContent = n; };
+  // one line under each name says what is being counted; at the end it sums up, and a tap opens the tickets
+  const line = (p, h) => { row(p).querySelector('.now-l').innerHTML = h; }, sums = (r, lng) => '<span>線路 <b>' + r.route + '</b></span><span>チケット <b>＋' + r.plus + (r.minus ? ' −' + r.minus : '') + '</b></span>' + (lng && r.bonus ? '<span class="ln">最長 <b>＋10</b></span>' : '');
   $('#fiX').onclick = () => { if (again || box._done) { closeFinale(); return; } skip = true; setPace(); };
   if (again) { skip = true; setPace(); }
   document.body.classList.add('counting'); renderAll(); const fit = () => scene.overview(insetNow()); fit(); await wait(300); if (!live()) return;
   // the points already on the board
-  res.rows.forEach((r) => { row(r.p).querySelector('.r').style.width = pct(r.route); });
+  res.rows.forEach((r) => { row(r.p).querySelector('.r').style.width = pct(r.route); line(r.p, '<span>線路 <b>' + r.route + '</b></span>'); });
   const maxR = Math.max(...res.rows.map((r) => r.route)); for (let k = 1; k <= 12; k++) { res.rows.forEach((r) => set(r.p, Math.round(r.route * k / 12))); if (!again) snd.play('count', k); await wait(45); } if (!live()) return;
   void maxR; await wait(350);
   // everybody's tickets, turned over one by one
   for (const p of res.order.slice().reverse()) {
-    const r = res.rows[p], el = row(p); el.classList.add('now'); el.scrollIntoView({ block: 'nearest' }); let plus = 0, hgt = box.offsetHeight;
+    const r = res.rows[p], el = row(p); el.classList.add('now'); el.scrollIntoView({ block: 'nearest' }); let plus = 0;
     for (const t of r.tix.slice().sort((a, b) => (a.done === b.done ? a.pts - b.pts : a.done ? 1 : -1))) {
-      const T = M.tickets[t.id]; el.querySelector('.ts').insertAdjacentHTML('beforeend', '<span class="' + (t.done ? 'ok' : 'ng') + '">' + city(T.a) + '→' + city(T.b) + ' ' + (t.done ? '＋' : '−') + t.pts + '</span>');
-      if (t.done) { plus += t.pts; el.querySelector('.t').style.width = pct(plus); ui.glow = P.ownWay(view.pl[p].routes, T.a, T.b).map((h) => h.r); ui.glowC = '#ffd23e'; } else { ui.glow = []; }
-      ui.pick = [t.id]; if (!skip) renderMarks(); set(p, tot[p] + (t.done ? t.pts : -t.pts)); if (!skip) snd.play(t.done ? 'score' : 'fail'); if (box.offsetHeight !== hgt) { hgt = box.offsetHeight; if (!skip) fit(); } await wait(t.done ? 620 : 780); if (!live()) return;
+      const T = M.tickets[t.id], one = '<span class="' + (t.done ? 'ok' : 'ng') + '">' + city(T.a) + '→' + city(T.b) + ' <b>' + (t.done ? '＋' : '−') + t.pts + '</b></span>'; el.querySelector('.ts').insertAdjacentHTML('beforeend', one); line(p, one);
+      if (t.done) { plus += t.pts; el.querySelector('.t').style.width = pct(plus); ui.glow = P.ownWay(view.pl[p].routes, T.a, T.b).map((h) => h.r); } else { ui.glow = []; }
+      ui.pick = [t.id]; if (!skip) renderMarks(); set(p, tot[p] + (t.done ? t.pts : -t.pts)); if (!skip) snd.play(t.done ? 'score' : 'fail'); await wait(t.done ? 620 : 780); if (!live()) return;
     }
-    el.classList.remove('now'); ui.pick = null;
+    el.classList.remove('now'); ui.pick = null; line(p, sums(r));
   }
   // the longest line
   const best = res.rows.filter((r) => r.bonus); ui.pick = null;
   for (const r of best) {
     const el = row(r.p); el.classList.add('now'); el.scrollIntoView({ block: 'nearest' }); const hops = P.trailHops(r.path), lit = []; let n = 0; ui.glow = []; renderMarks();
-    el.querySelector('.ts').insertAdjacentHTML('beforeend', '<span class="ln">一筆書き <b class="cnt">0</b>両</span>'); const cnt = [...el.querySelectorAll('.cnt')].pop();
+    line(r.p, '<span class="ln">一筆書き <b class="cnt">0</b>両</span>'); const cnt = el.querySelector('.cnt');
     if (skip) { n = r.longest; ui.glow = r.path.slice(); renderMarks(); } else await scene.ride(hops, r.p, { dur: Math.min(3600, 900 + r.longest * 70), onLeg: (i) => { lit.push(hops[i].r); n += M.routes[hops[i].r].len; cnt.textContent = n; ui.glow = lit.slice(); renderMarks(); snd.play('count', n); } });
-    if (!live()) return; cnt.parentNode.innerHTML = '一筆書き最長 ' + r.longest + '両 ＋10'; el.querySelector('.l').style.width = pct(10); set(r.p, tot[r.p] + 10); if (!again) snd.play('big'); await wait(700); el.classList.remove('now'); if (!live()) return;
+    if (!live()) return; cnt.parentNode.innerHTML = '一筆書き最長 <b>' + r.longest + '</b>両 <b>＋10</b>'; el.querySelector('.l').style.width = pct(10); set(r.p, tot[r.p] + 10); if (!again) snd.play('big'); await wait(700); el.classList.remove('now'); if (!live()) return;
   }
-  res.rows.filter((r) => !r.bonus).forEach((r) => row(r.p).querySelector('.ts').insertAdjacentHTML('beforeend', '<span>一筆書き ' + r.longest + '両</span>'));
+  res.rows.forEach((r) => { const el = row(r.p); line(r.p, sums(r, true)); el.querySelector('.ts').insertAdjacentHTML('beforeend', '<span>一筆書き ' + r.longest + '両 <b>' + (r.bonus ? '＋10' : '') + '</b></span>'); el.setAttribute('aria-expanded', 'false'); el.onclick = () => { if (!box._done) return; snd.play('tap'); el.setAttribute('aria-expanded', String(el.classList.toggle('open'))); }; });
   // places
   const list = box.querySelector('.fi-b'), pos = {}; res.order.forEach((p) => { pos[p] = row(p).offsetTop; }); res.order.forEach((p) => { const el = row(p); list.appendChild(el); set(p, res.rows[p].total); el.insertAdjacentHTML('beforeend', '<span class="rk">' + res.rows[p].rank + '</span>'); if (res.rows[p].rank === 1) el.classList.add('win'); });
   if (!skip && !RM) res.order.forEach((p) => { const el = row(p), dy = pos[p] - el.offsetTop; if (dy) el.animate([{ transform: 'translateY(' + dy + 'px)' }, { transform: 'none' }], { duration: 420, easing: 'cubic-bezier(.3,0,.2,1)' }); });
   list.scrollTop = 0; skip = false; setPace(); box._done = true; document.body.classList.remove('counting'); setTimeout(() => { if (live()) fit(); }, 60); $('#fiX').textContent = '地図を見る';
   const win = res.winners.includes(view.me), w = res.winners.map(nameOf).join('と'); box.querySelector('h3').innerHTML = win ? (res.winners.length > 1 ? '引き分けで1位' : 'あなたの勝ち！') : esc(w) + 'の勝ち';
-  if (!again) { snd.play(win ? 'win' : 'lose'); if (win) { snd.buzz([40, 50, 40, 50, 90]); fx.confetti([seat(view.me).hex, '#ffd23e', '#12c4dc', '#fbf6e6', '#e0559f'], 150); } }
-  m.players.forEach((pl, p) => { if (pl.kind === 'cpu') { const t = lineOf(pl.nm, res.winners.includes(p) ? 'win' : 'lose'); if (t && prefs.talk) row(p).querySelector('.nm').insertAdjacentHTML('beforeend', '<span class="say">　「' + esc(t) + '」</span>'); } });
+  if (!again) { snd.play(win ? 'win' : 'lose'); if (win) { snd.buzz([40, 50, 40, 50, 90]); fx.confetti([seat(view.me).hex, '#ffd23e', '#0a8fb0', '#ffffff', '#e0559f'], 70); } }
+  { const p = res.order.find((q) => m.players[q].kind === 'cpu'), t = p >= 0 && prefs.talk ? lineOf(m.players[p].nm, res.winners.includes(p) ? 'win' : 'lose') : ''; if (t) list.insertAdjacentHTML('afterbegin', '<p class="fi-say">' + esc(nameOf(p)) + '「' + esc(t) + '」</p>'); }
   if (res.order.some((p, i) => i && res.rows[res.order[i - 1]].total === res.rows[p].total)) list.insertAdjacentHTML('beforeend', '<p class="note">同点のときは、達成したチケットの多い人、次に最長の人が上です。</p>');
   if (!m.news) m.news = REC.addGame(view, { level: m.level || 0, cpu: m.mode === 'cpu', online: m.mode !== 'cpu', short: (view.len || 45) < 45 });
-  const nw = m.news, bits = []; if (nw.best) bits.push('<div><b>自己最高点</b>　' + res.rows[view.me].total + '点</div>'); if (nw.bestLen) bits.push('<div><b>一筆書きの自己最長</b>　' + res.rows[view.me].longest + '両</div>'); nw.medals.forEach((d) => bits.push('<div><b>勲章「' + d.t + '」</b>　' + d.d + '</div>'));
-  if (nw.stamps.length) bits.push('<div><b>はじめて訪れた駅</b>　' + nw.stamps.length + '駅</div><div class="pms">' + nw.stamps.slice(0, 10).map((c) => postmark(city(c), M.cities[c].en, true, 1)).join('') + '</div>');
-  if (bits.length) list.insertAdjacentHTML('beforeend', '<div class="fi-n">' + bits.join('') + '</div>');
+  // what is new in the travel log, in one line; the log itself opens on a tap
+  const nw = m.news, bits = []; if (nw.best) bits.push('自己最高点'); if (nw.bestLen) bits.push('自己最長 <b>' + res.rows[view.me].longest + '</b>両'); if (nw.medals.length) bits.push('新しい勲章 <b>' + nw.medals.length + '</b>'); if (nw.stamps.length) bits.push('はじめての駅 <b>' + nw.stamps.length + '</b>');
+  if (bits.length) { list.insertAdjacentHTML('beforeend', '<button class="fi-n"><span>' + bits.join('</span><span>') + '</span></button>'); list.querySelector('.fi-n').onclick = () => { snd.play('tap'); openRecords(); }; }
   if (m.series && m.series.games > 1) list.insertAdjacentHTML('beforeend', '<p class="note">通算' + m.series.games + '回　' + m.players.map((pl, p) => esc(nameOf(p)) + ' ' + Math.round(m.series.wins[p] * 10) / 10 + '勝').join('　') + '</p>');
   const can = m.mode === 'cpu' || m.mode === 'host';
   box.insertAdjacentHTML('beforeend', '<div class="fi-f"><button class="btn" id="fiTitle">タイトルへ</button><button class="btn" id="fiShare">結果を送る</button>' + (can ? '<button class="btn main" id="fiAgain">もう一度</button>' : '') + '</div>');
@@ -843,19 +864,24 @@ function openMenu() {
 }
 function openPlayer(p) {
   if (!view || !match) return; snd.play('tap'); const Q = view.pl[p], pl = match.players[p] || {}, L = longest(p), c = castBy(pl.nm), tops = Math.max(...view.pl.map((q, i) => longest(i).len));
-  Object.assign(ui, { sel: -1, tix: -1, glow: L.path.slice(), glowC: '#ffd23e' }); renderMarks();
-  openLayer(sheet(esc(nameOf(p)), '<div class="pcard" style="--pc:' + seat(p).hex + '">' + faceSVG(faceOf(p)) + '<div><b>' + Q.pts + '点</b><span>' + (pl.kind === 'cpu' ? 'CPU（' + LEVEL_NAME[pl.cpu || 2] + '）' + (c ? '　' + c.trait : '') : p === view.me ? 'あなた' : '友達') + '</span></div></div><div class="nums"><div><b>' + Q.trains + '</b>残り列車</div><div><b>' + Q.cards + '</b>カード</div><div><b>' + Q.tixN + '</b>チケット</div><div><b>' + L.len + '</b>一筆書き</div></div><p class="note">地図で光っているのが、同じ線路を2度通らずに行ける一番長い道です。終わったときに一番長い人へ<b>＋10点</b>（同じ長さなら全員）。' + (L.len && L.len === tops ? '<b>いまの1位です。</b>' : '') + '</p>' + (log.some((l) => l.p === p) ? '<div>' + log.filter((l) => l.p === p).slice(0, 5).map((l) => '<div class="logline" style="--pc:' + seat(p).hex + '"><i></i><span>' + l.h + '</span></div>').join('') + '</div>' : ''), null, { max: '58%' }), { peek: true, onClose: () => { ui.glow = null; if (view) renderAll(); } });
-  if (L.path.length) scene.focusPoints(L.path.flatMap((r) => scene.routePoints(r)), insetNow(), 1.6);
+  Object.assign(ui, { sel: -1, tix: -1, glow: L.path.slice(), who: p }); renderMarks();
+  openLayer(sheet(esc(nameOf(p)), '<div class="pcard" style="--pc:' + seat(p).hex + '">' + faceSVG(faceOf(p)) + '<div><b>' + Q.pts + '点</b><span>' + (pl.kind === 'cpu' ? 'CPU（' + LEVEL_NAME[pl.cpu || 2] + '）' + (c ? '　' + c.trait : '') : p === view.me ? 'あなた' : '友達') + '</span></div></div><div class="nums"><div><b>' + Q.trains + '</b>残り列車</div><div><b>' + Q.cards + '</b>カード</div><div><b>' + Q.tixN + '</b>チケット</div><div><b>' + L.len + '</b>一筆書き</div></div><p class="note">地図で光っているのが、同じ線路を2度通らずに行ける一番長い道です。終わったときに一番長い人へ<b>＋10点</b>（同じ長さなら全員）。' + (L.len && L.len === tops ? '<b>いまの1位です。</b>' : '') + '</p>' + (log.some((l) => l.p === p) ? '<div>' + log.filter((l) => l.p === p).slice(0, 5).map((l) => '<div class="logline" style="--pc:' + seat(p).hex + '"><i></i><span>' + l.h + '</span></div>').join('') + '</div>' : ''), null, { max: '58%' }), { peek: true, onClose: () => { ui.glow = null; ui.who = -1; if (view) { renderAll(); comeBack(); } } });
+  lend(); if (L.path.length) scene.focusPoints(L.path.flatMap((r) => scene.routePoints(r)), insetNow(), 1.6);
 }
 function openSettings() {
-  const seg = (id, opts, cur) => '<div class="seg" id="' + id + '">' + opts.map(([v, t]) => '<button data-v="' + v + '" aria-pressed="' + (String(v) === String(cur)) + '">' + t + '</button>').join('') + '</div>';
-  const yn = [[1, 'あり'], [0, 'なし']], f = (t, s, note) => '<div class="field"><span>' + t + '</span>' + s + (note ? '<small>' + note + '</small>' : '') + '</div>';
-  const l = openLayer(sheet('設定', f('動きの速さ', seg('sSpeed', [[0.7, 'ゆっくり'], [1, 'ふつう'], [1.7, 'はやい']], prefs.speed)) + f('道案内', seg('sGuide', [[2, 'いつも'], [1, '選んだときだけ'], [0, 'なし']], prefs.guide), 'チケットをつなぐ近道を、地図に水色で出します。') +
-    f('カードの取り方', seg('sTap', [[0, '2回タップ'], [1, '1回タップ']], prefs.oneTap ? 1 : 0), '1回タップにすると、触ったカードをすぐ取ります。') + f('CPUのおしゃべり', seg('sTalk', yn, prefs.talk ? 1 : 0)) + f('文字の大きさ', seg('sBig', [[0, 'ふつう'], [1, '大きい']], prefs.big ? 1 : 0)) +
-    f('効果音', seg('sSound', yn, prefs.sound ? 1 : 0)) + f('BGM', seg('sBgm', yn, prefs.bgm ? 1 : 0)) + '<button class="btn plain" id="sTune">曲と音量をえらぶ</button>' + f('振動', seg('sBuzz', yn, prefs.buzz ? 1 : 0)) + (canFull ? f('画面', seg('sFull', [[0, 'ふつう'], [1, '全画面']], isFull() ? 1 : 0)) : '') + f('画質', seg('sQ', [['high', 'きれい'], ['low', '軽い']], prefs.quality)) + '<button class="btn plain" id="sTips">はじめての案内をもう一度出す</button>'));
+  const seg = (id, t, opts, cur, note) => '<div class="field"><span>' + t + '</span><div class="seg" id="' + id + '">' + opts.map(([v, x]) => '<button data-v="' + v + '" aria-pressed="' + (String(v) === String(cur)) + '">' + x + '</button>').join('') + '</div>' + (note ? '<small>' + note + '</small>' : '') + '</div>';
+  const sw = (id, t, on, note) => '<button class="sw" id="' + id + '" role="switch" aria-checked="' + !!on + '"><span>' + t + (note ? '<small>' + note + '</small>' : '') + '</span><i></i></button>';
+  const l = openLayer(sheet('設定',
+    seg('sNames', '都市の名前', [['fit', '必要なものだけ'], ['all', '全部']], prefs.names, '地図を大きくすると、どちらでも全部出ます。') +
+    seg('sGuide', '道案内（水色の近道）', [[2, 'いつも'], [1, '選んだときだけ'], [0, 'なし']], prefs.guide) +
+    seg('sSpeed', '動きの速さ', [[0.7, 'ゆっくり'], [1, 'ふつう'], [1.7, 'はやい']], prefs.speed) +
+    '<div class="sws">' + sw('sBig', '文字を大きくする', prefs.big) + sw('sMarks', '色の印を付ける', prefs.marks, '色が見分けにくいとき、線路とカードに形の印が付きます') + sw('sTap', 'カードを1回タップで取る', prefs.oneTap, '確認なしで、触ったカードをすぐ取ります') + sw('sTalk', 'CPUのおしゃべり', prefs.talk) + sw('sSound', '効果音', prefs.sound) + sw('sBgm', 'BGM', prefs.bgm) + sw('sBuzz', '振動', prefs.buzz) + (canFull ? sw('sFull', '全画面', isFull()) : '') + sw('sQ', '画質を軽くする', prefs.quality === 'low', '動きが重いとき') + '</div>' +
+    '<div class="two"><button class="btn" id="sTune">曲と音量</button><button class="btn" id="sTips">案内をもう一度</button></div>'));
   const bind = (id, fn) => l.querySelectorAll('#' + id + ' button').forEach((b) => { b.onclick = () => { l.querySelectorAll('#' + id + ' button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); snd.play('tap'); fn(b.dataset.v); }; });
-  bind('sSpeed', (v) => { pref('speed', Number(v)); setPace(); }); bind('sGuide', (v) => { pref('guide', Number(v)); if (view) renderAll(); }); bind('sTap', (v) => pref('oneTap', v === '1')); bind('sTalk', (v) => pref('talk', v === '1'));
-  bind('sBig', (v) => { pref('big', v === '1'); bigText(); }); bind('sSound', (v) => { pref('sound', v === '1'); snd.unlock(); snd.music(); snd.play('score'); }); bind('sBgm', (v) => { pref('bgm', v === '1'); snd.unlock(); snd.music(); }); bind('sBuzz', (v) => { pref('buzz', v === '1'); snd.buzz(40); }); bind('sFull', (v) => goFull(v === '1')); bind('sQ', (v) => { pref('quality', v); scene.setQuality(v); });
+  const flip = (id, fn) => { const b = l.querySelector('#' + id); if (b) b.onclick = () => { const on = b.getAttribute('aria-checked') !== 'true'; b.setAttribute('aria-checked', String(on)); snd.play('tap'); fn(on); }; };
+  bind('sSpeed', (v) => { pref('speed', Number(v)); setPace(); }); bind('sNames', (v) => { pref('names', v); labels.all(v === 'all'); scene.kick(); }); bind('sGuide', (v) => { pref('guide', Number(v)); if (view) renderAll(); });
+  flip('sMarks', (on) => { pref('marks', on); colorMarks(); }); flip('sTap', (on) => pref('oneTap', on)); flip('sTalk', (on) => pref('talk', on)); flip('sBig', (on) => { pref('big', on); bigText(); });
+  flip('sSound', (on) => { pref('sound', on); snd.unlock(); snd.music(); snd.play('score'); }); flip('sBgm', (on) => { pref('bgm', on); snd.unlock(); snd.music(); }); flip('sBuzz', (on) => { pref('buzz', on); snd.buzz(40); }); flip('sFull', (on) => goFull(on)); flip('sQ', (on) => { pref('quality', on ? 'low' : 'high'); scene.setQuality(prefs.quality); });
   l.querySelector('#sTune').onclick = () => { if (!snd.openMusicPanel()) toast('曲の設定を読み込めませんでした', 'bad'); };
   l.querySelector('#sTips').onclick = () => { ['turn', 'guide', 'claim', 'loco'].forEach((k) => store.del('tip.' + k)); closeLayer(); toast('次のあなたの番から案内が出ます', 'good'); };
 }
@@ -866,7 +892,7 @@ function openRecords() {
 }
 function openRules() {
   const pts = [1, 2, 3, 4, 5, 6];
-  openLayer(sheet('あそびかた', '<p>線路を敷いて、手元の<b>行き先チケット</b>に書かれた2つの都市をつなぎます。最後に点が一番多い人の勝ちです。</p><h4>番が来たら、1つだけえらぶ</h4><ol><li><b>カードを2枚取る</b>　表の5枚か山札から。<ul><li>' + chip(LOCO) + '（SL）はどの色の代わりにもなります。</li><li>表のSLを取ると、その番は1枚で終わり。2枚目に表のSLは取れません。山札から出たSLは1枚として数えます。</li><li>表にSLが3枚そろうと、5枚とも入れかえます。</li></ul></li><li><b>線路を1本敷く</b>　マスの数だけ、同じ色のカードを出します。灰色の線路は好きな1色で。離れた場所でもかまいません。</li><li><b>チケットを引く</b>　3枚引いて、1枚以上残します。</li></ol><h4>線路の点</h4><table class="st"><tr><th>両</th>' + pts.map((n) => '<td>' + n + '</td>').join('') + '</tr><tr><th>点</th>' + pts.map((n) => '<td>' + E.SCORE[n] + '</td>').join('') + '</tr></table><h4>2本ならんだ線路</h4><p>同じ人が両方は取れません。2〜3人のときは、どちらか1本しか使えません（使えない方は薄く表示されます）。</p><h4>終わりかた</h4><p>番の終わりに誰かの列車が<b>残り2両以下</b>になったら、その人もふくめて全員があと1回ずつ。それで終わりです。</p><h4>最後の計算</h4><ul><li>つながったチケットは点が増え、つながらなかったチケットは同じ点だけ<b>減ります</b>。</li><li>一筆書きで一番長い線路の人に<b>＋10点</b>（同じ長さなら全員）。輪になっても、同じ都市を何度通ってもよく、同じ線路は1回だけ数えます。</li><li>同点なら、達成したチケットの多い人、次に一筆書き最長の人。</li></ul><h4>画面の見かた</h4><ul><li>上の名札：点、一筆書きの長さ（金色が1位）、残り列車、カード、チケット。押すと詳しく見られます。</li><li>地図：指でずらし、2本指で拡大。2回タップでそこへ寄ります。' + icon('fit') + 'で全体。</li><li>平らなマスは空き、列車が乗っているのは取られた線路です。</li><li><b>水色のふち</b>はチケットへの近道、<b>白いふち</b>はいま敷ける線路。</li><li>手札の水色の「＋3」は、近道にあと何枚ほしいかです。</li><li>' + icon('bulb') + 'を押すと、おすすめの手と理由が出ます（CPU戦だけ）。</li></ul><p class="note">カード110枚（8色×12枚とSL14枚）、チケット30枚、都市36、線路100本、列車1人45両（「みじかめ」は30両）。カードが足りないときなど細かい場面の扱いは、このゲームのRULES.mdに書いてあります。</p>', null, { max: '92%' }));
+  openLayer(sheet('あそびかた', '<p>線路を敷いて、手元の<b>行き先チケット</b>に書かれた2つの都市をつなぎます。最後に点が一番多い人の勝ちです。</p><h4>番が来たら、1つだけえらぶ</h4><ol><li><b>カードを2枚取る</b>　表の5枚か山札から。<ul><li>' + chip(LOCO) + '（SL）はどの色の代わりにもなります。</li><li>表のSLを取ると、その番は1枚で終わり。2枚目に表のSLは取れません。山札から出たSLは1枚として数えます。</li><li>表にSLが3枚そろうと、5枚とも入れかえます。</li></ul></li><li><b>線路を1本敷く</b>　マスの数だけ、同じ色のカードを出します。灰色の線路は好きな1色で。離れた場所でもかまいません。</li><li><b>チケットを引く</b>　3枚引いて、1枚以上残します。</li></ol><h4>線路の点</h4><table class="st"><tr><th>両</th>' + pts.map((n) => '<td>' + n + '</td>').join('') + '</tr><tr><th>点</th>' + pts.map((n) => '<td>' + E.SCORE[n] + '</td>').join('') + '</tr></table><h4>2本ならんだ線路</h4><p>同じ人が両方は取れません。2〜3人のときは、どちらか1本しか使えません（使えない方は地図から消えます）。</p><h4>終わりかた</h4><p>番の終わりに誰かの列車が<b>残り2両以下</b>になったら、その人もふくめて全員があと1回ずつ。それで終わりです。</p><h4>最後の計算</h4><ul><li>つながったチケットは点が増え、つながらなかったチケットは同じ点だけ<b>減ります</b>。</li><li>一筆書きで一番長い線路の人に<b>＋10点</b>（同じ長さなら全員）。輪になっても、同じ都市を何度通ってもよく、同じ線路は1回だけ数えます。</li><li>同点なら、達成したチケットの多い人、次に一筆書き最長の人。</li></ul><h4>画面の見かた</h4><ul><li><b>細い点線</b>は空いている線路、<b>太い帯</b>は取られた線路（色は取った人）。</li><li>上の並び：点、残り列車、一筆書きの長さ（1位に「最長」）。押すと、カードやチケットの枚数も見られます。</li><li><b>水色</b>はあなたの行き先と、そこへの近道です。</li><li>チケット・手札・線路を押すと、関係のある線路だけが残ります。</li><li>地図：指でずらし、2本指で拡大。2回タップでそこへ寄ります。' + icon('fit') + 'で全体。大きくすると都市の名前が全部出ます。</li><li>' + icon('bulb') + 'を押すと、おすすめの手と理由が出ます（CPU戦だけ）。</li></ul><p class="note">カード110枚（8色×12枚とSL14枚）、チケット30枚、都市36、線路100本、列車1人45両（「みじかめ」は30両）。カードが足りないときなど細かい場面の扱いは、このゲームのRULES.mdに書いてあります。</p>', null, { max: '92%' }));
 }
 
 /* ================================================================ screens */
@@ -877,7 +903,7 @@ function showScreen(id) { hideScreens(); $(id).hidden = false; $(id).scrollTop =
 function musicTab(on) { const h = document.getElementById('gemini-bgm-controls'), b = h && h.shadowRoot && h.shadowRoot.getElementById('open'); if (b) b.style.display = on ? '' : 'none'; }
 function leaveGame() {
   if (match) { match.alive = false; clearTimeout(match.awayTimer); }
-  match = null; view = null; queue.length = 0; presenting = false; ui = freshUi(); ff = skip = false; setPace(); look = null; finaleRun++;
+  match = null; view = null; queue.length = 0; presenting = false; ui = freshUi(); ff = skip = false; setPace(); hand = null; finaleRun++;
   document.body.classList.remove('ingame', 'counting'); $('#bubbles').innerHTML = ''; $('#toasts').innerHTML = ''; $('#fly').innerHTML = ''; $('#moment').hidden = true; $('#finale').hidden = true; $('#stampPad').hidden = true; hideCoach(); fx.clear(); labels.clear(); closeLayer(); document.title = 'チケット・トゥ・ライド';
 }
 function quitToTitle() { if (lobby) closeLobby(); leaveGame(); stayAwake(false); showTitle(); }
@@ -895,7 +921,7 @@ function attract() {
     const s = E.newGame({ n: 5, seed: 20261018, first: 0 }); for (let p = 0; p < 5; p++) E.apply(s, Object.assign({ p }, AI.choose(E.viewFor(s, p), 3, E.mulberry32(p + 1))));
     for (let i = 0; i < 170 && s.phase === 'play'; i++) { const p = s.turn; E.apply(s, Object.assign({ p }, AI.choose(E.viewFor(s, p), 3, E.mulberry32(100 + i)))); } attractView = E.viewFor(s, 0);
   }
-  layout(); scene.setSeatColors([0, 1, 2, 3, 4]); scene.setView(attractView, { force: true }); scene.setMarks({}); scene.setHomeCities(new Set(), '#fff');
+  layout(); scene.setSeatColors([0, 1, 2, 3, 4]); scene.setView(attractView, { force: true }); scene.setMarks({});
   const wide = document.body.classList.contains('wide'), run = ++attractOn, B = M.BOX, cx = (B.x0 + B.x1) / 2, cz = (B.y0 + B.y1) / 2;
   // tilted and close: the map runs from above the top of the picture down to behind the ticket (or past the bottom)
   const lean = wide ? 0.62 : 0.5, near = wide ? innerHeight + 24 : rect($('.bigticket')).cy + 14; let zoom = scene.base * 1.2, at = cz;
@@ -911,8 +937,8 @@ function attract() {
 function stopAttract() { attractOn++; if (scene) scene.halt(); }
 
 /* ================================================================ online: stamps, host */
-function openStampPad() { const el = $('#stampPad'); if (!el.hidden) { el.hidden = true; return; } const b = rect($('#btnStamp')); el.innerHTML = STAMPS.map((s, i) => '<button data-i="' + i + '" style="--sc:' + s.c + '">' + s.t + '</button>').join(''); el.hidden = false; el.style.top = Math.max(8, Math.min(b.y - 60, innerHeight - el.offsetHeight - 8)) + 'px'; el.style.right = innerWidth - b.x + 8 + 'px'; el.querySelectorAll('button').forEach((x) => { x.onclick = () => { el.hidden = true; sendStamp(Number(x.dataset.i)); }; }); }
-function showStamp(p, i) { const s = STAMPS[i]; if (!s || !match || !view || !(p >= 0 && p < view.n)) return; const box = $('#bubbles'); snd.play('say'); if (p !== view.me) snd.buzz(i === 3 ? [50, 40, 50, 40, 50] : 20); bubble(p, esc(s.t), 'stamp', 3000); const el = [...box.querySelectorAll('.stamp')].pop(); if (el) el.style.setProperty('--sc', s.c); }
+function openStampPad() { const el = $('#stampPad'); if (!el.hidden) { el.hidden = true; return; } const b = rect($('#btnStamp')); el.innerHTML = STAMPS.map((s, i) => '<button data-i="' + i + '">' + s.t + '</button>').join(''); el.hidden = false; el.style.top = Math.max(8, Math.min(b.y - 60, innerHeight - el.offsetHeight - 8)) + 'px'; el.style.left = b.x + b.w + 8 + 'px'; el.querySelectorAll('button').forEach((x) => { x.onclick = () => { el.hidden = true; sendStamp(Number(x.dataset.i)); }; }); }
+function showStamp(p, i) { const s = STAMPS[i]; if (!s || !match || !view || !(p >= 0 && p < view.n)) return; snd.play('say'); if (p !== view.me) snd.buzz(i === 3 ? [50, 40, 50, 40, 50] : 20); bubble(p, esc(s.t), 'stamp', 3000); }
 function sendStamp(i) { const m = match; if (!m) return; const now = performance.now(); if (now - (m.lastStamp || 0) < 900) return; m.lastStamp = now; if (m.mode === 'guest') m.link.send({ k: 'stamp', i }); else if (m.lobby) m.lobby.link.broadcast({ k: 'stamp', p: m.me, i }); showStamp(view.me, i); }
 function metaOf(m) { return { names: m.players.map((pl) => pl.nm), kinds: m.players.map((pl) => (pl.kind === 'me' ? 'host' : pl.kind)), levels: m.players.map((pl) => pl.cpu || 0), here: m.players.map((pl) => pl.here !== false), sub: m.players.map((pl) => !!pl.sub), colors: m.players.map((pl) => pl.color), faces: m.players.map((pl) => pl.face), series: m.series }; }
 function sendUpdates(m, ev) { const L = m.lobby; if (!L) return; const meta = metaOf(m); m.players.forEach((pl, p) => { if (pl.kind === 'guest' && pl.cid) L.link.send(pl.cid, { k: 'upd', view: E.viewFor(m.s, p), ev: E.eventsFor(ev, p), meta }); }); }
@@ -993,7 +1019,7 @@ function startHostMatch(L, again) {
 function showLobby() { const L = lobby; if (!L) return; showScreen('#scrLobby'); if (L.role === 'host') pushLobby(L); else if (L.last) renderLobby(L.last); }
 function renderLobby(d) {
   const L = lobby; if (!L) return; const host = L.role === 'host';
-  $('#lobCode').textContent = d.code || L.code; $('#lobNote').textContent = host ? 'このコードか招待リンクを友達に送ってください。そろったら出発です。' : '部屋をつくった人が出発を押すのを待っています…';
+  $('#lobCode').textContent = d.code || L.code; $('#lobNote').textContent = host ? 'このコードか、招待リンクを友達に送ってください。' : '部屋をつくった人が出発を押すのを待っています…';
   $('#lobSeats').innerHTML = d.seats.map((s, i) => '<div class="seat" style="--pc:' + SEATS[s.color != null ? s.color : i].hex + '">' + faceSVG(s.face || FACE_IDS[i]) + '<span class="nm">' + esc(s.nm) + (i === d.you ? '（あなた）' : '') + '</span>' + (host && s.kind === 'cpu' ? '<select data-lv="' + i + '" aria-label="CPUの強さ">' + [1, 2, 3, 4].map((lv) => '<option value="' + lv + '"' + (lv === s.level ? ' selected' : '') + '>' + LEVEL_NAME[lv] + '</option>').join('') + '</select>' : '<span class="who">' + (s.kind === 'cpu' ? 'CPU ' + LEVEL_NAME[s.level || 2] : s.kind === 'host' ? '部屋主' : '') + '</span>') + (host && i > 0 ? '<button class="x" data-rm="' + i + '" aria-label="外す">' + icon('x') + '</button>' : '') + '</div>').join('');
   $('#lobAddCpu').hidden = !host || d.seats.length >= MAX_SEATS; $('#lobStart').hidden = !host; $('#lobFoot').hidden = !host; $('#lobStart').disabled = d.seats.length < 2; $('#lobStart').textContent = d.seats.length < 2 ? '2人以上で出発できます' : d.seats.length + '人で出発する'; $('#lobInvite').hidden = !host; $('#lobLenBox').hidden = !host;
   if (!host) return;
@@ -1045,11 +1071,12 @@ function layout() {
   const app = $('#app'), cs = getComputedStyle(app), W = app.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), H = app.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
   const wide = W / H > 1.12, tight = wide && H < 560, roomy = wide && H >= 620, B = document.body.classList; B.toggle('wide', wide); B.toggle('tight', tight); B.toggle('roomy', roomy); B.toggle('large', wide ? H >= 860 : W >= 600);
   let cw, hw, side = 0;
-  if (wide) { side = Math.round(Math.min(W * 0.5, Math.max(tight ? (view && view.n === 5 ? 366 : 322) : 340, Math.min(tight ? 384 : H >= 860 ? 540 : 470, W - H * 1.41)))); cw = Math.min((side - 10 - 25 - 5) / 6, H * (tight ? 0.165 : 0.125) / 1.24, 88); hw = Math.min((side - 10 - 32) / 9, H * (tight ? 0.145 : 0.1) / 1.3, 50); }
-  else { cw = Math.min((W - 12 - 30 - 5) / 6, H * 0.105 / 1.24, 92); hw = Math.min((W - 12 - 32) / 9, H * 0.08 / 1.3, 64); }
+  if (wide) { side = Math.round(Math.min(W * 0.5, Math.max(tight ? (view && view.n === 5 ? 366 : 322) : roomy ? 380 : 340, Math.min(tight ? 384 : H >= 860 ? 540 : 470, W - H * 1.41)))); cw = Math.min((side - 12 - 25 - 7) / 6, H * (tight ? 0.17 : 0.125) / 1.16, 88); hw = Math.min(tight ? 48 : 58, H * (tight ? 0.13 : 0.08)); }
+  else { cw = Math.min((W - 16 - 30 - 7) / 6, H * 0.1 / 1.16, 92); hw = Math.max(40, Math.min(H * 0.066, 66)); }
   const st = document.documentElement.style; st.setProperty('--side', side + 'px'); st.setProperty('--cw', cw.toFixed(1) + 'px'); st.setProperty('--hw', hw.toFixed(1) + 'px');
   if (scene) { const w = rect($('#window')); if (w.w > 4 && w.h > 4 && (Math.abs(scene.size.w - w.w) > 0.5 || Math.abs(scene.size.h - w.h) > 0.5)) scene.resize({ w: w.w, h: w.h, keep: document.body.classList.contains('ingame') && scene.size.w > 1 }); }
 }
+function colorMarks() { document.body.classList.toggle('marks', !!prefs.marks); if (scene) scene.setColorMarks(!!prefs.marks); }
 function bigText() { document.body.classList.toggle('bigtext', !!prefs.big); if (labels) { labels.big(prefs.big ? 1.18 : 1); scene.kick(); } }
 
 /* ================================================================ wiring and boot */
@@ -1063,8 +1090,8 @@ function wire() {
   $('#goBack').onclick = async () => { const r = lastRoom(); if (!r) { showTitle(); return; } snd.play('tap'); showScreen('#scrOnline'); $('#onCode').value = r.code; if (!(await joinRoom(r.code))) keepRoom(null); };
   $('#goRules').onclick = () => { snd.play('tap'); openRules(); }; $('#goRecord').onclick = () => { snd.play('tap'); openRecords(); }; $('#goSettings').onclick = () => { snd.play('tap'); openSettings(); };
   $$('[data-back]').forEach((b) => { b.onclick = () => { snd.play('tap'); if (lobby && !match) closeLobby(); resetOnlineUI(); showTitle(); }; });
-  segInit('#segCount', prefs.count, (v) => { pref('count', Number(v)); $('#countNote').textContent = COUNT_NOTE[prefs.count]; renderCast(); }); segInit('#segLevel', prefs.level, (v) => { pref('level', Number(v)); $('#levelNote').textContent = LEVEL_NOTE[prefs.level]; }); segInit('#segLen', prefs.len, (v) => pref('len', Number(v))); segInit('#lobLen', prefs.len, (v) => { pref('len', Number(v)); $$('#segLen button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === v))); if (lobby && lobby.role === 'host') pushLobby(lobby); }); segInit('#segColor', prefs.color, (v) => pref('color', Number(v)));
-  $('#countNote').textContent = COUNT_NOTE[prefs.count] || ''; $('#levelNote').textContent = LEVEL_NOTE[prefs.level] || ''; $('#reCast').onclick = () => { snd.play('flip'); const o = prefs.cast.slice(), k = prefs.count - 1; const next = o.slice(k).concat(o.slice(0, k)); if (k >= 3) next.sort(() => Math.random() - 0.5); pref('cast', next); renderCast(); };
+  segInit('#segCount', prefs.count, (v) => { pref('count', Number(v)); renderCast(); }); segInit('#segLevel', prefs.level, (v) => { pref('level', Number(v)); $('#levelNote').textContent = LEVEL_NOTE[prefs.level]; }); segInit('#segLen', prefs.len, (v) => pref('len', Number(v))); segInit('#lobLen', prefs.len, (v) => { pref('len', Number(v)); $$('#segLen button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === v))); if (lobby && lobby.role === 'host') pushLobby(lobby); }); segInit('#segColor', prefs.color, (v) => pref('color', Number(v)));
+  $('#levelNote').textContent = LEVEL_NOTE[prefs.level] || ''; $('#reCast').onclick = () => { snd.play('flip'); const o = prefs.cast.slice(), k = prefs.count - 1; const next = o.slice(k).concat(o.slice(0, k)); if (k >= 3) next.sort(() => Math.random() - 0.5); pref('cast', next); renderCast(); };
   $('#soloStart').onclick = () => {
     snd.unlock(); const d = store.get('save', null);
     if (d && d.s && d.s.phase !== 'over') { const l = openLayer(sheet('新しく始めますか？', '<p>途中のゲームが1つあります。新しく始めると、それは消えます。</p>', '<button class="btn plain" id="nsResume">続きから</button><button class="btn main" id="nsNew">新しく始める</button>')); l.querySelector('#nsResume').onclick = () => { closeLayer(); resumeSolo(); }; l.querySelector('#nsNew').onclick = () => { closeLayer(); store.del('save'); startSolo(false); }; return; }
@@ -1074,7 +1101,7 @@ function wire() {
   $('#lobAddCpu').onclick = () => { if (lobby && lobby.role === 'host') { snd.play('tap'); addCpu(lobby); } }; $('#lobStart').onclick = () => { if (lobby && lobby.role === 'host') { snd.unlock(); startHostMatch(lobby, false); } }; $('#lobLeave').onclick = () => { closeLobby(); resetOnlineUI(); showTitle(); };
   $('#lobInvite').onclick = async () => { if (!lobby) return; const url = location.origin + location.pathname + '?room=' + lobby.code; try { if (navigator.share) { await navigator.share({ title: 'チケット・トゥ・ライド', text: '部屋コード ' + lobby.code, url }); return; } } catch (e) { return; } try { await navigator.clipboard.writeText(url); $('#lobNote').textContent = '招待リンクをコピーしました。友達に送ってください。'; } catch (e) { $('#lobNote').textContent = url; } };
   $('#btnMenu').onclick = () => { snd.unlock(); snd.play('tap'); openMenu(); }; $('#btnHint').onclick = askHint; $('#btnStamp').onclick = () => { snd.unlock(); openStampPad(); };
-  $('#btnView').onclick = () => { snd.unlock(); snd.play('tap'); if (scene.isOverview()) focusHome(true); else scene.overview(); };
+  $('#btnView').onclick = () => { snd.unlock(); snd.play('tap'); if (scene.isOverview()) { hand = null; focusHome(true, true); } else { hand = true; scene.overview(); } };
   $('#players').onclick = (e) => { const b = e.target.closest('.pl'); if (b) openPlayer(Number(b.dataset.p)); };
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { if ($('#layer').firstChild) closeLayer(); else if (ui.sel >= 0) clearSel(); } });
   window.addEventListener('pagehide', () => { if (lobby && lobby.role === 'host') closeLobby(); else if (lobby) { try { lobby.link.close(); } catch (e) { /* ignore */ } } saveSolo(); });
@@ -1083,25 +1110,23 @@ function wire() {
 }
 async function boot() {
   buildDesk(); wire(); layout();
-  try { await Promise.race([Promise.all([document.fonts.load('900 30px "Zen Maru Gothic"', '線路の長さと得点チケット'), document.fonts.load('700 30px "Barlow Condensed"', '0123456789')]), sleep(2500)]); } catch (e) { /* fonts are optional */ }
-  const fontsOk = !document.fonts || document.fonts.check('900 20px "Zen Maru Gothic"', '線');
+  try { await Promise.race([Promise.all([document.fonts.load('700 30px "BIZ UDPGothic"', '線路の長さと得点チケット'), document.fonts.load('700 30px "Barlow Condensed"', '0123456789')]), sleep(2500)]); } catch (e) { /* fonts are optional */ }
   try {
     await loadThree(); fx = createFx($('#fx'));
     scene = createScene($('#stage'), { quality: prefs.quality, speed: prefs.speed, keepFrame: TEST && params.get('keep') === '1', still: TEST && params.get('still') === '1', fixedQuality: TEST });
     labels = createLabels($('#labels'));
   } catch (e) { console.error(e); $('#loader').classList.add('err'); $('#loaderMsg').innerHTML = '3Dの地図を表示できませんでした。<br>ブラウザを新しくするか、別のブラウザで開いてください。'; return; }
-  scene.on('tap', onBoardTap); scene.on('gesture', () => { look = null; $('#stampPad').hidden = true; });
-  scene.on('frame', () => { if (document.body.classList.contains('ingame')) { labels.update(scene); const o = scene.isOverview(), b = $('#btnView'); if (b._o !== o) { b._o = o; b.innerHTML = icon(o ? 'zoom' : 'fit'); b.setAttribute('aria-label', o ? '自分のチケットのあたりへ寄る' : '地図全体を見る'); } } });
+  scene.on('tap', onBoardTap); scene.on('gesture', () => { hand = true; $('#stampPad').hidden = true; });
+  scene.on('frame', () => { if (document.body.classList.contains('ingame')) { labels.update(scene); const o = scene.isOverview(), b = $('#btnView'), none = o && scene.base < 1.15; if (b.hidden !== none) { b.hidden = none; clearOfButtons(); } if (b._o !== o) { b._o = o; b.innerHTML = icon(o ? 'zoom' : 'fit'); b.setAttribute('aria-label', o ? '自分のチケットのあたりへ寄る' : '地図全体を見る'); } } });
   scene.on('slow', () => { if (prefs.quality === 'high') { pref('quality', 'low'); scene.setQuality('low'); toast('動きを軽くするため、画質を下げました（設定で戻せます）'); } });
-  bigText(); layout(); $('#loader').hidden = true;
+  bigText(); colorMarks(); labels.all(prefs.names === 'all'); layout(); $('#loader').hidden = true;
   const room = N.cleanCode(params.get('room') || '');
   if (room.length === 4) { showTitle(); showScreen('#scrOnline'); $('#onCode').value = room; if (prefs.name) joinRoom(room); else { onlineErr('名前を入れて「入る」を押してください'); $('#onName').focus(); } } else showTitle();
-  if (!fontsOk && document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (scene && document.fonts.check('900 20px "Zen Maru Gothic"', '線')) scene.refreshFonts(); });
 }
 
 /* hooks for the browser test */
 window.__ttr = {
   get view() { return view; }, get match() { return match; }, get presenting() { return presenting; }, get presentStep() { return presentStep; }, get queueN() { return queue.length; }, get scene() { return scene; }, get ui() { return ui; }, get labels() { return labels; },
-  act, tapCard, tapHand, tapTicket, onBoardTap, insetNow, selectRoute, startSolo, openChoose, openOptions, openMyTickets, openPlayer, openRecords, openRules, openSettings, askHint, quitToTitle, runFinale, options, claimInfo, renderAll, ticketDone, moment, showStamp, prefs
+  act, tapCard, tapHand, tapTicket, onBoardTap, insetNow, focusHome, selectRoute, startSolo, openChoose, openOptions, openMyTickets, openPlayer, openRecords, openRules, openSettings, askHint, quitToTitle, runFinale, options, claimInfo, renderAll, ticketDone, moment, showStamp, prefs
 };
 boot();

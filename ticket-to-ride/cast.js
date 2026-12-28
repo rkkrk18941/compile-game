@@ -46,7 +46,4 @@ export const castBy = (nm) => CAST.find((c) => c.nm === nm) || null;
 export function lineOf(nm, k) { const c = castBy(nm), l = c && c.says[k]; return l ? l[Math.floor(Math.random() * l.length)] : ''; }
 
 /* quick words for friends online: one tap sends one, it pops up over your name on every screen */
-export const STAMPS = [
-  { t: 'いいね！', c: '#1fae5b' }, { t: 'やられた〜', c: '#e63d34' }, { t: 'ごめん！', c: '#2f7bf0' }, { t: 'はやく〜', c: '#f28423' },
-  { t: 'やった！', c: '#c98d00' }, { t: 'うーん…', c: '#5b6b7c' }, { t: 'ありがとう', c: '#e0559f' }, { t: 'おつかれ！', c: '#7a55c7' }
-];
+export const STAMPS = ['いいね！', 'やられた〜', 'ごめん！', 'はやく〜', 'やった！', 'うーん…', 'ありがとう', 'おつかれ！'].map((x) => ({ t: x }));

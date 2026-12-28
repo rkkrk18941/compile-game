@@ -2,19 +2,20 @@
    postmarks. All of it is drawn here as SVG (no image files), so it stays sharp at any size. No dependencies. */
 
 /* train card / route colours: 0 pink, 1 white, 2 blue, 3 yellow, 4 orange, 5 black, 6 red, 7 green, 8 locomotive.
-   bg = the card and the route space, deep = lines on it, on = text on it, wag = the wagon drawn on the card */
+   bg = the card, deep = the dark of that colour, on = text on it, tone = the wagon drawn on it (one flat tone) */
 export const COLORS = [
-  { name: 'ピンク', kanji: '桃', bg: '#e0559f', deep: '#7c1f52', on: '#ffffff', wag: '#fff1f7', mid: '#f6a9cf' },
-  { name: '白', kanji: '白', bg: '#f4f6f7', deep: '#2d3b4b', on: '#26323f', wag: '#73869a', mid: '#b9c6d1' },
-  { name: '青', kanji: '青', bg: '#2b6fdb', deep: '#0f3478', on: '#ffffff', wag: '#eef5ff', mid: '#8fb7f5' },
-  { name: '黄', kanji: '黄', bg: '#f7c91b', deep: '#7a5a00', on: '#3a2c00', wag: '#fffbe6', mid: '#ffe58a' },
-  { name: 'オレンジ', kanji: '橙', bg: '#f28423', deep: '#7c3a02', on: '#2f1600', wag: '#fff4e6', mid: '#ffc48a' },
-  { name: '黒', kanji: '黒', bg: '#343a44', deep: '#0f1318', on: '#ffffff', wag: '#dfe5ea', mid: '#8b95a1' },
-  { name: '赤', kanji: '赤', bg: '#d8352f', deep: '#6d1210', on: '#ffffff', wag: '#fff0ed', mid: '#f59a94' },
-  { name: '緑', kanji: '緑', bg: '#2a9b4f', deep: '#0c4a22', on: '#ffffff', wag: '#effaf0', mid: '#97d9a8' },
-  { name: 'SL', kanji: 'SL', bg: '#5b4a86', deep: '#1d1a33', on: '#ffffff', wag: '#fff8e4', mid: '#d9d2ee' }
+  { name: 'ピンク', kanji: '桃', bg: '#e0559f', deep: '#7c1f52', on: '#ffffff', tone: '#f6bcda' },
+  { name: '白', kanji: '白', bg: '#f4f6f7', deep: '#2d3b4b', on: '#26323f', tone: '#c5ced6' },
+  { name: '青', kanji: '青', bg: '#2b6fdb', deep: '#0f3478', on: '#ffffff', tone: '#b3cdf7' },
+  { name: '黄', kanji: '黄', bg: '#f7c91b', deep: '#7a5a00', on: '#3a2c00', tone: '#fff0ac' },
+  { name: 'オレンジ', kanji: '橙', bg: '#f28423', deep: '#7c3a02', on: '#2f1600', tone: '#ffd6ab' },
+  { name: '黒', kanji: '黒', bg: '#343a44', deep: '#0f1318', on: '#ffffff', tone: '#7f8a96' },
+  { name: '赤', kanji: '赤', bg: '#d8352f', deep: '#6d1210', on: '#ffffff', tone: '#f5b0ac' },
+  { name: '緑', kanji: '緑', bg: '#2a9b4f', deep: '#0c4a22', on: '#ffffff', tone: '#aadcb9' },
+  { name: 'SL', kanji: 'SL', bg: '#2b3540', deep: '#1d1a33', on: '#ffffff', tone: '#ffffff' }
 ];
-export const GRAY_HEX = '#b3b9bc';
+/* the same colours as thin lines on the pale map (0-7, 8 unused, 9 = any colour) */
+export const LINE_HEX = ['#e0559f', '#ffffff', '#2b6fdb', '#f2bd00', '#f28423', '#2f3640', '#d8352f', '#2a9b4f', '#ffffff', '#c3cbd1'];
 export const COLOR_NAME = COLORS.map((c) => c.name);
 /* the five players' trains. hex: the pieces, ink: the same colour for text on the dark blue panels */
 export const SEATS = [
@@ -75,9 +76,9 @@ export function markSVG(c) { return MARKS[c] ? `<svg class="mk" viewBox="0 0 16 
 /* the face of a train card */
 export function cardFace(c) {
   const C = COLORS[c];
-  return `<span class="tc-in"${c === 8 ? '' : ` style="--bg:${C.bg}"`}><b class="tc-k">${C.kanji}</b>${markSVG(c)}${wagonSVG(c)}</span>`;
+  return `<span class="tc-in" style="--bg:${C.bg}"><b class="tc-k">${C.kanji}</b>${markSVG(c)}${wagonSVG(c)}</span>`;
 }
-export function cardVars(c) { const C = COLORS[c]; return `--bg:${C.bg};--d:${C.deep};--w:${C.wag};--m:${C.mid};--on:${C.on}`; }
+export function cardVars(c) { const C = COLORS[c]; return `--bg:${C.bg};--d:${C.tone};--w:${C.tone};--m:${C.tone};--on:${C.on}`; }
 
 /* ------------------------------------------------------------------ faces: eight railway animals (64 x 64) */
 const INK = '#1c2738';
@@ -96,7 +97,6 @@ const FACES = {
   kuma: { nm: 'くま', bg: '#ead9c6', svg: `<circle cx="15.500" cy="22" r="7.500" fill="#8a5a3a" ${S}/><circle cx="48.500" cy="22" r="7.500" fill="#8a5a3a" ${S}/><circle cx="15.500" cy="22" r="3.400" fill="#d9a77c"/><circle cx="48.500" cy="22" r="3.400" fill="#d9a77c"/><ellipse cx="32" cy="38" rx="21" ry="18.500" fill="#a06c45" ${S}/><ellipse cx="32" cy="45" rx="9.500" ry="7.500" fill="#efd8bb"/>${dots(23, 41, 38)}<ellipse cx="32" cy="42" rx="3.600" ry="2.600" fill="${INK}"/>${smile(46, 4)}${cap(1, '#3a4654')}` }
 };
 export const FACE_IDS = ['kitsune', 'pengin', 'kuma', 'neko', 'tsubame', 'usagi', 'shiba', 'tanuki'];
-export function faceName(id) { return (FACES[id] || FACES.kitsune).nm; }
 export function faceSVG(id, cls = 'face') { const f = FACES[id] || FACES.kitsune; return `<svg class="${cls}" viewBox="0 0 64 64" aria-hidden="true" style="border-radius:50%;background:${f.bg};overflow:hidden">${f.svg}</svg>`; }
 
 /* ------------------------------------------------------------------ small icons (16 x 16, currentColor) */

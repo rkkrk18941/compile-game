@@ -40,7 +40,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function fontCss() {
   const out = [];
-  for (const [pkg, files] of [['zen-maru-gothic', ['500', '700', '900']], ['dela-gothic-one', ['400']], ['barlow-condensed', ['600', '700']]]) for (const f of files) {
+  for (const [pkg, files] of [['biz-udpgothic', ['400', '700']], ['dela-gothic-one', ['400']], ['barlow-condensed', ['600', '700']]]) for (const f of files) {
     try { out.push(fs.readFileSync(path.join(VENDOR, '@fontsource', pkg, f + '.css'), 'utf8').replace(/url\(\.\/files\//g, 'url(https://fonts.gstatic.com/x/' + pkg + '/')); } catch (e) { /* not installed: system fonts */ }
   }
   return out.join('\n');
@@ -98,7 +98,7 @@ async function uiMove(page, stats, touch = true) {
     stats.cards++;
   } else if (a.t === 'claim') {
     const twin = await page.evaluate((r) => window.TTR_MAP.routes[r].twin, a.r), same = (s) => s === a.r || (twin >= 0 && s === twin);
-    if (stats.claims % 3 === 2) { await actBtn(page, '線路を敷く'); await tap(page, '.op[data-r="' + a.r + '"]'); stats.viaList++; }
+    if (stats.claims % 3 === 2) { await actBtn(page, '線路を敷く'); await page.waitForSelector('.op'); if (!await page.locator('.op[data-r="' + a.r + '"]').count() && await page.locator('#opAll').count()) await tap(page, '#opAll'); const at = await page.locator('.op[data-r="' + a.r + '"]').count() ? a.r : twin; await tap(page, '.op[data-r="' + at + '"]'); stats.viaList++; }
     else {
       const p = await page.evaluate(async (r) => { const s = window.__ttr.scene; await s.showRoute(r, window.__ttr.insetNow()); return s.screenOfRoute(r); }, a.r);
       await tapBoard(page, p[0], p[1], touch); await page.waitForFunction(() => window.__ttr.ui.sel >= 0, null, { timeout: 1500 }).catch(() => {});
@@ -141,7 +141,7 @@ async function rulesOfTaps(browser) {
   await page.evaluate(() => { const a = window.__ttr; a.view.step = { k: 'draw2' }; a.renderAll(); }); await card(1); await card(1); check((await sent()).length === 0, 'taps: a face-up SL cannot be the second card'); await page.evaluate(() => { const a = window.__ttr; a.view.step = null; a.renderAll(); });
   const r = await page.evaluate(() => window.TTR_MAP.routes.findIndex((R) => R.len === 6 && R.twin < 0 && R.col !== 9)); await page.evaluate((r) => window.__ttr.onBoardTap({ kind: 'route', r }), r);
   const txt = await page.textContent('#panel'), names = await page.evaluate((r) => { const M = window.TTR_MAP, R = M.routes[r]; return [M.cities[R.a].ja, M.cities[R.b].ja]; }, r);
-  check((await sent()).length === 0 && names.every((n) => txt.includes(n)) && /15/.test(txt) && /残り\d+両/.test(txt + await page.textContent('#sub')), 'taps: a line shows its cities, points, price and the trains left before anything is spent');
+  check((await sent()).length === 0 && names.every((n) => txt.includes(n)) && /15点/.test(txt) && /×6/.test(txt), 'taps: a line shows its cities, points and price before anything is spent');
   await actBtn(page, '線路を敷く'); s = await sent(); check(s.length === 1 && s[0].t === 'claim' && s[0].r === r, 'taps: only the button lays it');
   await page.evaluate((r) => { const a = window.__ttr; a.onBoardTap({ kind: 'route', r }); }, r); await page.evaluate((r) => { window.__ttr.view.owner[r] = 1; }, r); await actBtn(page, '線路を敷く'); check((await sent()).length === 0, 'taps: a line somebody took meanwhile is not laid'); await page.evaluate((r) => { const a = window.__ttr; a.view.owner[r] = -1; a.renderAll(); }, r);
   await page.evaluate((r) => { const a = window.__ttr; a.onBoardTap({ kind: 'route', r }); a.view.hand.fill(0); }, r); await actBtn(page, '線路を敷く'); check((await sent()).length === 0, 'taps: the price is checked again at the button');
@@ -239,8 +239,8 @@ async function layoutSizes(browser) {
       const r = await page.evaluate(() => {
         const out = [], W = innerWidth, H = innerHeight, vis = (e) => { const s = getComputedStyle(e), b = e.getBoundingClientRect(); return s.visibility !== 'hidden' && b.width > 0 && b.height > 0; }, B = (s) => { const e = document.querySelector(s); return e && vis(e) ? e.getBoundingClientRect() : null; };
         if (document.documentElement.scrollWidth > W + 1) out.push('page wider than the window');
-        document.querySelectorAll('button,select,input,h2,h3,#flap,#sub,.pl-n,.pl-s,.pl-p,.tk-c').forEach((e) => { if (!vis(e) || e.closest('#tickets,.pays,.sheet-b,.card-b,#log,.fi-b')) return; const b = e.getBoundingClientRect(); if (b.left < -1 || b.right > W + 1 || b.top < -1 || b.bottom > H + 1) out.push((e.id || e.className || e.tagName) + ' outside the window ' + [b.left, b.top, b.right, b.bottom].map(Math.round)); });
-        document.querySelectorAll('.pl-s,.pl-p,.act,.btn,.pl-w,.tk-l,.seg button,.co b,.bt .c').forEach((e) => { if (vis(e) && e.scrollWidth > e.clientWidth + 2 && getComputedStyle(e).display !== 'inline') out.push('text cut in ' + (e.id || e.className) + ' "' + e.textContent.slice(0, 16) + '" ' + e.scrollWidth + '>' + e.clientWidth); });
+        document.querySelectorAll('button,select,input,h2,h3,#flap,#sub,.pl-s,.pl-p,.tk-c').forEach((e) => { if (!vis(e) || e.closest('#tickets,.pays,.sheet-b,.card-b,#log,.fi-b')) return; const b = e.getBoundingClientRect(); if (b.left < -1 || b.right > W + 1 || b.top < -1 || b.bottom > H + 1) out.push((e.id || e.className || e.tagName) + ' outside the window ' + [b.left, b.top, b.right, b.bottom].map(Math.round)); });
+        document.querySelectorAll('.pl-s,.pl-p,.act,.btn,.tk-c,.seg button,.co b,.bt .c,.hc,#msg').forEach((e) => { if (vis(e) && e.scrollWidth > e.clientWidth + 2 && getComputedStyle(e).display !== 'inline') out.push('text cut in ' + (e.id || e.className) + ' "' + e.textContent.slice(0, 16) + '" ' + e.scrollWidth + '>' + e.clientWidth); });
         const area = ['#players', '#window', '#tickets', '#market', '#hand', '#bar'].map((s) => [s, B(s)]).filter((x) => x[1]);
         area.forEach(([a, p], i) => area.slice(i + 1).forEach(([b, q]) => { if (Math.min(p.right, q.right) - Math.max(p.left, q.left) > 1.5 && Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top) > 1.5) out.push(a + ' over ' + b); }));
         const hand = [...document.querySelectorAll('#hand .hc,#market .tc')].filter(vis); if (document.body.classList.contains('ingame') && !document.querySelector('#layer .sheet') && hand.some((e) => e.getBoundingClientRect().width < 24)) out.push('cards too small to press');

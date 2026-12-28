@@ -81,6 +81,9 @@ function movePlace(id){ // during a game
 }
 const poseKey='playroom.ww.full',guest=k=>!!window.WWCHARA[k]?.stand;
 let fullBody=stored(poseKey)===true;
+const sizeKey='playroom.ww.portraitSize',sizes=[100,125,145],savedSize=stored(sizeKey);
+let portraitSize=sizes.includes(savedSize)?savedSize:125;
+const portraitScale=()=>portraitSize/100;
 function poseField(sample=false){
  if(!casting())return '';
  const k=(g?g.ps.map(p=>p.who):cfg.who).find(guest)??CAST.order.find(guest);
@@ -89,7 +92,10 @@ function poseField(sample=false){
   const icon=sample?(j?CAST.preview(k):CAST.tag(k)):'';
   return `<button type="button" data-a="figure:${j}" aria-pressed="${j===+fullBody}" class="${j===+fullBody?'sel':''}">${icon}${label}</button>`
  }).join('');
- return `<div class="field"><b>猫猫の駒</b><div class="seg">${choices}</div></div>`
+ const resize=sizes.map(n=>`<button type="button" data-a="figuresize:${n}" aria-pressed="${n===portraitSize}" class="${n===portraitSize?'sel':''}">${n}%</button>`).join('');
+ return `<div class="field"><b>猫猫の駒</b><div class="seg">${choices}</div></div>
+ ${sample?`<div class="field"><b>大きさ</b><div class="seg">${resize}</div></div>
+ <p class="pose-hint">対戦中は猫猫をタップしても切り替えられます。奥の駒は盤面に合わせて縮小します。</p>`:''}`
 }
 const placeField=value=>`${poseField()}<div class="field"><b>背景</b>${btn('places',placeName(value)+'　›','where')}</div>`;
 /* whether what a recipe has made may go into the next recipe, as the printed rules have it. The page starts without that: see plans() in engine.js */
@@ -163,7 +169,7 @@ function castMenu(i){modal('<h2>'+(cfg.names[i]||(cfg.h>1?(i+1)+'人目':'あな
 let table=null,flat=false,loading=null;
 function wantTable(){
  if(table||flat||loading)return loading;
- return loading=import('./scene.js?v='+VER).then(m=>m.createTable($('stage'),{onTap:tapped,onScore:scored,face:(k,m)=>CAST.canvas(k,m,fullBody),cast:casting(),onView:v=>{$('level').hidden=!v},still:window.WW_STILL})).then(t=>{table=t;loading=null;goTo(g?placeFor(g.field):nextPlace(cfg.field))},e=>{console.warn('3D table not available',e);flat=true;loading=null})
+ return loading=import('./scene.js?v='+VER).then(m=>m.createTable($('stage'),{onTap:tapped,onScore:scored,face:(k,m)=>CAST.canvas(k,m,fullBody),portraitScale,guest,cast:casting(),onView:v=>{$('level').hidden=!v},still:window.WW_STILL})).then(t=>{table=t;loading=null;goTo(g?placeFor(g.field):nextPlace(cfg.field))},e=>{console.warn('3D table not available',e);flat=true;loading=null})
 }
 CAST.listen(()=>{if(table)table.faces()});
 function stage(on){if(on&&table&&!document.body.classList.contains('t3'))window.scrollTo(0,0);document.body.classList.toggle('t3',!!(on&&table));$('stage').hidden=!(on&&table);if(!table)return;if(on)table.start();else{table.stop();table.reset()}}
@@ -537,6 +543,7 @@ function resultBody(){
 function scored(i,n){const q=table.where({type:'circle',seat:i}),e=document.createElement('div');e.className='plus';e.textContent='＋'+n;e.style.left=q.x+'px';e.style.top=q.y+'px';$('stage').append(e);setTimeout(()=>e.remove(),1500);cue('score')}
 function tapped(t){
  if(!g||!$('shroud').hidden||g.mask)return;
+ if(t.type==='figure'&&guest(g.ps[t.seat]?.who))return dispatch('figureflip');
  if(raised!==null)return dispatch('lower');
  if(busy){table.skip();if(hasten)hasten();return}
  const v=viewer(),s=g.phase,p=now();
@@ -609,7 +616,7 @@ function flatPiece(k,m){
  return fullBody?CAST.preview(k,m):CAST.tag(k,m)
 }
 function board(p,compact=false,mark=null){
- const icon=casting()&&guest(p.who)&&flat?`<span class="flat-piece" data-id="${p.who}" data-m="${mood(g.ps.indexOf(p))}">${flatPiece(p.who,mood(g.ps.indexOf(p)))}</span>`:face(p);
+ const icon=casting()&&guest(p.who)&&flat?`<button type="button" class="flat-piece" style="--portrait:${48*portraitScale()}px" data-a="figureflip" aria-label="猫猫の全身・上半身を切り替え" data-id="${p.who}" data-m="${mood(g.ps.indexOf(p))}">${flatPiece(p.who,mood(g.ps.indexOf(p)))}</button>`:face(p);
  return `<div class="board ${compact?'mini':''}"><div class="score"><b>${icon}${p.name}</b><span class="circle">✧ ${sum(p.circle)} / 5</span></div>
  ${all.map(i=>`<div class="row">${sym(i)}<span class="cubes col${i}">${stockSlots(i,p.s[i],mark?mark[i]:0)}</span><b>${p.s[i]}<small>/${cap[i]}</small></b></div>`).join('')}</div>`
 }
@@ -715,12 +722,18 @@ function dispatch(key){
  if(a==='music')return WWMusic.open();
  if(a==='showcast'){cfg.cast=!!j;if(!j)WWMusic.quiet();return home()}
  if(a==='pickcast')WWMusic.speak(t,'select');
- if(a==='figure'){
-  fullBody=j===1;stored(poseKey,fullBody);
-  document.querySelectorAll('button[data-a^="figure:"]').forEach(b=>{
+ if(a==='figureflip'){
+  dispatch('figure:'+Number(!fullBody));notice('猫猫　'+(fullBody?'全身':'上半身')+'　'+portraitSize+'%');return
+ }
+ if(a==='figure'||a==='figuresize'){
+  if(a==='figuresize'){
+   if(!sizes.includes(j))return;
+   portraitSize=j;stored(sizeKey,j)
+  }else{fullBody=j===1;stored(poseKey,fullBody)}
+  document.querySelectorAll(`button[data-a^="${a}:"]`).forEach(b=>{
    const on=b.dataset.a===key;b.classList.toggle('sel',on);b.setAttribute('aria-pressed',String(on))
   });
-  document.querySelectorAll('.flat-piece').forEach(el=>{el.innerHTML=flatPiece(+el.dataset.id,el.dataset.m)});
+  document.querySelectorAll('.flat-piece').forEach(el=>{el.style.setProperty('--portrait',48*portraitScale()+'px');el.innerHTML=flatPiece(+el.dataset.id,el.dataset.m)});
   if(table)table.faces();
   return
  }

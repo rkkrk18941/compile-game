@@ -11,7 +11,11 @@
 <link rel="preload" as="image" href="jacket.webp">
 <link rel="stylesheet" href="witch.css?v=20261228calm">
 <style>
-.score .flat-piece .face{width:48px;height:48px;margin:-5px 1px -1px -6px}
+.score .flat-piece{background:none;box-shadow:none;border:0;padding:0;vertical-align:middle;min-height:0}
+.score .flat-piece .face{width:var(--portrait);height:var(--portrait);margin:-5px 1px -1px -6px}
+.score .flat-piece [data-long]{width:calc(var(--portrait) * .6);margin-inline:1px 4px}
+#dialog .pose-hint{font-size:13px;margin:0 0 12px}
+#dialog [data-a^="figuresize:"]{font-variant-numeric:tabular-nums}
 #dialog [data-a^="figure:"] .face{display:block;margin:auto;width:60px;height:60px}
 </style>
 </head>
@@ -51,6 +55,7 @@
 </article>
 <h3>卓の見方</h3>
 <p>手前があなたです。左隣が<b>くれる人</b>（あなたに鍋を渡す人）、右隣が<b>あげる人</b>（あなたが鍋を渡す人）です。残りの人は、その間か奥に並びます。どの台も、タップすると近づいて見られます。</p>
+<p><b>猫猫の立ち絵</b>　対戦中は猫猫をタップすると、全身と上半身を切り替えられます。画面上の「表示」では大きさも選べます。設定は自分の端末に保存されます。</p>
 <p><b>動かして見る</b>　1本指でなぞるとテーブルが回り、2本指で広げると近づきます。近づいた状態では、1本指で見る場所を動かせます。「全体」で元に戻ります。</p>
 <p><b>素材を選ぶ</b>　斜線の枠があるカードをタップすると、画面の下で素材を選べます。使う素材は、作業台やカードの上で光ります。素材の下に字が出るときは、それが<b>取る場所</b>です。「作業台」は自分の台、「魔術書」は使い放題にした素材です。「できた素材」を「材料にも使う」にしているときは、「50の上」のように、カードの上からも取れます。「⇄」が付いていれば、押して変えられます。</p>
 <p><b>変える・取り消す</b>　使ったカードか、下に並ぶ「使った素材」をタップすると、材料を変えたり、取り消したりできます。なくなった素材をほかのレシピが使っていたときは、作業台から取り直します。足りなければ、そのレシピも取り消します。</p>
@@ -90,5 +95,5 @@
 <script src="se.js?v=20261228calm"></script>
 <script src="sound.js?v=20261228calm"></script>
 <script src="ranking.js?v=20261228cat"></script>
-<script src="witch.js?v=20261228cat"></script>
+<script src="witch.js?v=20261228pose"></script>
 </body></html>

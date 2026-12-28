@@ -219,7 +219,7 @@ function newSeat(i,tone){
  top.rotation.x=-Math.PI/2;top.position.y=BH;top.receiveShadow=true;body.scale.set(BW-.04,BH*2-.02,BD-.04);body.castShadow=body.receiveShadow=true;g.add(body,top);
  const k=cv(BW*V,BD*V),t=tex(k),info=new T.Mesh(new T.PlaneGeometry(BW,BD),new T.MeshBasicMaterial({map:t,transparent:true,depthWrite:false,toneMapped:false}));info.rotation.x=-Math.PI/2;info.position.set(0,BH+C+.03,.2);info.renderOrder=5;g.add(info);
  const hit=new T.Mesh(new T.BoxGeometry(BW,.3,BD),new T.MeshBasicMaterial({visible:false}));hit.userData.seat=i;g.add(hit);
- scene.add(g);return {i,tone,g,info,k,x:k.getContext('2d'),t,hit,pot:newPot(tone),doll:newDoll(i),cards:[],place:null,sig:''}
+ scene.add(g);return {i,tone,g,body,top,info,k,x:k.getContext('2d'),t,hit,pot:newPot(tone),doll:newDoll(i),cards:[],place:null,sig:''}
 }
 const rel=i=>(i-me+n)%n;
 let DOLL=opt.cast?1.62:0,STRIP=DOLL?0:.6;         // the room of the character beside the recipes, in units of the seat. Without characters the name gets a strip behind the bench.
@@ -339,6 +339,13 @@ function sync(s,hint={}){
  const first=!snap||hint.instant,jobs=[];me=s.me;const counts=s.seats.map(p=>p.cards.length);snap=s;if(Math.abs(lowness()-short)>.02)short=lowness();share(counts);
  // 1. benches, cauldrons and the camera's idea of the table
  for(const q of seats){
+  const tone=(s.seats[q.i].who??q.i)%5;
+  if(q.tone!==tone){
+   q.tone=tone;q.doll.text='';
+   q.body.material.color.set(SEAT[tone][1]);
+   q.top.material.map=benchArt[tone]||(benchArt[tone]=tex(paintBench(tone)));
+   for(const m of [q.pot.userData.liq,q.pot.userData.aura])m.material.color.set(SEAT[tone][2])
+  }
   const p=place(q.i,counts),o=q.place;q.place=p;q.g.position.set(p.x,0,p.z);q.g.scale.setScalar(p.s);if(o&&!first&&Math.hypot(o.x-p.x,o.z-p.z)>.02){const g=q.g,a={...o};jobs.push(tween(480,e=>{g.position.set(lerp(a.x,p.x,e),0,lerp(a.z,p.z,e));g.scale.setScalar(lerp(a.s,p.s,e))}))}
   const u=potPlace(q.i,counts),g=q.pot,a={x:g.position.x,z:g.position.z,s:g.scale.x};
   if(first||!o){g.position.set(u.x,0,u.z);g.scale.setScalar(u.s)}else if(hint.kind!=='pour'&&Math.hypot(a.x-u.x,a.z-u.z)>.02)jobs.push(tween(480,e=>{g.position.set(lerp(a.x,u.x,e),0,lerp(a.z,u.z,e));g.scale.setScalar(lerp(a.s,u.s,e))}));
@@ -432,7 +439,7 @@ function setDolls(s,still){
  const c=s.seats.map(p=>p.cards.length);
  for(const q of seats){
   const d=q.doll,x=s.seats[q.i],r=rel(q.i),far=r>1&&r<n-1,to=dollAt(q,c),text=(x.short||x.name)+(far&&spread!==q.i?' ✧'+x.circle.reduce((a,b)=>a+b,0):'')+(x.ok?' ✓':'');
-  if(d.who!==x.who||d.mood!==x.mood){if(d.mood&&!still)d.pop=1;d.who=x.who;d.mood=x.mood||'normal';dress(d);d.fx.forEach(f=>{const t=DOLL?FX[d.mood]:null;f.visible=!!t;if(t&&f.material.map!==t){f.material.map=t;f.material.needsUpdate=true}})}
+  if(d.who!==x.who||d.mood!==x.mood){if(d.mood&&!still)d.pop=1;if(d.who!==x.who)d.body.visible=false;d.who=x.who;d.mood=x.mood||'normal';dress(d);d.fx.forEach(f=>{const t=DOLL?FX[d.mood]:null;f.visible=!!t;if(t&&f.material.map!==t){f.material.map=t;f.material.needsUpdate=true}})}
   if(d.text!==text){d.text=text;const m=d.plate.material;if(m.map)m.map.dispose();m.map=tex(word(text,{pill:SEAT[q.tone%5][1]+'f0',edge:SEAT[q.tone%5][2],size:74,max:far?380:292}));m.needsUpdate=true}
   d.to=to;if(still||!d.at||calm||opt.still===true)d.at={...to}
  }

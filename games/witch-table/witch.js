@@ -125,7 +125,7 @@ function figureMenu(who){
  const undoSize=own&&before!==portraitSize?btn('figuresize:'+before,before+'%に戻す','zoom-back'):'';
  modal(`<div class="figure-picker">
   <div class="figure-zoom" data-who="${who}" data-mood="${expression}" style="--ratio:${portraitSize/225}">${CAST.preview(who,expression,portraitPose(who))}</div>
-  <div class="pose-title"><strong>${CAST.name(who)}の立ち絵</strong>${undoSize}${btn('close','完了','primary')}</div>
+  <div class="pose-title">${own&&canChangeCast()?btn('matchcast',CAST.name(who)+'の立ち絵 ▸ キャラ変更','zoom-back'):'<strong>'+CAST.name(who)+'の立ち絵</strong>'}${undoSize}${btn('close','完了','primary')}</div>
   ${poseField(true,who)}${own?'':'<small>奥の駒は盤面に合わせて縮小されます。</small>'}</div>`,false,true);
 }
 const placeField=value=>`${poseField()}<div class="field"><b>背景</b>${btn('places',placeName(value)+'　›','where')}</div>`;
@@ -136,7 +136,8 @@ function placeMenu(){
  const fixed=isPlace(cfg.field),value=g?here:cfg.field,view=id=>'field/'+id+'-view.webp?v=2';
  const who=myCharacter();
  const enlarge=casting()&&scalable(who)&&!g?.mask?btn('figuremenu:'+who,CAST.name(who)+'を拡大','full'):'';
- modal('<h2>表示設定</h2>'+(withFriends()?friendDisplay():'')+enlarge+poseField(true)+'<h3>背景</h3>'+(N||g?'<p class="prompt">自分の画面だけ変わります。</p>':'')
+ const change=canChangeCast()?btn('matchcast','キャラ変更　'+CAST.name(who)+'　›','full primary'):'';
+ modal('<h2>表示設定</h2>'+change+(withFriends()?friendDisplay():'')+enlarge+poseField(true)+'<h3>背景</h3>'+(N||g?'<p class="prompt">自分の画面だけ変わります。</p>':'')
  +(g?`<div class="field stay"><b>次の対戦では</b><div class="seg">${btn('placestay:0','また変わる',fixed?'':'sel')}${btn('placestay:1','このまま',fixed?'sel':'')}</div></div>`:'')
  +'<div class="placelist">'+(g?'':btn('place:auto','<span class="any">'+PLACES.slice(0,4).map(([id])=>'<i style="background-image:url('+view(id)+')"></i>').join('')+'</span><b>一戦ごとに変わる</b>',fixed?'':'sel'))
  +PLACES.map(([id,t])=>btn('place:'+id,'<img src="'+view(id)+'" alt="" width="320" height="200" loading="lazy"><b>'+t+'</b>',id===value?'sel':'')).join('')+'</div>',true)
@@ -203,12 +204,35 @@ function seatNames(order){
 function rememberCast(i,t){
  const k=cfg.who.indexOf(t);if(k>=0)cfg.who[k]=cfg.who[i];cfg.who[i]=t;keep()
 }
-function castMenu(i){
- const inRoom=N?.state==='lobby',current=inRoom?myCharacter():cfg.who[i];
+function canChangeCast(){
+ if(!g||g.mask||g.phase==='result'||g.win?.length||N&&N.state!=='game')return false;
+ const p=g.ps[viewer()];return !!p&&!p.cpu
+}
+function appliedCast(k){
+ const hidden=!casting();
+ if(N)cfg.onlineCast=true;else cfg.cast=true;
+ rememberCast(N?0:g.ps[viewer()].id??viewer(),k);
+ CAST.all(hidden?g.ps.map(p=>p.who):[k]);
+ if(hidden&&table)table.cast(true);
+ if(!busy)render();
+ WWMusic.speak(k,'select');notice(CAST.name(k)+'に変更しました')
+}
+function swapCast(i,k){
+ if(!canChangeCast()||viewer()!==i||!CAST.order.includes(k))return closeDialog();
+ if(busy)return notice('演出が終わってから選んでください');
+ if(g.ps.some((p,j)=>j!==i&&p.who===k)){castMenu(i,true);return notice('そのキャラは使用中です')}
+ closeDialog();
+ if(g.ps[i].who===k&&casting())return;
+ if(N)return requestCharacter(k);
+ g.ps[i].who=k;appliedCast(k)
+}
+function castMenu(i,live=false){
+ const inRoom=N?.state==='lobby',current=live?g.ps[i].who:inRoom?myCharacter():cfg.who[i];
  const items=CAST.order.map(k=>{
-  const used=inRoom&&N.people.some((p,j)=>j!==N.me&&p.who===k);
-  return btn('pickcast:'+i+':'+k,CAST.tag(k,k===current?'happy':'normal')+'<small>'+CAST.name(k)+'</small>'+(used?'<small>使用中</small>':''),'c'+k%5+(k===current?' sel':''),used)
+  const used=live?g.ps.some((p,j)=>j!==i&&p.who===k):inRoom&&N.people.some((p,j)=>j!==N.me&&p.who===k);
+  return btn((live?'swapcast:':'pickcast:')+i+':'+k,CAST.tag(k,k===current?'happy':'normal')+'<small>'+CAST.name(k)+'</small>'+(used?'<small>使用中</small>':''),'c'+k%5+(k===current?' sel':''),used)
  }).join('');
+ if(live)return modal('<h2 class="match-cast">キャラ変更</h2><p>手札や得点、能力はそのままです。'+(N?'変更は友達の画面にも反映されます。':'')+'</p><div class="castlist">'+items+'</div>');
  modal('<h2>'+(cfg.names[i]||(cfg.h>1?(i+1)+'人目':'あなた'))+'のキャラ</h2><p>台と鍋の色も、キャラに合わせて変わります。</p><div class="castlist">'+items+'</div>')}
 
 /* ------------------------------------------------------------------ the 3D table, loaded while the title screen is up */
@@ -303,7 +327,7 @@ async function ending(gone){
  busy=!win;render(true);if(!table)showFlight();
  if(win){
   if(table){cue('win');table.cheer(g.ps.map((p,i)=>g.win.includes(p.name)?i:-1).filter(i=>i>=0))}
-  await wait(table?1500:1700);if(!gone()){if(!$('shroud').hidden&&$('dialog').querySelector('.figure-picker'))closeDialog();if($('shroud').hidden)victory()}return true
+  await wait(table?1500:1700);if(!gone()){if(!$('shroud').hidden&&$('dialog').querySelector('.figure-picker,.match-cast,[data-a=matchcast]'))closeDialog();if($('shroud').hidden)victory()}return true
  }
  const scored=g.ps.some(p=>sum(p.bonus));await read(document.hidden||N&&N.queue.length>1?0:table?scored?1900:1100:scored?4200:2600);if(gone())return true;busy=false
 }
@@ -784,6 +808,8 @@ function dispatch(key){
   return
  }
  if(a==='showcast'){cfg.cast=!!j;if(!j)WWMusic.quiet();return home()}
+ if(a==='matchcast')return canChangeCast()?castMenu(viewer(),true):closeDialog();
+ if(a==='swapcast')return swapCast(j,t);
  if(a==='pickcast')WWMusic.speak(t,'select');
  if(a==='figuremenu')return figureMenu(j);
  if(a==='figure'||a==='figuresize'){
@@ -881,7 +907,7 @@ function dispatch(key){
   }
  }
  if(a==='bulk'){checkpoint();bulk={n:0,skip:[]};return bulkOn(false)}
- if(a==='undo'&&undo.length){const u=undo.pop();g.ps[g.i]=u.p;g.phase=u.s;pickup=null;cue('back');return render()}
+ if(a==='undo'&&undo.length){const u=undo.pop();u.p.who=g.ps[g.i].who;g.ps[g.i]=u.p;g.phase=u.s;pickup=null;cue('back');return render()}
  if(a==='finish'){ // the first press only arms the button
   if(armed){if(Date.now()-armed<350&&!window.WW_STILL)return;disarm();return complete()} // a hasty double tap does not count as the second press
   armed=Date.now();const b=document.querySelector('[data-a="finish"]');if(b)b.outerHTML=sendButton();cue('tok');if(p.cards.some(c=>c.id!==-2&&plans(p,c).length))notice('まだ使えるカードがあります');calmDown=setTimeout(disarm,4000);return
@@ -901,7 +927,7 @@ document.addEventListener('click',e=>{
   showSymbol([+mark.dataset.symbol],box.left+box.width/2,box.top+box.height/2);
   if(!b||b.dataset.a.startsWith('look:'))return
  }
- if(hasten&&!(b&&/^(audio|music|guide|place|figure)/.test(b.dataset.a)))hasten();
+ if(hasten&&!(b&&/^(audio|music|guide|place|figure|matchcast|swapcast)/.test(b.dataset.a)))hasten();
  if(e.target===$('shroud'))return dismiss();
  if(!b||b.disabled||(!$('shroud').hidden&&!$('dialog').contains(b)))return;
  dispatch(b.dataset.a)

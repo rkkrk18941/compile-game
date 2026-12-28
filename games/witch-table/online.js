@@ -49,8 +49,38 @@ function spread(){ // everybody in the lobby sees the same list
  if(!N||N.role!=='host')return;if(N.state==='lobby'){N.people.forEach((p,i)=>{if(i)N.hub.send(p.cid,{...lobbyInfo(),you:i})});lobby()}saveRoom()
 }
 function saveRoom(){if(N&&N.role==='host')remember({role:'host',code:N.code,people:N.people,n:N.n,advanced:N.advanced,chain:N.chain,goal:N.goal,level:N.level,state:N.state,room:N.room?N.room.save():null})}
+// Only the owner of a live seat can change it. An appearance update never completes a turn.
+function roomCharacter(cid,who,games){
+ const room=N.room,game=room?.G;
+ if(N.state!=='game'||!game||games!==room.games||game.phase==='result'||game.win?.length)return '試合が終了しました';
+ const i=room.seats.findIndex(s=>s.cid===cid),person=N.people.find(p=>p.cid===cid);
+ if(!cid||i<0||!person||room.absent(i)||!CAST.order.includes(who))return 'キャラを変更できませんでした';
+ if(room.seats.some((s,j)=>j!==i&&s.who===who))return 'そのキャラは使用中です';
+ person.who=room.seats[i].who=game.ps[i].who=who;
+ room.tell();
+ return ''
+}
+function requestCharacter(who){
+ if(N.role==='host'){
+  const error=roomCharacter(N.people[0].cid,who,N.games);
+  return error?notice(error):appliedCast(who)
+ }
+ if(!N.link||N.down)return notice('再接続してから選んでください');
+ if(N.pendingCast)return notice('変更を確認しています');
+ const n=N,request={k:'character',who,games:N.games};n.pendingCast=request;
+ n.link.send(request);
+ setTimeout(()=>{
+  if(N!==n||n.pendingCast!==request)return;
+  n.pendingCast=null;
+  if(n.games===request.games&&n.state==='game')notice('変更を確認できません。部屋主も最新版で開いてください')
+ },6500)
+}
 function heard(cid,m){ // something from a guest
  if(!N||N.role!=='host')return;const back=(why,end)=>{N.hub.send(cid,{k:'no',why});if(end)setTimeout(()=>N&&N.hub.drop(cid),900)};
+ if(m.k==='character'){
+  const error=roomCharacter(cid,m.who,m.games);
+  return N.hub.send(cid,{k:'characterResult',who:m.who,games:m.games,error})
+ }
  if(m.k==='bye')return left_(cid,true);
  if(m.k==='hello'&&m.v!==PROTO)return back('version',true);
  if(m.k==='book'||m.k==='hello'&&m.book)books(cid,m);if(m.k==='book')return;
@@ -149,7 +179,17 @@ function hello(){if(!N||!N.link)return;const q=pair();N.asked=Date.now();N.link.
 function pair(){const l=N.state==='lobby'?N.people:N.shown&&g?g.ps:[],b=N.state==='lobby'?0:N.boss||0;return N.me!==b&&l[b]&&l[N.me]?[l[b].name,l[N.me].name]:null}
 function news(m){ // something from the person who opened the room
  N.heard=Date.now();N.tries=0;if(m.k==='who')return hello(); // the room was opened again and asks who is there
+ if(m.k==='characterResult'){
+  const req=N.pendingCast;
+  if(!req||req.games!==m.games||req.who!==m.who)return;
+  N.pendingCast=null;
+  if(N.state==='game'&&N.games===m.games&&!g?.win?.length){
+   if(m.error)notice(m.error);else appliedCast(m.who)
+  }
+  return
+ }
  if(m.k==='lobby'){
+  N.pendingCast=null;
   if(!N.people.length&&m.people[m.you]?.who!==cfg.who[0]){
    notice('希望のキャラは使用中です。「キャラ変更」から選び直せます')
   }
@@ -244,20 +284,24 @@ function before(M){
 }
 async function showView(v){
  const G=WWROOM.open(v),me=v.me,old=N.shown?g:null,was=old&&old.phase,same=!!old&&N.step===v.step&&N.games===v.games;
+ const who=G.ps[me].who,changed=same&&G.ps.some((p,i)=>p.who!==old.ps[i].who);
+ if(changed&&casting())CAST.all(G.ps.map(p=>p.who));
  WWRank.record(G,casting());
  if(N.sent&&(N.sent.step!==v.step||N.sent.games!==v.games||!v.todo.includes(me)))N.sent=null;
  if(N.half){const h=N.half.a,next=N.half.step!==v.step||N.half.games!==v.games;if(next&&h.back)notice('全員がそろったので、戻せませんでした');if(next||(h.back?v.todo.includes(me):h.redraw?G.ps[me].spent:G.ps[me].forced>=0))N.half=null}
- const todo=N.sent?v.todo.filter(i=>i!==me):v.todo;if(N.sent&&same){G.ps[me]=old.ps[me]} // the room has not heard the own decision yet
+ const todo=N.sent?v.todo.filter(i=>i!==me):v.todo;if(N.sent&&same){G.ps[me]={...old.ps[me],who}} // the room has not heard the own decision yet
  if(!same){bulk=pickup=null;if(old&&mine()&&!$('shroud').hidden&&!$('dialog').classList.contains('wide'))closeDialog()}
  while(busy){await nap(90);if(!N)return}
- const r=run,gone=()=>r!==run||!N,set=()=>{N.step=v.step;N.games=v.games;N.me=me;N.boss=v.boss;N.todo=todo;N.on=v.on;if(!same){N.since=Date.now();N.slow=false}};
+ const r=run,gone=()=>r!==run||!N,set=()=>{N.step=v.step;N.games=v.games;N.me=me;N.boss=v.boss;N.todo=todo;N.on=v.on;
+  if(changed&&!$('shroud').hidden&&$('dialog').querySelector('.match-cast'))castMenu(me,true);
+  if(!same){N.since=Date.now();N.slow=false}};
  if(todo.includes(me)&&!N.half){
   within(G,me);const k=N.kept; // a finished turn that was taken back goes on where it was
-  if(k&&k.step===v.step&&k.games===v.games&&same&&!mine()&&['arc','brew'].includes(G.phase)){G.ps[me]={...k.p,name:G.ps[me].name,cpu:false};G.phase='brew';undo=k.undo;N.kept=null}
+  if(k&&k.step===v.step&&k.games===v.games&&same&&!mine()&&['arc','brew'].includes(G.phase)){G.ps[me]={...k.p,name:G.ps[me].name,who,cpu:false};G.phase='brew';undo=k.undo;N.kept=null}
  }
  if(same&&mine()&&todo.includes(me)){ // others went on while this person is still deciding: their part is new, the own part stays
-  if(['dare','arc','brew','gift'].includes(was)||g.ps[me].random){G.ps[me]=g.ps[me];G.phase=was}else if(G.ps[me].hand.map(c=>c.u).join()!==g.ps[me].hand.map(c=>c.u).join())sel=null;
-  g=G;set();if($('shroud').hidden)render();else if(table)table.sync(snapshot());return
+  if(['dare','arc','brew','gift'].includes(was)||g.ps[me].random){G.ps[me]=g.ps[me];G.ps[me].who=who;G.phase=was}else if(G.ps[me].hand.map(c=>c.u).join()!==g.ps[me].hand.map(c=>c.u).join())sel=null;
+  g=G;set();if(changed||$('shroud').hidden)render();else if(table)table.sync(snapshot());return
  }
  if(!same){sel=null;undo=[];pickup=raised=null;if(table)table.peek(null);if(todo.includes(me)||!old)look=null}
  if(!old||N.games!==v.games||G.round<old.round||G.round>old.round+1){

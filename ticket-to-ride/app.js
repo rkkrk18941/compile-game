@@ -3,13 +3,13 @@
    Online: the host's browser runs the engine and the CPUs; every guest sends its moves and gets back its own view.
    Whatever happens arrives as (events, view): the presenter replays the events one by one (engine.reduceView), then
    settles on the view. One rule runs through the whole interface: the first tap only looks, the second one commits. */
-import { COLORS, COLOR_NAME, SEATS, cardFace, cardVars, wagonSVG, faceSVG, FACE_IDS, icon, postmark } from './art.js?v=20261231';
-import { loadThree, createScene } from './scene.js?v=20261231';
-import { createLabels } from './labels.js?v=20261231';
-import { CAST, castBy, lineOf, STAMPS } from './cast.js?v=20261231';
-import { createSound } from './sound.js?v=20261231';
-import { createFx } from './fx.js?v=20261231';
-import * as REC from './records.js?v=20261231';
+import { COLORS, COLOR_NAME, SEATS, cardFace, cardVars, wagonSVG, faceSVG, FACE_IDS, icon, postmark } from './art.js?v=20270101';
+import { loadThree, createScene } from './scene.js?v=20270101';
+import { createLabels } from './labels.js?v=20270101';
+import { CAST, castBy, lineOf, STAMPS } from './cast.js?v=20270101';
+import { createSound } from './sound.js?v=20270101';
+import { createFx } from './fx.js?v=20270101';
+import * as REC from './records.js?v=20270101';
 
 const M = window.TTR_MAP, E = window.TTR_ENG, AI = window.TTR_AI, P = window.TTR_PLAN, N = window.TTR_NET;
 const $ = (s) => document.querySelector(s), $$ = (s) => [...document.querySelectorAll(s)];
@@ -24,8 +24,8 @@ const store = {
 const prefs = {
   name: store.get('name', ''), face: store.get('face', 'kitsune'), level: store.get('level', 2), count: store.get('count', 3), color: store.get('color', 0),
   len: store.get('len', 45), cast: store.get('cast', [0, 1, 2, 3, 4]), sound: store.get('sound', true), bgm: store.get('bgm', true), buzz: store.get('buzz', true),
-  speed: store.get('pace', 1), guide: store.get('guide', 2), oneTap: store.get('oneTap', false), talk: store.get('talk', true), big: store.get('big', false),
-  names: store.get('names', 'fit'), marks: store.get('marks', false),
+  sort: store.get('sort', 'good'), speed: store.get('pace', 1), guide: store.get('guide', 2), oneTap: store.get('oneTap', false), talk: store.get('talk', true), big: store.get('big', false),
+  towns: store.get('towns', 'all'), marks: store.get('marks', false),
   quality: store.get('quality', navigator.deviceMemory && navigator.deviceMemory < 4 ? 'low' : 'high')
 };
 function pref(k, v) { prefs[k] = v; store.set(k === 'speed' ? 'pace' : k, v); }
@@ -86,11 +86,13 @@ function openLayer(html, o = {}) {
   l.innerHTML = html; l.classList.toggle('peek', !!o.peek); layerClose = o.onClose || null;
   l.onclick = (e) => { if (e.target === l && !o.hold) closeLayer(); };
   l.querySelectorAll('[data-close]').forEach((b) => { b.onclick = () => { snd.play('tap'); closeLayer(); }; });
-  hideCoach();
+  document.body.classList.add('sheeted'); hideCoach(); coverNow();
   return l;
 }
-function closeLayer() { const l = $('#layer'); if (!l.firstChild) return; l.innerHTML = ''; l.classList.remove('peek'); const f = layerClose; layerClose = null; if (f) f(); }
-const sheet = (title, body, foot, o = {}) => '<div class="sheet ' + (o.cls || '') + '" role="dialog" aria-label="' + esc(title) + '"' + (o.max ? ' style="max-height:' + o.max + '"' : '') + '><div class="sheet-h"><h3>' + title + '</h3>' + (o.noX ? '' : '<button class="ghost" data-close aria-label="閉じる">' + icon('x') + '</button>') + '</div><div class="sheet-b ' + (o.b || '') + '">' + body + '</div>' + (foot ? '<div class="sheet-f">' + foot + '</div>' : '') + '</div>';
+/* names keep out of what a sheet covers */
+function coverNow() { if (labels && match) { labels.cover(insetNow().bottom); scene.kick(); } }
+function closeLayer() { const l = $('#layer'); if (!l.firstChild) return; l.innerHTML = ''; l.classList.remove('peek'); document.body.classList.remove('sheeted'); const f = layerClose; layerClose = null; coverNow(); if (f) f(); }
+const sheet = (title, body, foot, o = {}) => '<div class="sheet ' + (o.cls || '') + '" role="dialog" aria-label="' + esc(title) + '"' + (o.max ? ' style="max-height:' + o.max + '"' : '') + '><div class="sheet-h"><h3>' + title + '</h3>' + (o.noX ? '' : '<button class="ghost" data-close aria-label="閉じる">' + icon('x') + '</button>') + '</div>' + (o.bar || '') + '<div class="sheet-b ' + (o.b || '') + '">' + body + '</div>' + (foot ? '<div class="sheet-f">' + foot + '</div>' : '') + '</div>';
 
 /* one-time tips while somebody learns the game */
 function coach(key, html) {
@@ -107,7 +109,7 @@ function nextTip() {
   if (view.phase === 'play' && view.turn === view.me && !view.step) {
     if (coach('turn', '1回の番でできるのは<b>1つだけ</b>。<span class="nb"><b>カードを2枚取る</b>（2回タップ）</span>・<span class="nb"><b>線路を敷く</b></span>・<span class="nb"><b>チケットを引く</b></span>のどれかです。')) return;
     if (prefs.guide && planLanes().length && coach('guide', '<b>水色の道</b>が、チケットをつなぐ近道です。同じ色のカードを、点線の数だけ集めましょう。')) return;
-    if (options().length && coach('claim', 'カードがそろいました。<b>「線路を敷く」</b>を押すと、いま敷ける線路だけが地図に残ります。')) return;
+    if (options().length && coach('claim', 'カードがそろいました。<span class="nb">地図の点線をタップするか、</span><span class="nb"><b>「線路を敷く」</b>の一覧から選びます。</span>')) return;
     if (view.face.includes(LOCO) && coach('loco', '<b>SL</b>はどの色の代わりにもなります。ただし表のSLを取ると、その番はその1枚で終わりです。')) return;
   }
 }
@@ -115,7 +117,7 @@ function nextTip() {
 /* ================================================================ the desk is built once and then only updated */
 const slots = [], hands = [];
 function buildDesk() {
-  $('#market').innerHTML = [0, 1, 2, 3, 4].map((i) => '<button class="tc" data-i="' + i + '"></button>').join('') + '<button class="tc back deck" data-i="5" aria-label="山札"><span class="tc-in"><b></b><i>山札</i></span></button>';
+  $('#market').innerHTML = [0, 1, 2, 3, 4].map((i) => '<button class="tc" data-i="' + i + '"></button>').join('') + '<button class="tc back deck" data-i="5" aria-label="山札"><span class="tc-in"><b></b><i>山札</i></span></button><span class="mnote" hidden></span>';
   $$('#market .tc').forEach((el) => { slots.push(el); el.onclick = () => tapCard(Number(el.dataset.i)); });
   $('#hand').innerHTML = COLORS.map((C, c) => '<button class="hc c' + c + '" data-c="' + c + '" style="' + cardVars(c) + '"><span class="hc-k">' + C.kanji + '</span><span class="hc-n"></span></button>').join('');
   $$('#hand .hc').forEach((el) => { hands.push(el); el.onclick = () => tapHand(Number(el.dataset.c)); });
@@ -176,13 +178,16 @@ function tellLate(t, d) { const x = late[t] = { d }; renderTickets(); const el =
 function renderTickets() {
   const list = view.tix.map((t) => ({ t, w: wayOf(t) })), rank = (x) => (x.w.done ? 2 : x.w.lost ? 1 : 0);
   list.sort((a, b) => rank(a) - rank(b));
-  put($('#tickets'), list.length ? list.map(({ t, w }) => {
+  const n = list.length, B = document.body.classList; $('#tickets').className = B.contains('roomy') || n < 3 || (B.contains('large') && !B.contains('wide') && n < 5) ? '' : B.contains('wide') && n < 5 ? 'many one' : 'many';
+  const fresh = put($('#tickets'), n ? list.map(({ t, w }) => {
     const T = M.tickets[t], own = w.own.reduce((s, r) => s + M.routes[r].len, 0), k = w.done ? 100 : w.lost ? 0 : Math.round(own / Math.max(1, own + w.trains) * 100);
-    const line = w.done ? '達成 ＋' + T.pts + '点' : w.lost ? 'つなげません −' + T.pts : w.short ? '列車が足りない' : 'あと' + w.trains + '両';
-    return '<button class="tk' + (w.done ? ' done' : w.lost ? ' lost' : '') + (ui.tix === t ? ' on' : '') + '" data-t="' + t + '" style="--k:' + k + '%" aria-label="' + tixName(t) + ' ' + T.pts + '点 ' + line + '"><span class="tk-c"><span>' + city(T.a) + '</span><span>' + city(T.b) + '</span></span><span class="tk-p">' + (w.done ? icon('check') : '') + T.pts + '</span>' + (late[t] && !w.done && !w.lost ? '<span class="tk-b">回り道 ＋' + late[t].d + '両</span>' : '') + '</button>';
+    const line = w.done ? '達成 ＋' + T.pts + '点' : w.lost ? 'つなげません −' + T.pts : w.short ? '列車が足りない' : (late[t] ? '回り道になって' : '') + 'あと' + w.trains + '両';
+    return '<button class="tk' + (w.done ? ' done' : w.lost ? ' lost' : late[t] ? ' late' : '') + (ui.tix === t ? ' on' : '') + '" data-t="' + t + '" style="--k:' + k + '%" aria-label="' + tixName(t) + ' ' + T.pts + '点 ' + line + '"><span class="tk-c"><i><span>' + city(T.a) + '</span><span>' + city(T.b) + '</span></i></span><span class="tk-p">' + (w.done ? icon('check') : '') + T.pts + '</span>' + (late[t] && !w.done && !w.lost ? '<span class="tk-b"><i>回り道 </i>＋' + late[t].d + '両</span>' : '') + '</button>';
   }).join('') : '<div class="tk-none">' + (view.phase === 'setup' ? '行き先チケットを選んでください' : '行き先チケットはまだありません') + '</div>');
-  $$('#tickets .tk').forEach((b) => { b.onclick = () => tapTicket(Number(b.dataset.t)); });
+  $$('#tickets .tk').forEach((b) => { b.onclick = () => tapTicket(Number(b.dataset.t)); }); if (fresh) squeeze();
 }
+/* long names are set a little narrower rather than cut off */
+function squeeze(boxes = $$('#tickets .tk-c')) { boxes.forEach((c) => { const i = c.firstChild; i.style.transform = ''; const k = c.clientWidth / Math.max(1, i.offsetWidth); if (k < 1) i.style.transform = 'scaleX(' + Math.max(0.5, k).toFixed(3) + ')'; }); }
 function renderMarket() {
   const mine = myTurn() && !(view.step && view.step.k === 'tix') && ui.sel < 0;
   $('#market').classList.toggle('idle', !mine);
@@ -204,15 +209,13 @@ function renderHand(keep) {
   if (ui.sel >= 0 && myTurn() && !view.step) { const ci = claimInfo(ui.sel), p = ci.pays[ui.pay] || ci.pays[0]; if (p) { pay = new Array(9).fill(0); if (p.c !== LOCO) pay[p.c] = ci.R.len - p.k; pay[LOCO] += p.k; } }
   $('#hand').classList.toggle('pick', !!pay || ui.color >= 0);
   hands.forEach((el, c) => {
-    const n = handShown[c]; el.classList.toggle('zero', !n); if (n) el.classList.remove('new'); put(el.querySelector('.hc-n'), n ? String(n) : '');
+    const n = handShown[c]; el.classList.toggle('zero', !n); put(el.querySelector('.hc-n'), n ? String(n) : '');
     el.classList.toggle('up', ui.color === c || !!(pay && pay[c]));
     let b = el.querySelector('.hc-d'); const s = pay && pay[c] ? '−' + pay[c] : '';
     if (!s) { if (b) b.remove(); } else { if (!b) { b = document.createElement('span'); b.className = 'hc-d'; el.appendChild(b); } if (b.textContent !== s) b.textContent = s; }
     el.setAttribute('aria-label', COLOR_NAME[c] + ' ' + n + '枚');
   });
 }
-/* where a card of colour c lands in the hand, also when it is the first of its colour */
-function handRect(c) { hands[c].classList.add('new'); return rect(hands[c]); }
 /* the message flips over like a departure board */
 let flapText = '';
 function flap(text, quiet) {
@@ -227,8 +230,21 @@ function bar(text, sub, acts, o = {}) {
   if (box._k !== key) { box._k = key; box.innerHTML = (acts || []).map((a) => '<button class="act ' + (a.cls || '') + '"' + (a.off ? ' disabled' : '') + '><span>' + a.t + '</span>' + '</button>').join(''); }
   (acts || []).forEach((a, i) => { const el = box.children[i]; if (el) el.onclick = () => { snd.unlock(); a.fn(); }; });
 }
+/* what the player is looking at, in the words of the bar */
+function lookText() {
+  if (ui.sel >= 0 || view.phase !== 'play') return null;
+  if (ui.tix >= 0) {
+    const w = wayOf(ui.tix), T = M.tickets[ui.tix]; if (w.done) return ['＋' + T.pts + '点', '達成しました']; if (w.lost) return ['−' + T.pts + '点', '<span class="nb">もう</span><span class="nb">つなげません</span>'];
+    const need = missing(w.lay).map((n, c) => (n ? chip(c, n) : '')).join(''); return ['あと' + w.trains + '両', need ? '<span class="need">' + need + '</span>' : '<span class="nb">カードは</span><span class="nb">足りています</span>'];
+  }
+  if (ui.color >= 0) {
+    const c = ui.color, can = options().some((o) => paysWith(o.r, c)), free = linesOf(c).map((r) => ({ r })).filter(sameTwin).length;
+    return c === LOCO ? ['SLを使う', can ? '敷ける所に印' : 'まだ敷けません'] : [COLORS[c].kanji + 'の線路', '<span class="nb">空き' + free + '本</span> <span class="nb">' + (can ? '敷ける所に印' : 'まだ敷けません') + '</span>'];
+  }
+  return null;
+}
 function renderBar() {
-  const v = view, m = match, no = (fn) => ({ t: 'やめる', cls: 'quiet', fn: () => { snd.play('tap'); fn(); } });
+  const v = view, m = match, look = lookText(), say = (t, s, a) => (look ? bar(look[0], look[1], a) : bar(t, s, a)), no = (fn) => ({ t: 'やめる', cls: 'quiet', fn: () => { snd.play('tap'); fn(); } });
   if (v.phase === 'over') { bar('ゲーム終了', '', [{ t: '結果を見る', fn: () => runFinale(true) }]); return; }
   if (m.waiting) { bar('送信中', '', []); return; }
   if (v.phase === 'setup') {
@@ -238,8 +254,8 @@ function renderBar() {
   }
   if (v.turn !== v.me || presenting) {
     const pl = m.players[v.turn] || {};
-    if (v.turn === v.me) { bar('あなたの番', '', []); return; }
-    bar(nameOf(v.turn) + 'の番', pl.kind !== 'cpu' && !pl.sub && pl.here === false ? '戻るのを待っています' : '', m.mode === 'cpu' ? [{ t: ff ? 'ふつうに戻す' : '早送り', cls: 'quiet', fn: () => { setFF(!ff); renderBar(); } }] : []);
+    if (v.turn === v.me) { say('あなたの番', '', []); return; }
+    say(nameOf(v.turn) + 'の番', pl.kind !== 'cpu' && !pl.sub && pl.here === false ? '戻るのを待っています' : '', m.mode === 'cpu' ? [{ t: ff ? 'ふつうに戻す' : '早送り', cls: 'quiet', fn: () => { setFF(!ff); renderBar(); } }] : []);
     return;
   }
   if (v.step && v.step.k === 'tix') { bar('残す行き先', '', [{ t: 'チケットを見る', fn: openChoose }]); return; }
@@ -253,19 +269,19 @@ function renderBar() {
     bar(ui.card === DECK ? '山札から取る？' : COLORS[v.face[ui.card]].kanji + 'を取る？', ui.hint ? hintText(ui.hint) : loco ? 'SLは1枚で番が終わります' : '', [no(() => { ui.card = -1; ui.hint = null; renderAll(); }), { t: '取る', cls: 'go', fn: () => takeCard(ui.card) }]);
     return;
   }
-  if (second()) { bar('もう1枚取る', '', []); return; }
+  if (second()) { say('もう1枚取る', '', []); return; }
   if (ui.ask === 'tickets') {
     bar('チケットを引く？', ui.hint ? hintText(ui.hint) : Math.min(3, v.tdeckN) + '枚から1枚以上残します', [no(() => { ui.ask = null; ui.hint = null; renderAll(); }), { t: '引く', cls: 'go', fn: () => act({ t: 'tickets' }) }]);
     return;
   }
   const n = options().length, canCards = v.deckN + v.discN > 0 || v.face.some((c) => c >= 0);
   if (!n && !canCards && v.tdeckN <= 0) { bar('できることがない', '', [{ t: 'パスする', fn: () => act({ t: 'pass' }) }]); return; }
-  bar('あなたの番', '', [{ t: 'チケット', off: v.tdeckN <= 0, cls: 'quiet', fn: () => { snd.play('tap'); ui.ask = 'tickets'; renderAll(); } }, { t: '線路を敷く', off: !n, fn: openOptions }]);
+  say('あなたの番', '', [{ t: 'チケット', off: v.tdeckN <= 0, cls: 'quiet', fn: () => { snd.play('tap'); ui.ask = 'tickets'; renderAll(); } }, { t: '線路を敷く', off: !n, fn: openOptions }]);
 }
 /* the chosen line, in place of the tickets and the market: where, how much, how to pay */
 function renderPanel() {
   const el = $('#panel');
-  if (ui.sel < 0 || view.phase === 'over') { el.hidden = true; el._h = ''; return; }
+  if (ui.sel < 0 || view.phase === 'over') { if (!el.hidden) { el.hidden = true; el._h = ''; coverNow(); } return; }
   const r = ui.sel, ci = claimInfo(r), R = ci.R, own = view.owner[r], mine = myTurn() && !view.step;
   let body = '';
   if (own >= 0) body = '<div class="pn-t"><b>' + esc(nameOf(own)) + '</b>の線路です</div>';
@@ -276,31 +292,32 @@ function renderPanel() {
   } else {
     const gain = P.claimGain(view, r), left = view.pl[view.me].trains - R.len;
     const tip = ui.hint ? '<b>' + hintText(ui.hint) + '</b>' : gain.length ? '<span class="yes">' + gain.map((t) => '「' + tixName(t) + '」達成 ＋' + M.tickets[t].pts + '点').join('、') + '</span>' : !mine ? 'あなたの番になったら敷けます' : left <= 8 ? '敷くと、列車は残り' + left + '両です' : '';
-    body = (ci.pays.length > 1 ? '<div class="pays">' + ci.pays.map((p, i) => '<button class="pay' + (i === ui.pay ? ' on' : '') + '" data-i="' + i + '" aria-pressed="' + (i === ui.pay) + '">' + payHTML(p, R) + '</button>').join('') + '</div>' : '<div class="pn-t">' + payHTML(ci.pays[0], R) + ' をはらいます</div>') + (tip ? '<div class="pn-t">' + tip + '</div>' : '');
+    body = (ci.pays.length > 1 ? '<div class="pays">' + ci.pays.map((p, i) => ({ p, i })).sort((a, b) => a.p.c - b.p.c || a.p.k - b.p.k).map(({ p, i }) => '<button class="pay' + (i === ui.pay ? ' on' : '') + '" data-i="' + i + '" aria-pressed="' + (i === ui.pay) + '">' + payHTML(p, R) + '</button>').join('') + '</div>' : '<div class="pn-t">' + payHTML(ci.pays[0], R) + ' をはらいます</div>') + (tip ? '<div class="pn-t">' + tip + '</div>' : '');
   }
   if (put(el, '<div class="pn-h"><h3>' + nb(R.a) + '<em>―</em>' + nb(R.b) + '</h3><span class="pn-pt">' + E.SCORE[R.len] + '<small>点</small></span><button class="pn-x" aria-label="閉じる">' + icon('x') + '</button></div>' + body)) {
     el.querySelector('.pn-x').onclick = () => { snd.play('tap'); clearSel(); };
     el.querySelectorAll('.pay').forEach((b) => { b.onclick = () => { ui.pay = Number(b.dataset.i); snd.play('tap'); renderPanel(); renderHand(); }; });
   }
-  el.hidden = false;
+  if (el.hidden) { el.hidden = false; coverNow(); }
 }
 function renderMarks() {
   if (!scene || !view) return;
   const over = view.phase === 'over', mine = myTurn() && !view.step;
   let can = mine ? options().map((o) => o.r) : [];
-  if (mine && ui.color >= 0) can = can.filter((r) => { const R = M.routes[r]; return ui.color === LOCO ? E.payments(view.hand, R).some((p) => p.k > 0) : E.payments(view.hand, R).some((p) => p.c === ui.color); });
+  if (ui.color >= 0) can = can.filter((r) => paysWith(r, ui.color));
   const lanes = over || ui.who >= 0 || ui.only ? [] : planLanes(), goal = new Map(), focus = new Set(), rings = [];
   if (!over && !ui.pick && !(ui.who >= 0)) view.tix.forEach((t) => { if (ui.tix >= 0 && ui.tix !== t) return; const w = wayOf(t); if ((w.done || w.lost) && ui.tix !== t) return; const T = M.tickets[t]; goal.set(T.a, t); goal.set(T.b, t); });
   if (ui.pick) ui.pick.forEach((t) => { const T = M.tickets[t]; goal.set(T.a, t); goal.set(T.b, t); });
+  const base = new Set(goal.keys()); (view.offer || view.tix).forEach((t) => { if (over || (!view.offer && wayOf(t).done)) return; base.add(M.tickets[t].a); base.add(M.tickets[t].b); });
   goal.forEach((t, c) => rings.push({ i: c }));
   if (ui.sel >= 0) { focus.add(M.routes[ui.sel].a); focus.add(M.routes[ui.sel].b); }
   if (ui.city >= 0) focus.add(ui.city);
   // looking at something: the lines that belong to it stay, the rest of the map steps back
   const trail = ui.glow || (ui.tix >= 0 ? wayOf(ui.tix).own : []), show = mine && (ui.lay || ui.color >= 0) && ui.sel < 0;
-  const only = over ? [] : ui.only ? ui.only : ui.sel >= 0 ? [ui.sel].concat(lanes) : show ? can : ui.glow ? (trail.length ? trail : null) : ui.tix >= 0 || (ui.pick && lanes.length) ? lanes : null;
+  const only = over ? [] : ui.only ? ui.only : ui.sel >= 0 ? [ui.sel].concat(lanes) : ui.color >= 0 ? can.concat(linesOf(ui.color)) : show ? can : ui.glow ? (trail.length ? trail : null) : ui.tix >= 0 || (ui.pick && lanes.length) ? lanes : null;
   scene.setMarks({ can, show, plan: show ? lanes.filter((r) => can.includes(r)) : lanes, sel: ui.sel, only, rings, glow: trail, glowColor: '#ffd45c' });
   const way = new Set(); (over || ui.sel >= 0 ? [] : lanes).concat(over ? [] : trail).forEach((r) => { way.add(M.routes[r].a); way.add(M.routes[r].b); });
-  labels.set({ goal, focus, way });
+  labels.set({ goal, focus, way, base });
 }
 function clearOfButtons() { const w = rect($('#window')); labels.avoid(['#btnMenu', '#btnView', '#btnStamp'].map((s) => $(s)).filter((b) => !b.hidden).map(rect).filter((r) => r.w).map((r) => ({ x0: r.x - w.x - 3, y0: r.y - w.y - 3, x1: r.x - w.x + r.w + 3, y1: r.y - w.y + r.h + 3 }))); }
 function renderButtons() {
@@ -328,22 +345,20 @@ function takeCard(i) {
   if (!myTurn() || (ui.card === i && (ui.ply !== view.ply || (i !== DECK && view.face[i] !== ui.cardC)))) { ui.card = -1; renderAll(); return; }
   act({ t: 'card', i });
 }
+/* a colour of the hand shows its lines: the free ones of that colour, and marked, what it can pay for right now */
+const paysWith = (r, c) => E.payments(view.hand, M.routes[r]).some((p) => (c === LOCO ? p.k > 0 : p.c === c));
+const linesOf = (c) => M.routes.map((R, r) => r).filter((r) => M.routes[r].col === c && P.open(view, r));
 function tapHand(c) {
-  if (!view || !view.hand || !view.hand[c]) return; snd.unlock(); snd.play('tap');
-  ui.color = ui.color === c ? -1 : c; ui.sel = -1; ui.hint = null; renderAll();
-  if (ui.color >= 0 && myTurn() && !view.step) { const n = options().filter((o) => { const ps = E.payments(view.hand, M.routes[o.r]); return c === LOCO ? ps.some((p) => p.k > 0) : ps.some((p) => p.c === c); }).length; toast(chip(c) + (n ? ' で敷ける線路は<b>' + n + '本</b>' : ' だけで敷ける線路はまだありません')); }
+  if (!view || !view.hand || view.phase !== 'play') return; snd.unlock(); snd.play('tap'); hideCoach();
+  Object.assign(ui, { color: ui.color === c ? -1 : c, sel: -1, tix: -1, city: -1, card: -1, ask: null, hint: null }); renderAll();
 }
 function tapTicket(t) {
   snd.unlock(); snd.play('tap'); ui.sel = -1; ui.hint = null; ui.city = -1;
   ui.tix = ui.tix === t ? -1 : t; renderAll();
   if (ui.tix < 0) { comeBack(); return; }
-  lend(); const w = wayOf(t), pts = [t].flatMap(() => [M.tickets[t].a, M.tickets[t].b]).map((i) => [M.cities[i].x, M.cities[i].y]);
-  w.hops.forEach((h) => scene.routePoints(h.r).forEach((q) => pts.push(q)));
-  const cover = insetNow(); cover.bottom += 52; scene.focusPoints(pts, cover, 2);      // the note under the map must not hide a city
-  const T = M.tickets[t];
-  if (w.done) toast('<b>' + tixName(t) + '</b> 達成　＋' + T.pts + '点', 'good');
-  else if (w.lost) toast('<b>' + tixName(t) + '</b> は、もうつなげません。最後に−' + T.pts + '点', 'bad');
-  else { const need = missing(w.lay).map((n, c) => (n ? chip(c, n) : '')).join(''); toast('あと<b>' + w.lay.length + '本・' + w.trains + '両</b>' + (need ? '　ほしい色 ' + need : ''), '', 3600); }
+  if (scene.isOverview()) return;      // it is all in sight already
+  lend(); const pts = [M.tickets[t].a, M.tickets[t].b].map((i) => [M.cities[i].x, M.cities[i].y]);
+  wayOf(t).hops.forEach((h) => scene.routePoints(h.r).forEach((q) => pts.push(q))); scene.focusPoints(pts, insetNow(), 2);
 }
 function onBoardTap(hit) {
   if (!view || !match) return; snd.unlock(); $('#stampPad').hidden = true;
@@ -353,7 +368,8 @@ function onBoardTap(hit) {
     const c = M.cities[hit.i], tx = view.tix.filter((t) => (M.tickets[t].a === hit.i || M.tickets[t].b === hit.i) && !wayOf(t).done);
     toast('<b>' + c.ja + '</b> ' + c.en + (tx.length ? '<br>行き先：' + tx.map(tixName).join('、') : '')); return;
   }
-  let r = hit.r; const R = M.routes[r];
+  let r = hit.r; const R = M.routes[r], at = ui.sel >= 0 && hit.list ? hit.list.indexOf(ui.sel) : -1;
+  if (at >= 0) { if (at + 1 < hit.list.length) selectRoute(hit.list[at + 1]); else { snd.play('tap'); clearSel(); } return; }      // the same place again: the next line under the finger
   if (R.twin >= 0) { const a = claimInfo(r), b = claimInfo(R.twin); if ((a.why || !a.pays.length) && !b.why && b.pays.length) r = R.twin; }
   if (ui.sel === r) { snd.play('tap'); clearSel(); return; }
   selectRoute(r);
@@ -371,9 +387,12 @@ function claim(r) {
 /* the part of the map window that a panel covers right now */
 function insetNow() {
   const w = rect($('#window')); let bottom = 0;
-  [$('#panel'), $('#layer .sheet'), $('#finale')].forEach((el) => { if (!el || el.hidden) return; const r = rect(el); if (r.h && r.x < w.x + w.w - 8 && r.y < w.y + w.h) bottom = Math.max(bottom, w.y + w.h - r.y); });
+  [$('#panel'), $('#layer .sheet'), $('#finale')].forEach((el) => { if (!el || el.hidden) return; const r = rect(el), tr = getComputedStyle(el).transform; if (tr && tr !== 'none') r.y -= new DOMMatrix(tr).m42; if (r.h && r.x < w.x + w.w - 8 && r.y < w.y + w.h) bottom = Math.max(bottom, w.y + w.h - r.y); });
   return { bottom: Math.min(bottom, w.h * 0.8), right: 18 };
 }
+
+/* above a sheet: the whole map when it still has a readable size there, otherwise the part that matters */
+function showAbove(pts, near) { const at = insetNow(); return scene.fits(at).k > Math.min(0.945, 11.62 / scene.whole) ? scene.overview(at) : scene.focusPoints(pts, at, near); }
 
 /* ================================================================ a hint: what a good player would do, and why */
 function hintText(h) {
@@ -455,23 +474,15 @@ function beginMatch(m, v) {
   if (v.phase === 'setup') setTimeout(() => { if (match === m) maybeOpenTickets(); }, dur(350));
   afterIdle();
 }
-/* the view a player starts from: the part of the map their tickets lie in */
+/* at rest the whole map is in the window, so nothing is ever outside it; closeUp goes to the part the tickets lie in */
 const there = (to) => { const c = scene.cam2; return Math.hypot(c.tx - to.tx, c.tz - to.tz) < 0.3 && Math.abs(c.zoom - to.zoom) < 0.03; };
-function focusHome(animate, close) {
-  if (!view) return Promise.resolve();
-  const pts = []; view.tix.forEach((t) => { if (!wayOf(t).done) pts.push(M.tickets[t].a, M.tickets[t].b); });
-  if (view.phase === 'over' || scene.base < 1.15 || pts.length < 2) { const B = M.BOX; return animate && there({ zoom: scene.base, tx: (B.x0 + B.x1) / 2, tz: (B.y0 + B.y1) / 2 }) ? Promise.resolve() : scene.home(animate); }
-  // every goal stands in the window with room for its name; when they lie too far apart the view steps back a little
-  const B = M.BOX, ends = (k) => { const v = pts.map((i) => M.cities[i][k]); return [Math.min(...v), Math.max(...v)]; }, [x0, x1] = ends('x'), [z0, z1] = ends('y');
-  const q0 = scene.seen(scene.base), side = 24, top = 42, foot = 28, fit = Math.max(1, scene.base * Math.min(1, q0.x * 2 * q0.s / ((x1 - x0) * q0.s + 2 * side), q0.z * 2 * q0.s / ((z1 - z0) * q0.s + top + foot))), zoom = close && fit < 1.15 ? scene.base : fit;
-  const q = scene.seen(zoom), within = (v, lo, hi) => (lo > hi ? (lo + hi) / 2 : Math.max(lo, Math.min(hi, v)));
-  const to = scene.tidy({ zoom, tx: (x0 + x1) / 2, tz: within((B.y0 + B.y1) / 2, z1 + foot / q.s - q.z, z0 - top / q.s + q.z) });
-  // near a coast the view goes all the way to it, so the cities there keep room for their names
-  const west = scene.tidy({ ...to, tx: B.x0 }).tx, east = scene.tidy({ ...to, tx: B.x1 }).tx, holds = (tx) => x0 - tx > side / q.s - q.x && x1 - tx < q.x - side / q.s;
-  const sea = (x, dir) => { for (let d = 1; d > 0.05; d -= 0.25) if (holds(x + dir * d)) return x + dir * d; return x; };
-  if (to.tx - west < 3 && to.tx - west <= east - to.tx && holds(west)) to.tx = sea(west, -1); else if (east - to.tx < 3 && holds(east)) to.tx = sea(east, 1);
-  if (animate) return there(to) ? Promise.resolve() : scene.glide(to, 480);
-  scene.cam2 = to; return Promise.resolve();
+function focusHome(animate) { const B = M.BOX; return animate && there({ zoom: scene.base, tx: (B.x0 + B.x1) / 2, tz: (B.y0 + B.y1) / 2 }) ? Promise.resolve() : scene.home(animate); }
+function closeUp() {
+  const pts = []; view.tix.forEach((t) => { if (!wayOf(t).done) pts.push(M.tickets[t].a, M.tickets[t].b); }); if (pts.length < 2) view.pl[view.me].routes.forEach((r) => pts.push(M.routes[r].a, M.routes[r].b));
+  const B = M.BOX, ends = (k) => { const v = pts.length ? pts.map((i) => M.cities[i][k]) : [B[k + 0], B[k + 1]]; return [Math.min(...v), Math.max(...v)]; }, [x0, x1] = ends('x'), [z0, z1] = ends('y');
+  // as large as fits all of them, with room for their names, but always a clear step closer
+  const q = scene.seen(1), zoom = Math.max(1.5, Math.min(2.2, 2 * q.x * q.s / ((x1 - x0) * q.s + 60), 2 * q.z * q.v / ((z1 - z0) * q.v + 80)));
+  return scene.glide(scene.tidy({ zoom, tx: (x0 + x1) / 2, tz: (z0 + z1) / 2 }), 480);
 }
 
 /* the local player acts */
@@ -503,7 +514,7 @@ function cpuChoose(v, level, style) {
   if (!workerFailed && typeof Worker !== 'undefined') {
     try {
       if (!worker) {
-        worker = new Worker('cpu-worker.js?v=20261231');
+        worker = new Worker('cpu-worker.js?v=20270101');
         worker.onmessage = (e) => { const r = workerWait.get(e.data.id); if (r) { workerWait.delete(e.data.id); r(e.data.a); } };
         worker.onerror = () => { workerFailed = true; workerWait.forEach((r) => r(undefined)); workerWait.clear(); };
       }
@@ -584,6 +595,8 @@ async function presentOne(u) {
   view = u.finalView; scene.setView(view); renderAll();
   if (view.phase === 'over' && !u.m.shownOver) { u.m.shownOver = true; await runFinale(false); }
 }
+/* what happens to the row of cards is told on the row itself */
+function rowNote(html, ms) { const el = $('#market .mnote'), id = (el._id || 0) + 1; el._id = id; el.innerHTML = html; el.hidden = false; setTimeout(() => { if (el._id === id) el.hidden = true; }, Math.max(1100, dur(ms))); }
 const chipEl = (p) => document.querySelector('.pl[data-p="' + p + '"]');
 const seatRect = (p) => { const el = chipEl(p); if (!el) return { x: innerWidth / 2, y: 20, w: 24, h: 32 }; const r = rect(el.querySelector('.pl-f') || el); return { x: r.cx - 11, y: r.cy - 14, w: 22, h: 29 }; };
 /* a card or ticket on its way (page pixels) */
@@ -642,7 +655,7 @@ async function animate(e, v) {
         addLog(e.p, '<b>' + esc(nameOf(e.p)) + '</b>が' + (e.i === DECK ? '山札から1枚' : chip(e.c) + 'を表から') + '取った'); if (e.c === LOCO && e.i !== DECK) sayOne(e.p, 'loco', 0.5);
       } else addLog(e.p, (known ? chip(e.c) : 'カード') + 'を' + (e.i === DECK ? '山札から' : '表から') + '取った');
       if (mine) {
-        const t = handRect(e.c); await fly({ from, to: t, c: e.c, up0: e.i !== DECK, up1: true, d: e.i === DECK ? 560 : 430 });
+        const t = rect(hands[e.c]); await fly({ from, to: t, c: e.c, up0: e.i !== DECK, up1: true, d: e.i === DECK ? 560 : 430 });
         handShown[e.c]++; renderHand(true); hands[e.c].classList.remove('bump'); void hands[e.c].offsetWidth; hands[e.c].classList.add('bump');
       } else await fly({ from, to: seatRect(e.p), c: known ? e.c : null, up0: e.i !== DECK, up1: e.i !== DECK, d: 460, fade: true, arc: 20 });
       break;
@@ -652,10 +665,10 @@ async function animate(e, v) {
       await fly({ from: rect(slots[5]), to: rect(s), c: e.c, up0: false, up1: true, d: 330, arc: 10 }); s._away = false; break;
     }
     case 'wipe': {
-      toast('表に<b>SL</b>が3枚出たので、5枚とも入れかえます', '', 3000); await wait(500); const d = rect(slots[5]);
+      rowNote('SLが3枚出たので、5枚とも入れかえます', 2300); await wait(650); const d = rect(slots[5]);
       await Promise.all([0, 1, 2, 3, 4].filter((i) => v.face[i] >= 0).map((i) => { const f = rect(slots[i]); slots[i]._away = true; slots[i].classList.add('gone'); return fly({ from: f, to: d, c: v.face[i], up1: false, d: 380, fade: true, arc: 8 }); })); break;
     }
-    case 'reshuffle': toast('山札がなくなったので、捨て札を切りなおしました'); snd.play('ticket'); await wait(260); break;
+    case 'reshuffle': rowNote('山札がなくなり、捨て札を切りなおしました', 2000); snd.play('ticket'); await wait(420); break;
     case 'claim': await animateClaim(e, v); break;
     case 'tdraw': {
       const n = e.ids ? e.ids.length : e.n; snd.play('ticket'); const from = rect($('#actions')), f = { x: from.x, y: from.y, w: 74, h: 34 };
@@ -682,7 +695,7 @@ async function animate(e, v) {
     case 'pass': showDid(e.p, 'パス'); addLog(e.p, '<b>' + esc(nameOf(e.p)) + '</b>はパス'); await wait(400); break;
   }
 }
-/* the camera follows what happens; on one's own turn it goes back. hand: null while the view rests on the tickets, true while
+/* the camera follows what happens; on one's own turn it goes back. hand: null while the whole map is in the window, true while
    the map is where the player's fingers left it, a place while the game has moved the camera away from there */
 let hand = null;
 const lend = () => { if (hand === true) hand = scene.aim; };
@@ -723,16 +736,17 @@ async function animateClaim(e, v) {
 async function ticketDone(t, routes) {
   const T = M.tickets[t], hops = P.ownWay(routes, T.a, T.b), lit = [];
   Object.assign(ui, { glow: [], pick: [t], only: hops.map((h) => h.r) }); renderMarks();
-  const pts = hops.flatMap((h) => scene.routePoints(h.r)); const box = $('#moment'), w = rect($('#window')); box.style.top = Math.max(8, w.y + w.h - 150) + 'px';
-  await scene.focusPoints(pts, { bottom: 150 }, 2.4, 420); snd.play('toot');
+  const box = $('#moment'), d = rect($('#market'));      // the card lies on the desk, so the whole ride is in sight
+  Object.assign(box.style, { top: d.y - 2 + 'px', left: d.x + 'px', right: innerWidth - d.x - d.w + 'px' });
+  if (!scene.isOverview()) await scene.focusPoints(hops.flatMap((h) => scene.routePoints(h.r)), {}, 2.4, 420); snd.play('toot');
   box.innerHTML = '<div class="mo-t"><div class="mo-c">' + city(T.a) + '<br><em>→</em>' + city(T.b) + '</div><div class="mo-p">' + T.pts + '</div></div>'; box.hidden = false;
   let chug = 0; const iv = setInterval(() => { if (chug++ < 40) snd.play('chug'); }, dur(120));
-  await scene.ride(hops, view.me, { onLeg: (i) => { lit.push(hops[i].r); ui.glow = lit.slice(); renderMarks(); } }); clearInterval(iv);
+  await scene.ride(hops, view.me, { size: scene.scale() < 18 ? 2.4 : 1.9, onLeg: (i) => { lit.push(hops[i].r); ui.glow = lit.slice(); renderMarks(); } }); clearInterval(iv);
   const card = box.firstChild; if (card) { snd.play('punch'); await wait(160); card.insertAdjacentHTML('beforeend', '<div class="mo-s">達成</div>'); snd.play('stamp'); snd.buzz([25, 40, 60]); renderTickets(); const r = rect(card); fx.burst(r.x + r.w - 90, r.cy, ['#ffffff', '#ffd23e', seat(view.me).hex, '#0a8fb0'], 34, { v: 330 }); }
   snd.play('done'); await wait(1250); if (card) card.classList.add('out'); await wait(240);
   box.hidden = true; box.innerHTML = ''; Object.assign(ui, { glow: null, pick: null, only: null }); renderMarks();
 }
-async function moment(html, ms) { const box = $('#moment'), w = rect($('#window')); box.style.top = w.y + w.h * 0.36 + 'px'; box.innerHTML = html; box.hidden = false; await wait(ms); box.hidden = true; box.innerHTML = ''; }
+async function moment(html, ms) { const box = $('#moment'), w = rect($('#window')); Object.assign(box.style, { top: w.y + w.h * 0.36 + 'px', left: '', right: '' }); box.innerHTML = html; box.hidden = false; await wait(ms); box.hidden = true; box.innerHTML = ''; }
 
 /* ================================================================ tickets */
 function maybeOpenTickets() { if (view && match && view.offer && !$('#layer .sheet') && (view.phase === 'setup' || (view.step && view.step.k === 'tix' && view.turn === view.me))) openChoose(); }
@@ -744,7 +758,7 @@ function openChoose() {
   const l = openLayer(sheet(view.phase === 'setup' ? '行き先を<b>2枚以上</b>えらぶ' : '残す行き先をえらぶ（1枚以上）', offer.map((t) => {
     const T = M.tickets[t], w = info.get(t);
     return '<button class="bt" data-t="' + t + '" aria-pressed="false"><span class="hole">' + icon('check') + '</span><span><span class="c">' + nb(T.a) + '<em>→</em>' + nb(T.b) + '</span><br><span class="i">' + (w.done ? '<span class="ok">もうつながっています</span>' : w.lost ? '<span class="ng">つなげる道がありません</span>' : '近道は' + (w.own.length ? 'あと' : '') + w.trains + '両') + '</span></span><span class="p">' + T.pts + '<small>点</small></span></button>';
-  }).join(''), '<span class="sum"></span><button class="btn main" id="tkOk"></button>', { b: 'tl', noX: view.phase !== 'setup' && false }), { peek: true, onClose: () => { ui.pick = null; ui.lines = null; if (view) renderAll(); } });
+  }).join(''), '<span class="sum"></span><button class="btn main" id="tkOk"></button>', { b: 'tl', cls: 'choose' }), { peek: true, onClose: () => { ui.pick = null; ui.lines = null; if (view) renderAll(); } });
   const foot = () => {
     const left = min - pick.size, ok = l.querySelector('#tkOk'), T = pick.size || view.tix.length ? P.together(view, [...pick]) : null, have = view.pl[view.me].trains;
     l.querySelector('.sum').innerHTML = pick.size ? '<span>列車</span><b' + (T.trains > have * 0.9 ? ' class="ng"' : '') + '>' + T.trains + '</b><span>／' + have + '両</span>' : '<span class="nb">タップすると</span> <span class="nb">地図に近道が出ます</span>';
@@ -753,11 +767,11 @@ function openChoose() {
   };
   l.querySelectorAll('.bt').forEach((b) => { b.onclick = () => {
     const t = Number(b.dataset.t); if (pick.has(t)) { pick.delete(t); snd.play('tap'); } else { pick.add(t); snd.play('ticket'); } lookAt = t; show(); foot();
-    const see = pick.size ? [...pick] : [t], pts = see.flatMap((x) => [M.tickets[x].a, M.tickets[x].b]).map((i) => [M.cities[i].x, M.cities[i].y]); see.forEach((x) => info.get(x).hops.forEach((h) => scene.routePoints(h.r).forEach((q) => pts.push(q)))); scene.focusPoints(pts, insetNow(), 1.4);
+    const see = pick.size ? [...pick] : [t], pts = see.flatMap((x) => [M.tickets[x].a, M.tickets[x].b]).map((i) => [M.cities[i].x, M.cities[i].y]); see.forEach((x) => info.get(x).hops.forEach((h) => scene.routePoints(h.r).forEach((q) => pts.push(q)))); showAbove(pts, 1.4);
   }; });
   l.querySelector('#tkOk').onclick = () => { if (pick.size < min || match !== m) return; const keep = offer.filter((t) => pick.has(t)); layerClose = null; closeLayer(); ui.pick = null; ui.lines = null; act({ t: 'keep', keep }); };
-  show(); foot();
-  scene.focusPoints(offer.flatMap((t) => [M.tickets[t].a, M.tickets[t].b]).map((i) => [M.cities[i].x, M.cities[i].y]), insetNow(), 1.3);
+  show(); foot(); squeeze([...l.querySelectorAll('.bt .c')].map((c) => c.parentNode));
+  showAbove(offer.flatMap((t) => [M.tickets[t].a, M.tickets[t].b]).map((i) => [M.cities[i].x, M.cities[i].y]), 1.3);
 }
 function openMyTickets() {
   if (!view) return; const list = view.tix.map((t) => ({ t, w: wayOf(t) })); let plus = 0, minus = 0; list.forEach(({ t, w }) => { if (w.done) plus += M.tickets[t].pts; else minus += M.tickets[t].pts; });
@@ -765,19 +779,44 @@ function openMyTickets() {
   const l = openLayer(sheet('あなたの行き先チケット', list.length ? list.map(({ t, w }) => { const T = M.tickets[t]; return '<button class="bt no' + (w.done ? ' done' : w.lost ? ' lost' : '') + '" data-t="' + t + '"><span><span class="c">' + nb(T.a) + '<em>→</em>' + nb(T.b) + '</span><br><span class="i">' + (w.done ? '<span class="ok">達成</span>' : w.lost ? '<span class="ng">もうつなげません</span>' : 'あと' + w.lay.length + '本・' + w.trains + '両') + '</span></span><span class="p">' + (w.done ? '＋' : '') + T.pts + '</span></button>'; }).join('') : '<p class="note">まだありません。</p>', '<span class="note">達成 <b>＋' + plus + '点</b>' + (minus ? '　残りを落とすと <b>−' + minus + '点</b>' : '') + '</span>', { b: 'tl' }), { peek: true });
   l.querySelectorAll('.bt').forEach((b) => { b.onclick = () => { closeLayer(); const t = Number(b.dataset.t); ui.tix = -1; tapTicket(t); }; });
 }
-/* the lines that can be laid now: the ones that help first, the rest on request. While it is open the map shows them too */
+/* every free line in one list, in the order the player likes: what helps the tickets, by colour, by points. What can be laid
+   now comes first; while the list is open the map marks those lines too */
+const SORTS = [['good', 'おすすめ順'], ['col', '色の順'], ['pts', '点の順']];
 const sameTwin = (o, i, all) => { const R = M.routes[o.r]; return !(R.twin >= 0 && M.routes[R.twin].col === R.col && all.some((x, j) => j < i && x.r === R.twin)); };
+function freeLines() {
+  const pay = options(), has = new Set(pay.map((o) => o.r)), c = cached(); if (!c.all) c.all = P.overall(view);
+  const way = new Set(c.all.lay.map((r) => AI.pairOf[r])), trains = view.pl[view.me].trains;
+  const rest = M.routes.map((R, r) => ({ r, R })).filter((x) => P.open(view, x.r) && !has.has(x.r)).map(({ r, R }) => ({ r, pts: E.SCORE[R.len], plan: way.has(AI.pairOf[r]), gain: [], lack: P.lacking(view.hand, R), no: trains < R.len ? 'trains' : 'cards' }));
+  return { now: pay.filter(sameTwin), later: rest.filter(sameTwin) };
+}
 function openOptions() {
-  const list = options().filter(sameTwin); if (!list.length || !myTurn() || view.step) return; snd.play('tap'); hideCoach(); Object.assign(ui, { card: -1, ask: null, hint: null, color: -1, tix: -1 });
+  if (!view || !view.hand || view.phase !== 'play') return; snd.play('tap'); hideCoach(); Object.assign(ui, { sel: -1, card: -1, ask: null, hint: null, color: -1, tix: -1, city: -1 });
+  const { now, later } = freeLines(), len = (o) => M.routes[o.r].len, byPts = (a, b) => len(b) - len(a) || a.r - b.r, near = (a, b) => b.plan - a.plan || a.lack - b.lack || byPts(a, b);
   const row = (o) => {
-    const R = M.routes[o.r], pay = claimInfo(o.r).pays[0];
-    return '<button class="op" data-r="' + o.r + '"><span class="c">' + nb(R.a) + '<em>―</em>' + nb(R.b) + (o.gain.length ? '<span class="t">達成</span>' : '') + '</span><span class="k">' + (pay ? payHTML(pay, R) : '') + '</span><span class="p">' + o.pts + '<small>点</small></span></button>';
+    const R = M.routes[o.r], pay = o.no ? null : claimInfo(o.r).pays[0], c = R.col, tags = [];
+    if (o.gain.length) tags.push('<span class="t ok">チケット達成</span>'); else if (o.plan) tags.push('<span class="t">近道</span>');
+    if (o.no) tags.push('<span class="w">' + (o.no === 'trains' ? '列車が足りない' : 'あと' + o.lack + '枚') + '</span>'); else if (pay && (c === GRAY || pay.k)) tags.push(payHTML(pay, R));
+    return '<button class="op' + (o.no ? ' no' : '') + '" data-r="' + o.r + '"><span class="sq ' + (c === GRAY ? 'gray' : 'c' + c) + '"' + (c < 8 ? ' style="' + cardVars(c) + '"' : '') + '><i>' + (c === GRAY ? '灰' : COLORS[c].kanji) + '</i>' + R.len + '</span><span class="c">' + nb(R.a) + '<em>―</em>' + nb(R.b) + '</span>' + (tags.length ? '<span class="k">' + tags.join('') + '</span>' : '') + '<span class="p">' + o.pts + '<small>点</small></span></button>';
   };
-  const good = list.filter((o) => o.gain.length || o.plan), first = good.length ? good : list.slice(0, 4), rest = list.filter((o) => !first.includes(o));
-  const l = openLayer(sheet(good.length ? 'チケットに近づく線路' : '敷ける線路', '<div class="ol">' + first.map(row).join('') + (rest.length ? '<button class="btn" id="opAll">ほかの線路も見る（' + rest.length + '本）</button>' : '') + '</div>', null, { max: '56%' }), { peek: true, onClose: () => { ui.lay = false; if (view) renderAll(); } });
-  const wire = () => l.querySelectorAll('.op').forEach((b) => { b.onclick = () => { closeLayer(); selectRoute(Number(b.dataset.r)); }; }); wire();
-  const all = l.querySelector('#opAll'); if (all) all.onclick = () => { snd.play('tap'); all.outerHTML = '<h4>ほかの線路（点の高い順）</h4>' + rest.map(row).join(''); wire(); };
-  ui.lay = true; renderAll();
+  const part = (h, l, c) => (l.length ? '<h4' + (c != null ? ' data-c="' + c + '"' : '') + '>' + h + '<small>' + l.length + '本</small></h4>' + l.map(row).join('') : '');
+  const show = () => {
+    if (prefs.sort === 'col') return [0, 1, 2, 3, 4, 5, 6, 7, GRAY].map((c) => { const of = (o) => M.routes[o.r].col === c, l = now.filter(of).sort(byPts).concat(later.filter(of).sort((a, b) => a.lack - b.lack || byPts(a, b))); return part(chip(c) + (c === GRAY ? '好きな1色で敷ける線路' : 'の線路'), l, c); }).join('');
+    if (prefs.sort === 'pts') return part('いま敷ける線路', now.slice().sort(byPts)) + part('カードが足りない線路', later.slice().sort(byPts));
+    const good = now.filter((o) => o.gain.length || o.plan), other = now.filter((o) => !good.includes(o)).sort(byPts);
+    return part('チケットに近づく線路', good) + part(good.length ? 'ほかの敷ける線路' : 'いま敷ける線路', other) + part('カードが足りない線路', later.slice().sort(near));
+  };
+  const l = openLayer(sheet('空いている線路', '<div class="ol"></div>', null, { max: '64%', bar: '<div class="sheet-t"><div class="seg" id="opSort" aria-label="並べ方">' + SORTS.map(([v, x]) => '<button data-v="' + v + '">' + x + '</button>').join('') + '</div><div class="cols" id="opCols"></div></div>' }), { peek: true, onClose: () => { ui.lay = false; if (view) renderAll(); } });
+  const fill = () => {
+    l.querySelector('.ol').innerHTML = show(); l.querySelector('.sheet-b').scrollTop = 0;
+    l.querySelectorAll('#opSort button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === prefs.sort)));
+    // by colour: a tap on a colour goes to its lines
+    const cols = l.querySelector('#opCols'), heads = [...l.querySelectorAll('.ol h4[data-c]')]; cols.hidden = !heads.length;
+    cols.innerHTML = heads.map((h) => { const c = Number(h.dataset.c); return '<button class="' + (c === GRAY ? 'gray' : 'c' + c) + '" data-c="' + c + '"' + (c < 8 ? ' style="' + cardVars(c) + '"' : '') + ' aria-label="' + (c === GRAY ? '灰色' : COLOR_NAME[c]) + 'の線路へ">' + (c === GRAY ? '灰' : COLORS[c].kanji) + '</button>'; }).join('');
+    cols.querySelectorAll('button').forEach((b) => { b.onclick = () => { snd.play('tap'); const box = l.querySelector('.sheet-b'), h = heads.find((x) => x.dataset.c === b.dataset.c); box.scrollTo({ top: h.offsetTop - box.offsetTop - 6, behavior: RM || TEST ? 'auto' : 'smooth' }); }; });
+    l.querySelectorAll('.op').forEach((b) => { b.onclick = () => { closeLayer(); selectRoute(Number(b.dataset.r)); }; });
+  };
+  l.querySelectorAll('#opSort button').forEach((b) => { b.onclick = () => { snd.play('flip'); pref('sort', b.dataset.v); fill(); }; });
+  fill(); ui.lay = true; renderAll();
 }
 
 /* ================================================================ the last count */
@@ -794,7 +833,7 @@ async function runFinale(again) {
   const line = (p, h) => { row(p).querySelector('.now-l').innerHTML = h; }, sums = (r, lng) => '<span>線路 <b>' + r.route + '</b></span><span>チケット <b>＋' + r.plus + (r.minus ? ' −' + r.minus : '') + '</b></span>' + (lng && r.bonus ? '<span class="ln">最長 <b>＋10</b></span>' : '');
   $('#fiX').onclick = () => { if (again || box._done) { closeFinale(); return; } skip = true; setPace(); };
   if (again) { skip = true; setPace(); }
-  document.body.classList.add('counting'); renderAll(); const fit = () => scene.overview(insetNow()); fit(); await wait(300); if (!live()) return;
+  document.body.classList.add('counting'); renderAll(); const fit = () => { coverNow(); scene.overview(insetNow()); }; fit(); await wait(300); if (!live()) return;
   // the points already on the board
   res.rows.forEach((r) => { row(r.p).querySelector('.r').style.width = pct(r.route); line(r.p, '<span>線路 <b>' + r.route + '</b></span>'); });
   const maxR = Math.max(...res.rows.map((r) => r.route)); for (let k = 1; k <= 12; k++) { res.rows.forEach((r) => set(r.p, Math.round(r.route * k / 12))); if (!again) snd.play('count', k); await wait(45); } if (!live()) return;
@@ -836,7 +875,7 @@ async function runFinale(again) {
   $('#fiTitle').onclick = () => { snd.play('tap'); quitToTitle(); }; $('#fiShare').onclick = shareResult; if (can) $('#fiAgain').onclick = () => { snd.play('tap'); if (m.mode === 'cpu') startSolo(true); else startHostMatch(lobby, true); };
   renderMarks();
 }
-function closeFinale() { finaleRun++; skip = false; setPace(); document.body.classList.remove('counting'); $('#finale').hidden = true; if (view && view.result) { ui.glow = null; const best = view.result.rows.filter((r) => r.bonus)[0]; if (best) { ui.glow = best.path.slice(); } renderAll(); scene.home(true); } }
+function closeFinale() { finaleRun++; skip = false; setPace(); document.body.classList.remove('counting'); $('#finale').hidden = true; coverNow(); if (view && view.result) { ui.glow = null; const best = view.result.rows.filter((r) => r.bonus)[0]; if (best) { ui.glow = best.path.slice(); } renderAll(); scene.home(true); } }
 async function shareResult() {
   const r = view.result, me = r.rows[view.me], url = location.origin + location.pathname;
   const text = 'チケット・トゥ・ライド　' + me.total + '点で' + (me.rank === 1 ? '優勝！' : view.n + '人中' + me.rank + '位') + '\n線路 ' + me.route + '点／チケット ' + me.done + '枚達成／一筆書き ' + me.longest + '両' + (me.bonus ? '（最長）' : '');
@@ -853,9 +892,9 @@ async function stayAwake(on) { try { if (!on) { if (lamp) { const l = lamp; lamp
 /* ================================================================ menus */
 function openMenu() {
   const inGame = !!(match && view);
-  const l = openLayer(sheet('メニュー', '<div class="stack">' + (inGame ? '<button class="btn" id="mnTix">行き先チケットを見る</button><button class="btn" id="mnLog">できごと</button>' : '') + '<button class="btn" id="mnRules">あそびかた</button><button class="btn" id="mnRec">旅の記録</button><button class="btn" id="mnSet">設定</button>' + (canFull ? '<button class="btn" id="mnFull">' + (isFull() ? '全画面をやめる' : '全画面で遊ぶ') + '</button>' : '') + (inGame ? '<button class="btn plain" id="mnQuit">タイトルへもどる</button>' : '') + '</div>'));
+  const l = openLayer(sheet('メニュー', '<div class="stack">' + (inGame ? '<button class="btn" id="mnTix">行き先チケットを見る</button>' + (view.phase === 'play' ? '<button class="btn" id="mnOps">空いている線路の一覧</button>' : '') + '<button class="btn" id="mnLog">できごと</button>' : '') + '<button class="btn" id="mnRules">あそびかた</button><button class="btn" id="mnRec">旅の記録</button><button class="btn" id="mnSet">設定</button>' + (canFull ? '<button class="btn" id="mnFull">' + (isFull() ? '全画面をやめる' : '全画面で遊ぶ') + '</button>' : '') + (inGame ? '<button class="btn plain" id="mnQuit">タイトルへもどる</button>' : '') + '</div>'));
   const on = (id, f) => { const el = l.querySelector(id); if (el) el.onclick = () => { snd.play('tap'); closeLayer(); f(); }; };
-  on('#mnTix', openMyTickets); on('#mnLog', () => openLayer(sheet('できごと', log.length ? logHTML(80) : '<p class="note">まだ何も起きていません。</p>', null, { max: '80%' }))); on('#mnRules', openRules); on('#mnRec', openRecords); on('#mnSet', openSettings); on('#mnFull', () => goFull(!isFull()));
+  on('#mnTix', openMyTickets); on('#mnOps', openOptions); on('#mnLog', () => openLayer(sheet('できごと', log.length ? logHTML(80) : '<p class="note">まだ何も起きていません。</p>', null, { max: '80%' }))); on('#mnRules', openRules); on('#mnRec', openRecords); on('#mnSet', openSettings); on('#mnFull', () => goFull(!isFull()));
   on('#mnQuit', () => {
     if (!match || (match.mode === 'cpu' && view.phase !== 'over')) { quitToTitle(); return; }
     if (view.phase === 'over') { quitToTitle(); return; }
@@ -872,14 +911,14 @@ function openSettings() {
   const seg = (id, t, opts, cur, note) => '<div class="field"><span>' + t + '</span><div class="seg" id="' + id + '">' + opts.map(([v, x]) => '<button data-v="' + v + '" aria-pressed="' + (String(v) === String(cur)) + '">' + x + '</button>').join('') + '</div>' + (note ? '<small>' + note + '</small>' : '') + '</div>';
   const sw = (id, t, on, note) => '<button class="sw" id="' + id + '" role="switch" aria-checked="' + !!on + '"><span>' + t + (note ? '<small>' + note + '</small>' : '') + '</span><i></i></button>';
   const l = openLayer(sheet('設定',
-    seg('sNames', '都市の名前', [['fit', '必要なものだけ'], ['all', '全部']], prefs.names, '地図を大きくすると、どちらでも全部出ます。') +
+    seg('sNames', '都市の名前', [['all', '全部'], ['fit', '線路に重ならない分だけ']], prefs.towns) +
     seg('sGuide', '道案内（水色の近道）', [[2, 'いつも'], [1, '選んだときだけ'], [0, 'なし']], prefs.guide) +
     seg('sSpeed', '動きの速さ', [[0.7, 'ゆっくり'], [1, 'ふつう'], [1.7, 'はやい']], prefs.speed) +
     '<div class="sws">' + sw('sBig', '文字を大きくする', prefs.big) + sw('sMarks', '色の印を付ける', prefs.marks, '色が見分けにくいとき、線路とカードに形の印が付きます') + sw('sTap', 'カードを1回タップで取る', prefs.oneTap, '確認なしで、触ったカードをすぐ取ります') + sw('sTalk', 'CPUのおしゃべり', prefs.talk) + sw('sSound', '効果音', prefs.sound) + sw('sBgm', 'BGM', prefs.bgm) + sw('sBuzz', '振動', prefs.buzz) + (canFull ? sw('sFull', '全画面', isFull()) : '') + sw('sQ', '画質を軽くする', prefs.quality === 'low', '動きが重いとき') + '</div>' +
     '<div class="two"><button class="btn" id="sTune">曲と音量</button><button class="btn" id="sTips">案内をもう一度</button></div>'));
   const bind = (id, fn) => l.querySelectorAll('#' + id + ' button').forEach((b) => { b.onclick = () => { l.querySelectorAll('#' + id + ' button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); snd.play('tap'); fn(b.dataset.v); }; });
   const flip = (id, fn) => { const b = l.querySelector('#' + id); if (b) b.onclick = () => { const on = b.getAttribute('aria-checked') !== 'true'; b.setAttribute('aria-checked', String(on)); snd.play('tap'); fn(on); }; };
-  bind('sSpeed', (v) => { pref('speed', Number(v)); setPace(); }); bind('sNames', (v) => { pref('names', v); labels.all(v === 'all'); scene.kick(); }); bind('sGuide', (v) => { pref('guide', Number(v)); if (view) renderAll(); });
+  bind('sSpeed', (v) => { pref('speed', Number(v)); setPace(); }); bind('sNames', (v) => { pref('towns', v); labels.all(v === 'all'); scene.kick(); }); bind('sGuide', (v) => { pref('guide', Number(v)); if (view) renderAll(); });
   flip('sMarks', (on) => { pref('marks', on); colorMarks(); }); flip('sTap', (on) => pref('oneTap', on)); flip('sTalk', (on) => pref('talk', on)); flip('sBig', (on) => { pref('big', on); bigText(); });
   flip('sSound', (on) => { pref('sound', on); snd.unlock(); snd.music(); snd.play('score'); }); flip('sBgm', (on) => { pref('bgm', on); snd.unlock(); snd.music(); }); flip('sBuzz', (on) => { pref('buzz', on); snd.buzz(40); }); flip('sFull', (on) => goFull(on)); flip('sQ', (on) => { pref('quality', on ? 'low' : 'high'); scene.setQuality(prefs.quality); });
   l.querySelector('#sTune').onclick = () => { if (!snd.openMusicPanel()) toast('曲の設定を読み込めませんでした', 'bad'); };
@@ -892,7 +931,7 @@ function openRecords() {
 }
 function openRules() {
   const pts = [1, 2, 3, 4, 5, 6];
-  openLayer(sheet('あそびかた', '<p>線路を敷いて、手元の<b>行き先チケット</b>に書かれた2つの都市をつなぎます。最後に点が一番多い人の勝ちです。</p><h4>番が来たら、1つだけえらぶ</h4><ol><li><b>カードを2枚取る</b>　表の5枚か山札から。<ul><li>' + chip(LOCO) + '（SL）はどの色の代わりにもなります。</li><li>表のSLを取ると、その番は1枚で終わり。2枚目に表のSLは取れません。山札から出たSLは1枚として数えます。</li><li>表にSLが3枚そろうと、5枚とも入れかえます。</li></ul></li><li><b>線路を1本敷く</b>　マスの数だけ、同じ色のカードを出します。灰色の線路は好きな1色で。離れた場所でもかまいません。</li><li><b>チケットを引く</b>　3枚引いて、1枚以上残します。</li></ol><h4>線路の点</h4><table class="st"><tr><th>両</th>' + pts.map((n) => '<td>' + n + '</td>').join('') + '</tr><tr><th>点</th>' + pts.map((n) => '<td>' + E.SCORE[n] + '</td>').join('') + '</tr></table><h4>2本ならんだ線路</h4><p>同じ人が両方は取れません。2〜3人のときは、どちらか1本しか使えません（使えない方は地図から消えます）。</p><h4>終わりかた</h4><p>番の終わりに誰かの列車が<b>残り2両以下</b>になったら、その人もふくめて全員があと1回ずつ。それで終わりです。</p><h4>最後の計算</h4><ul><li>つながったチケットは点が増え、つながらなかったチケットは同じ点だけ<b>減ります</b>。</li><li>一筆書きで一番長い線路の人に<b>＋10点</b>（同じ長さなら全員）。輪になっても、同じ都市を何度通ってもよく、同じ線路は1回だけ数えます。</li><li>同点なら、達成したチケットの多い人、次に一筆書き最長の人。</li></ul><h4>画面の見かた</h4><ul><li><b>細い点線</b>は空いている線路、<b>太い帯</b>は取られた線路（色は取った人）。</li><li>上の並び：点、残り列車、一筆書きの長さ（1位に「最長」）。押すと、カードやチケットの枚数も見られます。</li><li><b>水色</b>はあなたの行き先と、そこへの近道です。</li><li>チケット・手札・線路を押すと、関係のある線路だけが残ります。</li><li>地図：指でずらし、2本指で拡大。2回タップでそこへ寄ります。' + icon('fit') + 'で全体。大きくすると都市の名前が全部出ます。</li><li>' + icon('bulb') + 'を押すと、おすすめの手と理由が出ます（CPU戦だけ）。</li></ul><p class="note">カード110枚（8色×12枚とSL14枚）、チケット30枚、都市36、線路100本、列車1人45両（「みじかめ」は30両）。カードが足りないときなど細かい場面の扱いは、このゲームのRULES.mdに書いてあります。</p>', null, { max: '92%' }));
+  openLayer(sheet('あそびかた', '<p>線路を敷いて、手元の<b>行き先チケット</b>に書かれた2つの都市をつなぎます。最後に点が一番多い人の勝ちです。</p><h4>番が来たら、1つだけえらぶ</h4><ol><li><b>カードを2枚取る</b>　表の5枚か山札から。<ul><li>' + chip(LOCO) + '（SL）はどの色の代わりにもなります。</li><li>表のSLを取ると、その番は1枚で終わり。2枚目に表のSLは取れません。山札から出たSLは1枚として数えます。</li><li>表にSLが3枚そろうと、5枚とも入れかえます。</li></ul></li><li><b>線路を1本敷く</b>　マスの数だけ、同じ色のカードを出します。灰色の線路は好きな1色で。離れた場所でもかまいません。</li><li><b>チケットを引く</b>　3枚引いて、1枚以上残します。</li></ol><h4>線路の点</h4><table class="st"><tr><th>両</th>' + pts.map((n) => '<td>' + n + '</td>').join('') + '</tr><tr><th>点</th>' + pts.map((n) => '<td>' + E.SCORE[n] + '</td>').join('') + '</tr></table><h4>2本ならんだ線路</h4><p>同じ人が両方は取れません。2〜3人のときは、どちらか1本しか使えません（使えない方は地図から消えます）。</p><h4>終わりかた</h4><p>番の終わりに誰かの列車が<b>残り2両以下</b>になったら、その人もふくめて全員があと1回ずつ。それで終わりです。</p><h4>最後の計算</h4><ul><li>つながったチケットは点が増え、つながらなかったチケットは同じ点だけ<b>減ります</b>。</li><li>一筆書きで一番長い線路の人に<b>＋10点</b>（同じ長さなら全員）。輪になっても、同じ都市を何度通ってもよく、同じ線路は1回だけ数えます。</li><li>同点なら、達成したチケットの多い人、次に一筆書き最長の人。</li></ul><h4>画面の見かた</h4><ul><li><b>細い点線</b>は空いている線路、<b>太い帯</b>は取られた線路（色は取った人）。</li><li>上の並び：点、残り列車、一筆書きの長さ（1位に「最長」）。押すと、カードやチケットの枚数も見られます。</li><li><b>水色</b>はあなたの行き先と、そこへの近道です。</li><li>チケットや線路を押すと、関係のある線路が目立ちます。<b>手札の色</b>を押すと、その色の線路だけが目立ちます（0枚の色も押せます）。</li><li>ちがう線路が選ばれたら、同じ所をもう一度押すと、となりの線路に変わります。</li><li><b>「線路を敷く」</b>の一覧は、おすすめ順・色の順・点の順に並べかえられます。</li><li>地図：2本指で拡大、指でずらします。2回タップでそこへ寄ります。' + icon('fit') + 'で全体にもどります。</li><li>' + icon('bulb') + 'を押すと、おすすめの手と理由が出ます（CPU戦だけ）。</li></ul><p class="note">カード110枚（8色×12枚とSL14枚）、チケット30枚、都市36、線路100本、列車1人45両（「みじかめ」は30両）。カードが足りないときなど細かい場面の扱いは、このゲームのRULES.mdに書いてあります。</p>', null, { max: '92%' }));
 }
 
 /* ================================================================ screens */
@@ -1074,7 +1113,7 @@ function layout() {
   if (wide) { side = Math.round(Math.min(W * 0.5, Math.max(tight ? (view && view.n === 5 ? 366 : 322) : roomy ? 380 : 340, Math.min(tight ? 384 : H >= 860 ? 540 : 470, W - H * 1.41)))); cw = Math.min((side - 12 - 25 - 7) / 6, H * (tight ? 0.17 : 0.125) / 1.16, 88); hw = Math.min(tight ? 48 : 58, H * (tight ? 0.13 : 0.08)); }
   else { cw = Math.min((W - 16 - 30 - 7) / 6, H * 0.1 / 1.16, 92); hw = Math.max(40, Math.min(H * 0.066, 66)); }
   const st = document.documentElement.style; st.setProperty('--side', side + 'px'); st.setProperty('--cw', cw.toFixed(1) + 'px'); st.setProperty('--hw', hw.toFixed(1) + 'px');
-  if (scene) { const w = rect($('#window')); if (w.w > 4 && w.h > 4 && (Math.abs(scene.size.w - w.w) > 0.5 || Math.abs(scene.size.h - w.h) > 0.5)) scene.resize({ w: w.w, h: w.h, keep: document.body.classList.contains('ingame') && scene.size.w > 1 }); }
+  if (scene) { const w = rect($('#window')); if (w.w > 4 && w.h > 4 && (Math.abs(scene.size.w - w.w) > 0.5 || Math.abs(scene.size.h - w.h) > 0.5)) { const play = B.contains('ingame'); scene.resize({ w: w.w, h: w.h, keep: play && scene.size.w > 1, flat: !play }); } }
 }
 function colorMarks() { document.body.classList.toggle('marks', !!prefs.marks); if (scene) scene.setColorMarks(!!prefs.marks); }
 function bigText() { document.body.classList.toggle('bigtext', !!prefs.big); if (labels) { labels.big(prefs.big ? 1.18 : 1); scene.kick(); } }
@@ -1101,7 +1140,7 @@ function wire() {
   $('#lobAddCpu').onclick = () => { if (lobby && lobby.role === 'host') { snd.play('tap'); addCpu(lobby); } }; $('#lobStart').onclick = () => { if (lobby && lobby.role === 'host') { snd.unlock(); startHostMatch(lobby, false); } }; $('#lobLeave').onclick = () => { closeLobby(); resetOnlineUI(); showTitle(); };
   $('#lobInvite').onclick = async () => { if (!lobby) return; const url = location.origin + location.pathname + '?room=' + lobby.code; try { if (navigator.share) { await navigator.share({ title: 'チケット・トゥ・ライド', text: '部屋コード ' + lobby.code, url }); return; } } catch (e) { return; } try { await navigator.clipboard.writeText(url); $('#lobNote').textContent = '招待リンクをコピーしました。友達に送ってください。'; } catch (e) { $('#lobNote').textContent = url; } };
   $('#btnMenu').onclick = () => { snd.unlock(); snd.play('tap'); openMenu(); }; $('#btnHint').onclick = askHint; $('#btnStamp').onclick = () => { snd.unlock(); openStampPad(); };
-  $('#btnView').onclick = () => { snd.unlock(); snd.play('tap'); if (scene.isOverview()) { hand = null; focusHome(true, true); } else { hand = true; scene.overview(); } };
+  $('#btnView').onclick = () => { snd.unlock(); snd.play('tap'); if (scene.isOverview()) { hand = true; closeUp(); } else { hand = null; focusHome(true); } };
   $('#players').onclick = (e) => { const b = e.target.closest('.pl'); if (b) openPlayer(Number(b.dataset.p)); };
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { if ($('#layer').firstChild) closeLayer(); else if (ui.sel >= 0) clearSel(); } });
   window.addEventListener('pagehide', () => { if (lobby && lobby.role === 'host') closeLobby(); else if (lobby) { try { lobby.link.close(); } catch (e) { /* ignore */ } } saveSolo(); });
@@ -1117,9 +1156,9 @@ async function boot() {
     labels = createLabels($('#labels'));
   } catch (e) { console.error(e); $('#loader').classList.add('err'); $('#loaderMsg').innerHTML = '3Dの地図を表示できませんでした。<br>ブラウザを新しくするか、別のブラウザで開いてください。'; return; }
   scene.on('tap', onBoardTap); scene.on('gesture', () => { hand = true; $('#stampPad').hidden = true; });
-  scene.on('frame', () => { if (document.body.classList.contains('ingame')) { labels.update(scene); const o = scene.isOverview(), b = $('#btnView'), none = o && scene.base < 1.15; if (b.hidden !== none) { b.hidden = none; clearOfButtons(); } if (b._o !== o) { b._o = o; b.innerHTML = icon(o ? 'zoom' : 'fit'); b.setAttribute('aria-label', o ? '自分のチケットのあたりへ寄る' : '地図全体を見る'); } } });
+  scene.on('frame', () => { if (document.body.classList.contains('ingame')) { labels.update(scene); const o = scene.isOverview(), b = $('#btnView'), none = o && scene.whole > 21; if (b.hidden !== none) { b.hidden = none; clearOfButtons(); } if (b._o !== o) { b._o = o; b.innerHTML = icon(o ? 'zoom' : 'fit'); b.setAttribute('aria-label', o ? '自分のチケットのあたりへ寄る' : '地図全体を見る'); } } });
   scene.on('slow', () => { if (prefs.quality === 'high') { pref('quality', 'low'); scene.setQuality('low'); toast('動きを軽くするため、画質を下げました（設定で戻せます）'); } });
-  bigText(); colorMarks(); labels.all(prefs.names === 'all'); layout(); $('#loader').hidden = true;
+  bigText(); colorMarks(); labels.all(prefs.towns === 'all'); layout(); $('#loader').hidden = true;
   const room = N.cleanCode(params.get('room') || '');
   if (room.length === 4) { showTitle(); showScreen('#scrOnline'); $('#onCode').value = room; if (prefs.name) joinRoom(room); else { onlineErr('名前を入れて「入る」を押してください'); $('#onName').focus(); } } else showTitle();
 }
@@ -1127,6 +1166,6 @@ async function boot() {
 /* hooks for the browser test */
 window.__ttr = {
   get view() { return view; }, get match() { return match; }, get presenting() { return presenting; }, get presentStep() { return presentStep; }, get queueN() { return queue.length; }, get scene() { return scene; }, get ui() { return ui; }, get labels() { return labels; },
-  act, tapCard, tapHand, tapTicket, onBoardTap, insetNow, focusHome, selectRoute, startSolo, openChoose, openOptions, openMyTickets, openPlayer, openRecords, openRules, openSettings, askHint, quitToTitle, runFinale, options, claimInfo, renderAll, ticketDone, moment, showStamp, prefs
+  act, tapCard, tapHand, tapTicket, onBoardTap, insetNow, focusHome, selectRoute, startSolo, openChoose, openOptions, openMyTickets, openPlayer, openRecords, openRules, openSettings, askHint, quitToTitle, runFinale, options, claimInfo, renderAll, ticketDone, tellLate, moment, showStamp, prefs
 };
 boot();

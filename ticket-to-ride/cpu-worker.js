@@ -1,5 +1,5 @@
 /* チケット・トゥ・ライド — the CPU thinks here so the table never stutters. */
-var V = '?v=20261231';
+var V = '?v=20270101';
 importScripts('map.js' + V, 'engine.js' + V, 'ai.js' + V);
 self.onmessage = function (e) {
   var d = e.data || {};

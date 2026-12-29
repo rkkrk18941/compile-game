@@ -6,8 +6,12 @@
    The board is drawn like a railway's route map: pale land, nothing on it that is not needed for the game. A line
    that is still free is a row of thin dashes in its colour; a line somebody took is one thick band in that player's
    colour with plain wagons on it. When the player looks at something (a ticket, a colour, a line) everything else
-   steps back towards the paper. */
-import { COLORS, SEATS, LINE_HEX, markPath } from './art.js?v=20261231';
+   steps back towards the paper.
+
+   At rest the whole map is in the window. A window that is taller than the map draws the map taller too (C.tall): like
+   any route map it need not keep its true shape, and names and lines get the room. The stretch is the camera's; what lies
+   flat on the board (dashes, bands, pins) is cut so that it keeps its thickness and its right angles on the screen. */
+import { COLORS, SEATS, LINE_HEX, markPath } from './art.js?v=20270101';
 
 const THREE_URLS = [
   'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js',
@@ -24,10 +28,9 @@ export async function loadThree() {
 }
 
 const M = window.TTR_MAP, LAND = window.TTR_LAND;
-const GRAY = 9;
 const INK = '#33404d';
 export const GEO = M.geometry({ lane: 0.2, gap: 0.12, rc: 0.34 });
-const SLOT_W = 0.27, GOAL = '#0a8fb0';
+const SLOT_W = 0.27, GOAL = '#0a8fb0', FADE = 0.64;      // FADE: how far the other lines step back; every one stays visible
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -144,10 +147,19 @@ export function createScene(host, opts = {}) {
   }
   paintBoardTexture();
 
+  /* the camera; tall: how much higher than wide a board unit is drawn */
+  const V = { w: 1, h: 1 };
+  const C = { tx: BCX, tz: BCZ, zoom: 1, fit: 60, min: 0.45, max: 6, base: 1, near: 1, whole: 20, tall: 1, orbit: 0, lean: 0 };
+  /* the direction across a line that runs at `ang`, as long as a unit across the screen: square to the line as it is seen */
+  function across(ang) { const c = Math.cos(ang), s = Math.sin(ang), k = C.tall, L = Math.hypot(c, k * s), w = Math.sqrt(k) / L; return [-k * s * w, c / k * w]; }
+  /* a flat or standing piece on the board: along the line, up, across it */
+  function lay(m, x, y, z, ang, len, high, wide) { const [nx, nz] = across(ang); m.set(Math.cos(ang) * len, 0, nx * wide, x, 0, high, 0, y, Math.sin(ang) * len, 0, nz * wide, z, 0, 0, 0, 1); return m; }
+  function round(m, x, y, z, size) { const k = Math.sqrt(C.tall); m.set(size * k, 0, 0, x, 0, 1, 0, y, 0, 0, size / k, z, 0, 0, 0, 1); return m; }
+
   /* flat things lie in thin layers, drawn in order after the solid ones */
   const flat = (m, order) => { m.renderOrder = order; m.frustumCulled = false; world.add(m); return m; };
   const flatMat = (o) => Object.assign({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }, o);
-  const m4 = new T.Matrix4(), q = new T.Quaternion(), v3 = new T.Vector3(), s3 = new T.Vector3(), UP = new T.Vector3(0, 1, 0), color = new T.Color();
+  const m4 = new T.Matrix4(), color = new T.Color();
 
   /* ribbons that follow a route (track beds, glows, planned lines): one mesh per layer, rebuilt when its list changes */
   const SAMPLES = GEO.map((g) => { const P = g.path, S = [0]; for (let i = 1; i < P.length; i++) S.push(S[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1])); return { P, S, L: S[S.length - 1] }; });
@@ -162,16 +174,16 @@ export function createScene(host, opts = {}) {
     const geo = new T.BufferGeometry();
     const mat = lit ? new T.MeshLambertMaterial(flatMat({ vertexColors: true })) : new T.MeshBasicMaterial(flatMat({ vertexColors: true }));
     const mesh = flat(new T.Mesh(geo, mat), order);
-    mesh.receiveShadow = !!lit; mesh.visible = false;
+    mesh.receiveShadow = !!lit; mesh.visible = false; let last = [];
     function set(items) {      // [{ r, hw, c, pad, dash }]
-      const pos = [], col = [];
+      last = items; const pos = [], col = [];
       const quad = (a, b, c0, d) => { pos.push(a[0], y, a[1], b[0], y, b[1], c0[0], y, c0[1], c0[0], y, c0[1], b[0], y, b[1], d[0], y, d[1]); for (let i = 0; i < 6; i++) col.push(color.r, color.g, color.b); };
       items.forEach((it) => {
         const { L } = SAMPLES[it.r], pad = it.pad == null ? 0.24 : it.pad, hw = it.hw;
         color.set(it.c);
         const strip = (s0, s1, round) => {
           const n = Math.max(2, Math.ceil((s1 - s0) / 0.4)), rows = [];
-          const at = (s, w) => { const p = along(it.r, s), nx = -Math.sin(p.ang), nz = Math.cos(p.ang); return [[p.x + nx * w, p.z + nz * w], [p.x - nx * w, p.z - nz * w]]; };
+          const at = (s, w) => { const p = along(it.r, s), [nx, nz] = across(p.ang); return [[p.x + nx * w, p.z + nz * w], [p.x - nx * w, p.z - nz * w]]; };
           if (round) { const rad = Math.min(hw, 0.16); [0, 0.3, 0.6, 1].forEach((k) => rows.push(at(s0 + rad * (1 - Math.cos(k * Math.PI / 2)) , hw - rad + rad * Math.sin(k * Math.PI / 2)))); }
           for (let i = 0; i <= n; i++) rows.push(at(lerp(s0 + (round ? 0.16 : 0), s1 - (round ? 0.16 : 0), i / n), hw));
           if (round) { const rad = Math.min(hw, 0.16); [1, 0.6, 0.3, 0].forEach((k) => rows.push(at(s1 - rad * (1 - Math.cos(k * Math.PI / 2)), hw - rad + rad * Math.sin(k * Math.PI / 2)))); }
@@ -184,7 +196,7 @@ export function createScene(host, opts = {}) {
       if (lit) { const nor = new Float32Array(pos.length); for (let i = 1; i < nor.length; i += 3) nor[i] = 1; geo.setAttribute('normal', new T.BufferAttribute(nor, 3)); }
       mesh.visible = items.length > 0;
     }
-    return { set, mat, mesh };
+    return { set, mat, mesh, redo() { if (last.length) set(last); } };
   }
   const L_HI = ribbonLayer(1, 0.004), L_PLAN = ribbonLayer(2, 0.006), L_SEL = ribbonLayer(3, 0.008), L_BED = ribbonLayer(6, 0.012), L_GLOW = ribbonLayer(7, 0.014);
   // soft shadows of the trains, over everything printed
@@ -206,10 +218,9 @@ export function createScene(host, opts = {}) {
       const R = M.routes[s.r], own = v ? v.owner[s.r] : -1;
       // a lane nobody can use any more (two or three players) is simply gone
       if (own >= 0 || (v && R.twin >= 0 && v.owner[R.twin] >= 0 && v.n <= 3)) return;
-      q.setFromAxisAngle(UP, -s.ang);
-      dashes.setMatrixAt(shown.length, m4.compose(v3.set(s.x, 0.01, s.z), q, s3.set(s.len, 1, SLOT_W)));
-      if (R.col === 1) { dashEdge.setMatrixAt(edged, m4.compose(v3.set(s.x, 0.009, s.z), q, s3.set(s.len + 0.055, 1, SLOT_W + 0.075))); s.edge = edged++; }
-      if (marksOn && marks[R.col]) marks[R.col].setMatrixAt(count[R.col]++, m4.compose(v3.set(s.x, 0.011, s.z), q.identity(), s3.set(0.2, 1, 0.2)));
+      dashes.setMatrixAt(shown.length, lay(m4, s.x, 0.01, s.z, s.ang, s.len, 1, SLOT_W));
+      if (R.col === 1) { dashEdge.setMatrixAt(edged, lay(m4, s.x, 0.009, s.z, s.ang, s.len + 0.055, 1, SLOT_W + 0.075)); s.edge = edged++; }
+      if (marksOn && marks[R.col]) marks[R.col].setMatrixAt(count[R.col]++, round(m4, s.x, 0.011, s.z, 0.2));
       shown.push(s);
     });
     dashes.count = shown.length; dashEdge.count = edged; dashes.instanceMatrix.needsUpdate = dashEdge.instanceMatrix.needsUpdate = true;
@@ -227,7 +238,7 @@ export function createScene(host, opts = {}) {
     const key = slotKey + '|' + (focusOn ? [...focusOn].join() : '-') + '|' + [...near].join();
     if (key === tintKey) return; tintKey = key;
     shown.forEach((s, i) => {
-      const k = near.has(s.r) || (focusOn && focusOn.has(s.r)) ? 0 : focusOn ? 0.76 : 0, col = M.routes[s.r].col;
+      const k = near.has(s.r) || (focusOn && focusOn.has(s.r)) ? 0 : focusOn ? FADE : 0, col = M.routes[s.r].col;
       dashes.setColorAt(i, faded(LINE_HEX[col], k)); if (col === 1) dashEdge.setColorAt(s.edge, faded('#a4b0b9', k));
     });
     if (dashes.instanceColor) dashes.instanceColor.needsUpdate = true; if (dashEdge.instanceColor) dashEdge.instanceColor.needsUpdate = true;
@@ -247,7 +258,8 @@ export function createScene(host, opts = {}) {
   })();
   const disc = new T.PlaneGeometry(1, 1); disc.rotateX(-Math.PI / 2);
   const pins = flat(new T.InstancedMesh(disc, new T.MeshBasicMaterial(flatMat({ map: pinTex })), M.cities.length), 12);
-  M.cities.forEach((c, i) => { m4.compose(v3.set(c.x, 0.03, c.y), q.identity(), s3.set(0.52, 1, 0.52)); pins.setMatrixAt(i, m4); });
+  function setPins() { M.cities.forEach((c, i) => pins.setMatrixAt(i, round(m4, c.x, 0.03, c.y, 0.52))); pins.instanceMatrix.needsUpdate = true; }
+  setPins();
   const goalTex = (() => {
     const c = canvas(192, 192), x = c.getContext('2d');
     x.fillStyle = '#ffffff'; x.beginPath(); x.arc(96, 96, 95, 0, Math.PI * 2); x.fill();
@@ -255,7 +267,8 @@ export function createScene(host, opts = {}) {
     x.fillStyle = '#ffffff'; x.beginPath(); x.arc(96, 96, 36, 0, Math.PI * 2); x.fill();
     return tex(c);
   })();
-  const rings = flat(new T.InstancedMesh(disc, new T.MeshBasicMaterial(flatMat({ map: goalTex })), M.cities.length), 13); rings.count = 0;
+  const rings = flat(new T.InstancedMesh(disc, new T.MeshBasicMaterial(flatMat({ map: goalTex })), M.cities.length), 13); rings.count = 0; let ringed = [];
+  function setRings(list) { ringed = list; list.forEach((o, i) => { const c = M.cities[o.i]; rings.setMatrixAt(i, round(m4, c.x, 0.032, c.y, 0.92)); }); rings.count = list.length; rings.instanceMatrix.needsUpdate = true; }
 
   /* train pieces: an engine and coaches per seat */
   let seats = SEATS.slice();
@@ -275,8 +288,7 @@ export function createScene(host, opts = {}) {
     const nl = [0, 0, 0, 0, 0], nc = [0, 0, 0, 0, 0];
     cars.forEach((c) => {
       if (c.vis <= 0.01) return;
-      q.setFromAxisAngle(UP, -c.ang);
-      m4.compose(v3.set(c.x, c.y, c.z), q, s3.set(c.sc * c.vis, c.vis, c.vis * (c.seat === me() ? 1.06 : 0.84)));
+      lay(m4, c.x, c.y, c.z, c.ang, c.sc * c.vis, c.vis, c.vis * (c.seat === me() ? 1.06 : 0.84));
       const F = fleet[c.seat];
       if (c.head) F.loco.setMatrixAt(nl[c.seat]++, m4); else F.coach.setMatrixAt(nc[c.seat]++, m4);
     });
@@ -314,8 +326,8 @@ export function createScene(host, opts = {}) {
   }
 
   /* ------------------------------------------------ the camera */
-  const V = { w: 1, h: 1 };
-  const C = { tx: BCX, tz: BCZ, zoom: 1, fit: 60, min: 0.45, max: 5, base: 1, orbit: 0, lean: 0 };
+  // what must be in the window when the whole map is shown: every city, with room for the names at the coasts
+  const FR = { x0: BX.x0 + 0.75, x1: BX.x1 - 0.75, y0: BX.y0 + 0.5, y1: BX.y1 - 0.5 }, FW = FR.x1 - FR.x0, FH = FR.y1 - FR.y0;
   function tiltFor(z) { return clamp(0.1 + (z - 1) * 0.13, 0.1, 0.62) + C.lean; }
   function placeCamera() {
     const d = C.fit / C.zoom, t = tiltFor(C.zoom);
@@ -328,7 +340,7 @@ export function createScene(host, opts = {}) {
   function computeFit() {
     const save = Object.assign({}, C); C.lean = 0; C.orbit = 0;
     const solve = (test) => { let lo = 5, hi = 500; for (let i = 0; i < 34; i++) { C.fit = (lo + hi) / 2; C.zoom = 1; C.tx = BCX; C.tz = BCZ; placeCamera(); if (test()) hi = C.fit; else lo = C.fit; } return hi; };
-    const ext = () => { const a = [[BX.x0, BX.y0], [BX.x1, BX.y0], [BX.x0, BX.y1], [BX.x1, BX.y1]].map(([x, z]) => project(x, 0, z)); return { w: Math.max(...a.map((p) => p[0])) - Math.min(...a.map((p) => p[0])), h: Math.max(...a.map((p) => p[1])) - Math.min(...a.map((p) => p[1])) }; };
+    const ext = () => { const a = [[FR.x0, FR.y0], [FR.x1, FR.y0], [FR.x0, FR.y1], [FR.x1, FR.y1]].map(([x, z]) => project(x, 0, z)); return { w: Math.max(...a.map((p) => p[0])) - Math.min(...a.map((p) => p[0])), h: Math.max(...a.map((p) => p[1])) - Math.min(...a.map((p) => p[1])) }; };
     const contain = solve(() => { const e = ext(); return e.w <= V.w - 4 && e.h <= V.h - 4; });
     const tall = solve(() => ext().h <= V.h - 2), wide = solve(() => ext().w <= V.w - 2);
     Object.assign(C, save);
@@ -338,9 +350,9 @@ export function createScene(host, opts = {}) {
   function clampCam() {
     C.zoom = clamp(C.zoom, C.min, C.max);
     // any edge of the map can be brought well inside the window; closer up, every point can be centred
-    const hw = BW / 2, hh = BH / 2, k = 0.55, seenX = hw * (C.zoomX || 1) / C.zoom, seenZ = hh * (C.zoomZ || 1) / C.zoom;
-    reach = { x: Math.max(0.5, hw - Math.min(hw, seenX) * k), z: Math.max(0.5, hh - Math.min(hh, seenZ) * k) };
-    if (C.zoom <= 1.02 && !C.free) reach = { x: Math.max(0.2, hw - seenX), z: Math.max(hh * 0.45, hh * (C.zoomZ || 1) / C.zoom) };
+    const hw = BW / 2, hh = BH / 2, k = 0.55, see = seen(C.zoom);
+    reach = { x: Math.max(0.5, hw - Math.min(hw, see.x) * k), z: Math.max(0.5, hh - Math.min(hh, see.z) * k) };
+    if (C.zoom <= 1.02 && !C.free) reach = { x: 0.2, z: Math.max(hh * 0.45, see.z) };
     C.tx = clamp(C.tx, BCX - reach.x, BCX + reach.x); C.tz = clamp(C.tz, BCZ - reach.z, BCZ + reach.z);
   }
   const ray = new T.Raycaster(), ndc = new T.Vector2(), ground = new T.Plane(new T.Vector3(0, 1, 0), 0);
@@ -359,9 +371,10 @@ export function createScene(host, opts = {}) {
     return tween(ms(dur), (k) => { if (serial !== glideSerial) return; C.zoom = a.zoom * Math.pow(to.zoom / a.zoom, k); C.tx = lerp(a.tx, to.tx, k); C.tz = lerp(a.tz, to.tz, k); clampCam(); placeCamera(); }, ease).then((x) => { if (aim && aim.serial === serial) aim = null; return x; });
   }
   function home(animate) { const to = { zoom: C.base, tx: BCX, tz: BCZ }; if (animate) return glide(to); Object.assign(C, to); clampCam(); placeCamera(); return Promise.resolve(); }
-  /* the whole map in the part of the window that is not covered from below */
+  /* how large the whole map can be in the part of the window that is not covered from below (1: as large as at rest) */
+  function fits(inset = {}) { const s = V.h / (2 * C.fit * Math.tan(cam.fov * Math.PI / 360)); return { s, k: clamp((V.h - (inset.bottom || 0) - 6) / (FH * s + 6), 0.45, 1) }; }
   function overview(inset = {}) {
-    const s = V.h / (2 * C.fit * Math.tan(cam.fov * Math.PI / 360)), room = V.h - (inset.bottom || 0) - 6, k = clamp(room / (BH * s + 6), 0.45, 1);
+    const { s, k } = fits(inset);
     return glide({ zoom: k, tx: BCX, tz: BCZ + (inset.bottom || 0) / 2 / (s * k) });
   }
   const isOverview = () => C.zoom < 1.04;
@@ -376,18 +389,18 @@ export function createScene(host, opts = {}) {
       for (let j = 0; j < 3; j++) { const g = groundAt(safe.x + safe.w / 2, safe.y + safe.h / 2); if (g) { C.tx += mx - g.x; C.tz += mz - g.z; placeCamera(); } }
       return pts.every((p) => { const s = project(p[0], 0.1, p[1]); return s[0] >= safe.x - 1 && s[0] <= safe.x + safe.w + 1 && s[1] >= safe.y - 1 && s[1] <= safe.y + safe.h + 1; });
     };
-    let lo = 0.6, hi = Math.min(maxZoom * C.base, C.max);
+    let lo = 0.6, hi = Math.min(maxZoom * C.near, C.max);
     if (!tryZoom(hi)) { for (let i = 0; i < 18; i++) { const mid = (lo + hi) / 2; if (tryZoom(mid)) lo = mid; else hi = mid; } tryZoom(lo); }
     const to = { zoom: Math.max(0.7, C.zoom), tx: C.tx, tz: C.tz };
     Object.assign(C, save); placeCamera();
     return tidy(to, inset);
   }
   /* when the camera moves by itself it does not show bare table beside a map that could fill the window */
-  function seen(zoom) { const s = V.h / (2 * (C.fit / zoom) * Math.tan(cam.fov * Math.PI / 360)); return { s, x: V.w / 2 / s, z: V.h / 2 / s / Math.cos(tiltFor(zoom)) }; }      // px per board unit, half the window in board units
+  function seen(zoom) { const v = V.h / (2 * (C.fit / zoom) * Math.tan(cam.fov * Math.PI / 360)), s = v / C.tall; return { s, v, x: V.w / 2 / s, z: V.h / 2 / v / Math.cos(tiltFor(zoom)) }; }      // px per board unit across and down, half the window in board units
   function tidy(to, inset = {}) {
-    const { s, x: hx, z: hz } = seen(to.zoom), m = 0.3;
+    const { s, v: sv, x: hx, z: hz } = seen(to.zoom), m = 0.3;
     const fitIn = (v, lo, hi) => (lo > hi ? (lo + hi) / 2 : clamp(v, lo, hi));
-    return { zoom: to.zoom, tx: fitIn(to.tx, BX.x0 + hx - m - (inset.left || 0) / s, BX.x1 - hx + m + (inset.right || 0) / s), tz: fitIn(to.tz, BX.y0 + hz - m - (inset.top || 0) / s, BX.y1 - hz + m + (inset.bottom || 0) / s) };
+    return { zoom: to.zoom, tx: fitIn(to.tx, BX.x0 + hx - m - (inset.left || 0) / s, BX.x1 - hx + m + (inset.right || 0) / s), tz: fitIn(to.tz, BX.y0 + hz - m - (inset.top || 0) / sv, BX.y1 - hz + m + (inset.bottom || 0) / sv) };
   }
   function focusPoints(pts, inset, maxZoom, dur) { return glide(frameFor(pts, inset, maxZoom), dur || 520); }
   function routePoints(r) { return GEO[r].path.filter((p, i) => i % 6 === 0).concat([GEO[r].path[GEO[r].path.length - 1]]); }
@@ -397,7 +410,7 @@ export function createScene(host, opts = {}) {
     const seen = pts.every((p) => { const s = project(p[0], 0.1, p[1]); return s[0] > 14 + (inset.left || 0) && s[0] < V.w - 14 - (inset.right || 0) && s[1] > 16 + (inset.top || 0) && s[1] < V.h - 16 - (inset.bottom || 0); });
     if (seen) return Promise.resolve(false);
     // keep the zoom the player chose when the route fits at it
-    const to = frameFor(pts, inset, clamp(C.zoom / C.base, 1, 1.5));
+    const to = frameFor(pts, inset, clamp(C.zoom / C.near, 1, 1.5));
     return glide(to, dur || 480).then(() => true);
   }
 
@@ -465,8 +478,9 @@ export function createScene(host, opts = {}) {
     const best = near[0], lim = Math.max(20, unit * 0.55);
     if (city.d < Math.max(11, unit * 0.32)) return { kind: 'city', i: city.i };
     if (best.d < lim) {
-      const good = near.find((n) => prefer.has(n.r) && n.d < Math.min(lim, best.d + Math.max(9, unit * 0.25)));
-      return { kind: 'route', r: (good || best).r };
+      const good = near.find((n) => prefer.has(n.r) && n.d < Math.min(lim, best.d + Math.max(9, unit * 0.25))) || best;
+      // everything the finger covers, the likeliest first: another tap on the same place goes on to the next one
+      return { kind: 'route', r: good.r, list: [good.r].concat(near.filter((n) => n !== good && n.d < Math.min(lim, best.d + 12)).map((n) => n.r)).slice(0, 5) };
     }
     if (city.d < Math.max(20, unit * 0.6)) return { kind: 'city', i: city.i };
     return null;
@@ -484,9 +498,7 @@ export function createScene(host, opts = {}) {
     L_PLAN.set(plan.filter((r) => r !== sel).map((r) => ({ r, hw: 0.27, c: COL.plan, pad: 0.1 })));
     L_SEL.set(sel >= 0 ? [{ r: sel, hw: 0.36, c: COL.sel, pad: 0.03 }, { r: sel, hw: 0.29, c: PAPER, pad: 0.1 }] : []);
     L_GLOW.set(glow.map((r) => ({ r, hw: 0.3, c: m.glowColor || COL.can, pad: 0.1 })));
-    const list = m.rings || [];
-    list.forEach((o, i) => { const c = M.cities[o.i]; m4.compose(v3.set(c.x, 0.032, c.y), q.identity(), s3.set(0.92, 1, 0.92)); rings.setMatrixAt(i, m4); });
-    rings.count = list.length; rings.instanceMatrix.needsUpdate = true;
+    setRings(m.rings || []);
     pulse = performance.now() + (m.still ? 0 : 5200);
     kick();
   }
@@ -593,12 +605,13 @@ export function createScene(host, opts = {}) {
     V.w = Math.max(1, o.w); V.h = Math.max(1, o.h);
     renderer.setPixelRatio(quality === 'high' ? Math.min(window.devicePixelRatio || 1, 2) : Math.min(window.devicePixelRatio || 1, 1.3));
     renderer.setSize(V.w, V.h, false); el.style.width = V.w + 'px'; el.style.height = V.h + 'px';
-    cam.aspect = V.w / V.h; cam.updateProjectionMatrix();
+    const tall = o.flat ? 1 : clamp((V.h - 4) / (V.w - 4) / (FH / FW), 1, 1.34), bent = Math.abs(tall - C.tall) > 0.004;
+    if (bent) C.tall = tall;
+    cam.aspect = V.w / V.h * C.tall; cam.updateProjectionMatrix();
     const wasBase = Math.abs(C.zoom - C.base) < 0.02, f = computeFit();
-    // the usual view: the whole map where it is readable, otherwise close enough that its lines are
-    const whole = V.h / (2 * f.contain * Math.tan(cam.fov * Math.PI / 360)), ratio = f.contain / f.cover;
-    C.fit = f.contain; C.base = whole >= 16 && ratio < 1.35 ? 1 : clamp(Math.max(ratio, 17 / whole), 1, 2.2);
-    C.zoomX = f.contain / f.cover > 1 && V.w / V.h < BW / BH ? 1 : V.w / V.h / (BW / BH); C.zoomZ = V.w / V.h < BW / BH ? BW / BH / (V.w / V.h) : 1;
+    // the usual view is the whole map; near: how far one has to go in until lines and names are large
+    C.fit = f.contain; C.whole = V.h / (2 * f.contain * Math.tan(cam.fov * Math.PI / 360)) / C.tall; C.near = clamp(Math.max(f.contain / f.cover, 17 / C.whole), 1, 2.2);
+    if (bent) { setPins(); setRings(ringed); [L_HI, L_PLAN, L_SEL, L_GLOW, L_BED].forEach((l) => l.redo()); slotKey = ''; refreshSlots(view); carsDirty = true; }
     if (!o.keep || wasBase) { C.zoom = C.base; if (!o.keep) { C.tx = BCX; C.tz = BCZ; } }
     clampCam(); placeCamera();
     renderer.shadowMap.needsUpdate = true; kick();
@@ -617,12 +630,12 @@ export function createScene(host, opts = {}) {
   return {
     canvas: el, renderer, world, cam,
     resize, setView, setMarks, setSeatColors, setColorMarks, setQuality, setSpeed(s) { speed = s || 1; },
-    runTrain, ride, puff, tween, wait, glide, tidy, seen, home, overview, isOverview, focusPoints, showRoute, routePoints, frameFor,
+    runTrain, ride, puff, tween, wait, glide, tidy, seen, home, fits, overview, isOverview, focusPoints, showRoute, routePoints, frameFor,
     project, scale, pickBoard, screenOfRoute(r) { const m = GEO[r].mid; return project(m.x, 0.25, m.y); }, screenOfCity(i) { const c = M.cities[i]; return project(c.x, 0.08, c.y); },
     halt,
     get aim() { return aim && aim.serial === glideSerial ? { ...aim.to } : { tx: C.tx, tz: C.tz, zoom: C.zoom }; },
     get cam2() { return { tx: C.tx, tz: C.tz, zoom: C.zoom }; }, set cam2(c) { Object.assign(C, c); clampCam(); placeCamera(); },
-    get base() { return C.base; }, get zoom() { return C.zoom; }, get busy() { return tweens.size > 0; }, get size() { return { w: V.w, h: V.h }; },
+    get base() { return C.base; }, get near() { return C.near; }, get whole() { return C.whole; }, get tall() { return C.tall; }, get zoom() { return C.zoom; }, get busy() { return tweens.size > 0; }, get size() { return { w: V.w, h: V.h }; },
     pose(o) { C.free = !!o.free; Object.assign(C, o); placeCamera(); },
     setLive(on) { opts.live = on; kick(); },
     on(name, fn) { handlers[name] = fn; }, kick,

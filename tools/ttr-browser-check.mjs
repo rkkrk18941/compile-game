@@ -1,11 +1,12 @@
 // チケット・トゥ・ライド: end-to-end check in a real browser (Chromium via Playwright, software WebGL).
 //   node tools/ttr-browser-check.mjs              everything below
 //   node tools/ttr-browser-check.mjs --shots DIR  also save screenshots into DIR
-//   TTR_ONLY=rules,portrait,landscape,desktop,resume,online,layout   run only some of the parts (TTR_SIZES=360x640,… for layout)
+//   TTR_ONLY=rules,portrait,landscape,desktop,resume,online,sight,layout   run only some of the parts (TTR_SIZES=360x640,… for layout)
 // rules      what a tap may and may not do: the first tap looks, the second commits; stale confirmations are refused
 // portrait   a whole 3-player game on a phone held upright, landscape a whole short 5-player one held sideways
 // desktop    a 4-player game with a mouse up to the middle, resume a reload in the middle and a save from the old version
 // online     host + guest + CPU over BroadcastChannel (?net=local, no server): same board, stamps, reload, drop-out, rematch
+// sight      everything can be seen: the whole map with all 36 names apart from each other, every ticket, all nine colours, every free line
 // layout     nothing cut off, nothing covering anything else at the usual window sizes
 // Moves are made through the interface the way a player would (the CPU only picks which move).
 // Needs Playwright (npm i -g playwright) and Chromium. TTR_CHROMIUM=/path/to/chrome overrides the browser.
@@ -30,7 +31,7 @@ const shotsAt = process.argv.indexOf('--shots');
 const SHOTS = shotsAt > 0 ? process.argv[shotsAt + 1] : null;
 if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
 const VENDOR = process.env.TTR_VENDOR || '';
-const ONLY = (process.env.TTR_ONLY || 'rules,portrait,landscape,desktop,resume,online,layout').split(',');
+const ONLY = (process.env.TTR_ONLY || 'rules,portrait,landscape,desktop,resume,online,sight,layout').split(',');
 const server = spawn(process.execPath, ['serve.js'], { cwd: root, env: { ...process.env, PORT: String(PORT) }, stdio: 'ignore' });
 const proxy = process.env.HTTPS_PROXY && !VENDOR ? { server: process.env.HTTPS_PROXY, bypass: 'localhost,127.0.0.1' } : undefined;
 const failures = [];
@@ -229,6 +230,45 @@ async function online(browser) {
   noErrors('online', errors); await ctx.close();
 }
 
+/* ---------------------------------------------------------------- everything can be seen, without moving the map or scrolling the desk */
+async function allInSight(browser) {
+  for (const [w, h, n, mouse] of [[360, 640, 4], [412, 740, 3], [390, 664, 5], [740, 360, 3], [915, 412, 5], [1366, 768, 4, true]]) {
+    const name = w + 'x' + h, ctx = await newCtx(browser, w, h, mouse ? {} : PHONE), errors = [], page = await open(ctx, name, errors, { store: { count: n, level: 2 }, speed: 20 });
+    await startSolo(page); await page.waitForFunction(() => !window.__ttr.scene.busy, null, { timeout: 20000 }); await sleep(700);
+    const cover = await page.evaluate(() => {
+      const M = window.TTR_MAP, win = document.querySelector('#window').getBoundingClientRect(), s = document.querySelector('#layer .sheet').getBoundingClientRect(), out = [], b = [...document.querySelectorAll('.city')].map((d) => (d.hidden ? null : d.firstChild.getBoundingClientRect())), hits = (p, q, k) => Math.min(p.right, q.right) - Math.max(p.left, q.left) > k && Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top) > k;
+      b.forEach((x, i) => { const n = M.cities[i].ja; if (!x) { out.push('no name for ' + n); return; } if (hits(x, s, 2)) out.push(n + ' lies under the tickets'); if (x.left < win.left - 2 || x.right > win.right + 2 || x.top < win.top - 2) out.push(n + ' is cut off'); b.slice(i + 1).forEach((y, j) => { if (y && hits(x, y, 2.5)) out.push(n + ' lies on ' + M.cities[i + 1 + j].ja); }); });
+      return out;
+    });
+    check(!cover.length, 'sight ' + name + ': the whole map while the tickets are chosen' + (cover.length ? ' — ' + cover.slice(0, 6).join(' | ') : '')); await shot(page, 'sight-' + name + '-tickets');
+    await uiMove(page, freshStats(), !mouse); await play(page, freshStats(), 6, !mouse);
+    for (let i = 0; i < 600; i++) { await idle(page); if (await page.evaluate(() => { const v = window.__ttr.view; return v.turn === v.me && !v.step; })) break; if (await uiMove(page, freshStats(), !mouse) === 'wait') await sleep(60); }
+    const bad = await page.evaluate(async () => {
+      const a = window.__ttr, M = window.TTR_MAP, P = window.TTR_PLAN, out = [], $$ = (s) => [...document.querySelectorAll(s)], rest = (ms) => new Promise((r) => setTimeout(r, ms));
+      for (const tix of [a.view.tix, [0, 7, 13, 21, 27], [3, 11, 19]]) {
+        a.view.tix = tix; a.renderAll(); await rest(450); const at = tix.length + ' tickets: ';
+        const win = document.querySelector('#window').getBoundingClientRect(), names = $$('.city').map((d, i) => ({ i, t: M.cities[i].ja, hidden: d.hidden, b: d.firstChild.getBoundingClientRect(), p: a.scene.screenOfCity(i) })), over = (p, q, k) => Math.min(p.right, q.right) - Math.max(p.left, q.left) > k && Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top) > k;
+        names.forEach((x) => { if (x.p[0] < 4 || x.p[0] > win.width - 4 || x.p[1] < 4 || x.p[1] > win.height - 4) out.push(at + x.t + ' is outside the window'); if (x.hidden) out.push(at + 'no name for ' + x.t); else if (x.b.left < win.left - 2 || x.b.right > win.right + 2 || x.b.top < win.top - 2 || x.b.bottom > win.bottom + 2) out.push(at + 'the name ' + x.t + ' is cut off'); });
+        names.forEach((x, i) => names.slice(i + 1).forEach((y) => { if (!x.hidden && !y.hidden && over(x.b, y.b, 2.5)) out.push(at + x.t + ' lies on ' + y.t); }));
+        $$('#window .mb').filter((b) => b.getBoundingClientRect().width).forEach((b) => names.forEach((x) => { if (!x.hidden && over(x.b, b.getBoundingClientRect(), 3)) out.push(at + x.t + ' lies under a button'); }));
+        const box = document.querySelector('#tickets').getBoundingClientRect(); $$('#tickets .tk').forEach((e) => { const b = e.getBoundingClientRect(); if (b.right > box.right + 1 || b.bottom > box.bottom + 1 || b.width < 60) out.push(at + 'a ticket is out of sight: ' + e.textContent); }); if ($$('#tickets .tk').length !== tix.length) out.push(at + 'not all tickets are shown');
+      }
+      if ($$('#hand .hc').filter((e) => e.getBoundingClientRect().width >= 24).length !== 9) out.push('not all nine colours are in the hand');
+      // the list: every free line once, by colour when asked
+      const free = M.routes.map((R, r) => r).filter((r) => P.open(a.view, r)), once = free.filter((r) => { const R = M.routes[r]; return !(R.twin >= 0 && R.twin < r && M.routes[R.twin].col === R.col && free.includes(R.twin)); });
+      a.openOptions(); await rest(60); const rows = () => $$('.op').map((e) => Number(e.dataset.r)), key = (r) => { const R = M.routes[r]; return Math.min(R.a, R.b) + '-' + Math.max(R.a, R.b) + ':' + R.col; }, want = once.map(key).sort().join();
+      for (const k of ['good', 'col', 'pts']) { document.querySelector('#opSort [data-v="' + k + '"]').click(); await rest(30); if (rows().map(key).sort().join() !== want) out.push('the list (' + k + ') does not hold every free line'); }
+      document.querySelector('#opSort [data-v="col"]').click(); await rest(30); const cols = rows().map((r) => M.routes[r].col); if (cols.some((c, i) => i && c < cols[i - 1])) out.push('the list is not in the order of the colours');
+      for (const c of [2, 6, 9]) { const b = document.querySelector('#opCols [data-c="' + c + '"]'); if (!b) continue; b.click(); await rest(60); const s = document.querySelector('.sheet-b'), t = document.querySelector('.ol h4[data-c="' + c + '"]').getBoundingClientRect().top - s.getBoundingClientRect().top; if ((t < -2 || t > 30) && s.scrollTop + s.clientHeight < s.scrollHeight - 2) out.push('the colour ' + c + ' does not lead to its lines'); }
+      document.querySelector('[data-close]').click(); await rest(60);
+      // a colour one has no card of shows its lines too
+      const none = a.view.hand.findIndex((x, c) => !x && c < 8); if (none >= 0) { a.tapHand(none); if (a.ui.color !== none) out.push('a colour without cards cannot be looked at'); a.tapHand(none); }
+      return out;
+    });
+    check(!bad.length, 'sight ' + name + ': the whole map, all names, tickets, colours and lines' + (bad.length ? ' — ' + bad.slice(0, 6).join(' | ') + (bad.length > 6 ? ' … ' + bad.length : '') : '')); await shot(page, 'sight-' + name); if (errors.length) noErrors('sight ' + name, errors); await ctx.close();
+  }
+}
+
 /* ---------------------------------------------------------------- nothing cut off, nothing on top of anything else */
 async function layoutSizes(browser) {
   const only = process.env.TTR_SIZES ? process.env.TTR_SIZES.split(',') : null;
@@ -240,7 +280,9 @@ async function layoutSizes(browser) {
         const out = [], W = innerWidth, H = innerHeight, vis = (e) => { const s = getComputedStyle(e), b = e.getBoundingClientRect(); return s.visibility !== 'hidden' && b.width > 0 && b.height > 0; }, B = (s) => { const e = document.querySelector(s); return e && vis(e) ? e.getBoundingClientRect() : null; };
         if (document.documentElement.scrollWidth > W + 1) out.push('page wider than the window');
         document.querySelectorAll('button,select,input,h2,h3,#flap,#sub,.pl-s,.pl-p,.tk-c').forEach((e) => { if (!vis(e) || e.closest('#tickets,.pays,.sheet-b,.card-b,#log,.fi-b')) return; const b = e.getBoundingClientRect(); if (b.left < -1 || b.right > W + 1 || b.top < -1 || b.bottom > H + 1) out.push((e.id || e.className || e.tagName) + ' outside the window ' + [b.left, b.top, b.right, b.bottom].map(Math.round)); });
-        document.querySelectorAll('.pl-s,.pl-p,.act,.btn,.tk-c,.seg button,.co b,.bt .c,.hc,#msg').forEach((e) => { if (vis(e) && e.scrollWidth > e.clientWidth + 2 && getComputedStyle(e).display !== 'inline') out.push('text cut in ' + (e.id || e.className) + ' "' + e.textContent.slice(0, 16) + '" ' + e.scrollWidth + '>' + e.clientWidth); });
+        // a long ticket name is set narrower to fit: what counts is where it ends
+        document.querySelectorAll('.tk-c').forEach((e) => { const i = e.firstElementChild; if (vis(e) && i.getBoundingClientRect().right > e.getBoundingClientRect().right + 1) out.push('ticket name cut "' + e.textContent + '"'); });
+        document.querySelectorAll('.pl-s,.pl-p,.act,.btn,.seg button,.co b,.bt .c,.hc,.op .c,.cols button,#msg').forEach((e) => { const cs = getComputedStyle(e); if (vis(e) && e.scrollWidth > e.clientWidth + 2 && cs.display !== 'inline' && !(e.classList.contains('hc') && cs.overflowX === 'visible')) out.push('text cut in ' + (e.id || e.className) + ' "' + e.textContent.slice(0, 16) + '" ' + e.scrollWidth + '>' + e.clientWidth); });
         const area = ['#players', '#window', '#tickets', '#market', '#hand', '#bar'].map((s) => [s, B(s)]).filter((x) => x[1]);
         area.forEach(([a, p], i) => area.slice(i + 1).forEach(([b, q]) => { if (Math.min(p.right, q.right) - Math.max(p.left, q.left) > 1.5 && Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top) > 1.5) out.push(a + ' over ' + b); }));
         const hand = [...document.querySelectorAll('#hand .hc,#market .tc')].filter(vis); if (document.body.classList.contains('ingame') && !document.querySelector('#layer .sheet') && hand.some((e) => e.getBoundingClientRect().width < 24)) out.push('cards too small to press');
@@ -269,6 +311,7 @@ async function layoutSizes(browser) {
   await run('desktop', () => soloGame(browser, 'desktop', 1366, 768, { n: 4, moves: 12, mouse: true }));
   await run('resume', () => resume(browser));
   await run('online', () => online(browser));
+  await run('sight', () => allInSight(browser));
   await run('layout', () => layoutSizes(browser));
   await browser.close();
   server.kill();

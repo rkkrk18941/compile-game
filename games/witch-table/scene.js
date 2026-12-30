@@ -557,23 +557,62 @@ async function cheer(list){for(let k=0;k<5;k++){for(const i of list){const p=sea
 /* ------------------------------------------------------------------ camera: frame a part of the table inside the free part of the screen */
 const size={w:1,h:1},inset={t:0,b:0,l:0,r:0};let cam={p:new T.Vector3(0,14,12),t:new T.Vector3()},view={name:'home'};
 const free=()=>({t:inset.t,b:inset.b,l:inset.l,r:inset.r});
-/* how the person has moved the view, on top of what aim() works out: turned and tilted, zoomed in, and shifted while zoomed in */
-const own={yaw:0,tilt:0,zoom:1,x:0,z:0},still0={yaw:0,tilt:0},ray2=new T.Vector3(),floorPlane=new T.Plane(new T.Vector3(0,1,0),0);
-function place3(){ // put the camera where the table's own framing and the person's changes say
- ray2.copy(cam.p).sub(cam.t).divideScalar(own.zoom);camera.position.set(cam.t.x+own.x,0,cam.t.z+own.z).add(ray2);camera.lookAt(cam.t.x+own.x,0,cam.t.z+own.z);camera.updateMatrixWorld();field.low(ray2.y<ray2.length()*.9)
+/* Fit the table once in neutral orientation. Rotate the eye about the focus
+   so crossing the back of the table never reverses or reframes the view. */
+const own={yaw:0,tilt:0,zoom:1,x:0,z:0},still0={yaw:0,tilt:0},floorPlane=new T.Plane(new T.Vector3(0,1,0),0);
+const pitchOf=()=>Math.atan2(cam.p.y,Math.hypot(cam.p.x-cam.t.x,cam.p.z-cam.t.z));
+const minPitch=.14,maxPitch=Math.PI/2-.005;
+function place3(){
+ const pitch=clamp(pitchOf()+own.tilt,minPitch,maxPitch),d=cam.p.distanceTo(cam.t)/own.zoom;
+ const x=cam.t.x+own.x,z=cam.t.z+own.z,r=d*Math.cos(pitch);
+ camera.position.set(x+Math.sin(own.yaw)*r,d*Math.sin(pitch),z+Math.cos(own.yaw)*r);
+ camera.lookAt(x,0,z);camera.updateMatrixWorld()
 }
-const turned=()=>own.zoom>1.02||Math.abs(own.yaw)>.03||Math.abs(own.tilt)>.03;
+const turned=()=>Math.abs(own.zoom-1)>.001||Math.abs(own.yaw)>.001||Math.abs(own.tilt)>.001||Math.abs(own.x)+Math.abs(own.z)>.001;
 function told(){opt.onView&&opt.onView(turned());wake()}
-function keepIn(){ // zoomed in, the table can be shifted, but not out of the picture
- const {pts}=region(view),k=1-1/own.zoom;let a=1e9,b=-1e9,c=1e9,d=-1e9;for(const p of pts){a=Math.min(a,p[0]);b=Math.max(b,p[0]);c=Math.min(c,p[2]);d=Math.max(d,p[2])}
- own.x=clamp(own.x,(a-cam.t.x)*k,(b-cam.t.x)*k);own.z=clamp(own.z,(c-cam.t.z)*k,(d-cam.t.z)*k)
+function under(cx,cy){
+ const b=renderer.domElement.getBoundingClientRect();
+ mouse.set((cx-b.left)/b.width*2-1,1-(cy-b.top)/b.height*2);ray.setFromCamera(mouse,camera);
+ // Close to the horizon the intersection can be arbitrarily far away.
+ if(ray.ray.direction.y>-.09)return null;
+ return ray.ray.intersectPlane(floorPlane,new T.Vector3())
 }
-function under(cx,cy){const b=renderer.domElement.getBoundingClientRect(),v=new T.Vector3();mouse.set((cx-b.left)/b.width*2-1,1-(cy-b.top)/b.height*2);ray.setFromCamera(mouse,camera);return ray.ray.intersectPlane(floorPlane,v)}
-function zoomAt(f,cx,cy){const a=under(cx,cy);own.zoom=clamp(own.zoom*f,1,4);place3();const b=under(cx,cy);if(a&&b){own.x+=a.x-b.x;own.z+=a.z-b.z}keepIn();place3();told()}
-function shift(x0,y0,x1,y1){const a=under(x0,y0),b=under(x1,y1);if(!a||!b)return;own.x+=a.x-b.x;own.z+=a.z-b.z;keepIn();place3();told()}
-function orbit(dx,dy){own.yaw=clamp(own.yaw-dx*.005,-1.2,1.2);own.tilt=clamp(own.tilt+dy*.0035,-.55,.3);aim({instant:true});told()}
-function level(all){ // back to the whole table; without all, only the zoom is taken back
- const o={...own};if(!turned()){return}return tween(320,e=>{own.zoom=lerp(o.zoom,1,e);own.x=lerp(o.x,0,e);own.z=lerp(o.z,0,e);if(all){own.yaw=lerp(o.yaw,0,e);own.tilt=lerp(o.tilt,0,e);const g=solve(view);cam.p.copy(g.p);cam.t.copy(g.t)}place3()}).then(told)
+let recenter=0;
+function zoomAt(f,cx,cy){
+ if(!Number.isFinite(f)||f<=0)return;
+ const z=clamp(own.zoom*f,1/16,8);if(z===own.zoom)return;
+ recenter++;
+ const a=under(cx,cy);own.zoom=z;place3();
+ const b=under(cx,cy);if(a&&b){own.x+=a.x-b.x;own.z+=a.z-b.z}
+ place3();told()
+}
+function shift(x0,y0,x1,y1){
+ recenter++;
+ const a=under(x0,y0),b=under(x1,y1);
+ if(a&&b){own.x+=a.x-b.x;own.z+=a.z-b.z}
+ else{
+  const unit=2*cam.p.distanceTo(cam.t)*Math.tan(camera.fov*Math.PI/360)/(own.zoom*size.h);
+  const dx=(x0-x1)*unit,dz=(y0-y1)*unit,si=Math.sin(own.yaw),co=Math.cos(own.yaw);
+  own.x+=dx*co+dz*si;own.z+=dz*co-dx*si
+ }
+ place3();told()
+}
+function orbit(dx,dy){
+ recenter++;
+ const a=own.yaw-dx*.005,base=pitchOf();
+ own.yaw=Math.atan2(Math.sin(a),Math.cos(a));
+ own.tilt=clamp(base+own.tilt+dy*.0035,minPitch,maxPitch)-base;
+ place3();told()
+}
+function level(all){
+ if(!turned())return;
+ const o={...own},token=++recenter;
+ return tween(320,e=>{
+  if(token!==recenter)return;
+  own.zoom=Math.pow(o.zoom,1-e);own.x=lerp(o.x,0,e);own.z=lerp(o.z,0,e);
+  if(all){own.yaw=lerp(o.yaw,0,e);own.tilt=lerp(o.tilt,0,e)}
+  place3()
+ }).then(told)
 }
 function region(v,P=i=>seats[i].place){ // corner points that must be visible, and how steeply to look
  const c=snap?snap.seats.map(p=>p.cards.length):[],box=(x0,x1,z0,z1,h=.3)=>[[x0,0,z0],[x1,0,z0],[x0,0,z1],[x1,0,z1],[x0,h,z0],[x1,h,z0]];
@@ -585,7 +624,7 @@ function region(v,P=i=>seats[i].place){ // corner points that must be visible, a
  const wx=v.hand&&!wide?Math.max(3.24,(hw.w+.04)*Math.max(4,hand.length)/2):3.24,pts=[...box(-3.24,3.24,-2,1.55),...box(-wx,wx,z1-.4,z1),[near,0,z0,1],[far,0,z0,1],[near,0,L.z+1.5*L.s,1],[far,0,R.z+1.5*R.s,1]];if(wide)pts.push([0,.5,seats[me].home.z-.9]);if(trio()){const z=potPlace(me,c).z;pts.push([-3.95,.5,z],[3.95,.5,z])}if(row)pts.push([row.x,0,row.top],[row.end,0,row.top],[row.x,0,row.front],[row.end,0,row.front]);return {pts,pitch:wide?1.08:1.19}
 }
 const probe=new T.PerspectiveCamera(),pv=new T.Vector3();
-function solve(v,P,r=free(),o=own){
+function solve(v,P,r=free(),o=still0){
  const reg=region(v,P),pts=reg.pts,pitch=clamp(reg.pitch+o.tilt,.6,1.5),w=Math.max(60,size.w-r.l-r.r),h=Math.max(60,size.h-r.t-r.b);probe.fov=camera.fov;probe.aspect=camera.aspect;probe.near=.1;probe.far=200;probe.updateProjectionMatrix();
  const sy=Math.sin(o.yaw),cy=Math.cos(o.yaw);let tx=0,tz=0,d=16,by=0;for(const p of pts){tx+=p[0]/pts.length;tz+=p[2]/pts.length}
  for(let k=0;k<14;k++){
@@ -615,9 +654,9 @@ function intro(ms=2300){
  const g=solve(view),d=g.p.distanceTo(g.t),up=Math.asin(clamp((g.p.y-g.t.y)/d,0,1)),id=++camRun,turn=Math.random()<.5?-1:1;
  return tween(ms,e=>{if(id!==camRun)return;swing(g,lerp(.62*turn,own.yaw,e),lerp(.27,up,e),d*lerp(wide?.8:.72,1,e),lerp(2.2,0,e));if(e>=1){cam.p.copy(g.p);cam.t.copy(g.t);place3()}},{ease:t=>t<.12?t*.35:lerp(.042,1,io((t-.12)/.88))})
 }
-function swing(g,yaw,pitch,d,lift){cam.t.set(g.t.x,lift,lerp(g.t.z,-3,lift/2.2));cam.p.set(cam.t.x+Math.sin(yaw)*Math.cos(pitch)*d,lift*.4+Math.sin(pitch)*d,cam.t.z+Math.cos(yaw)*Math.cos(pitch)*d);camera.position.copy(cam.p);camera.lookAt(cam.t);camera.updateMatrixWorld();field.low(true)}
+function swing(g,yaw,pitch,d,lift){cam.t.set(g.t.x,lift,lerp(g.t.z,-3,lift/2.2));cam.p.set(cam.t.x+Math.sin(yaw)*Math.cos(pitch)*d,lift*.4+Math.sin(pitch)*d,cam.t.z+Math.cos(yaw)*Math.cos(pitch)*d);camera.position.copy(cam.p);camera.lookAt(cam.t);camera.updateMatrixWorld();}
 function show(name,o={}){
- const same=view.name===name&&view.seat===o.seat&&!view.hand===!o.hand;view={name,...o};if(!same&&own.zoom>1.02)level(false);const r=name==='seat'?rel(o.seat):0,f=r>1&&r<n-1&&!trio()?o.seat:-1;if(f!==spread){spread=f;if(snap)sync(snap)}return aim(o)
+ const same=view.name===name&&view.seat===o.seat&&!view.hand===!o.hand;view={name,...o};if(!same&&turned()&&(name==='seat'||name==='all'))level(true);const r=name==='seat'?rel(o.seat):0,f=r>1&&r<n-1&&!trio()?o.seat:-1;if(f!==spread){spread=f;if(snap)sync(snap)}return aim(o)
 }
 function insets(v){let ch=false;for(const k in v)if(Math.abs(inset[k]-v[k])>3){inset[k]=v[k];ch=true}if(ch)measure();return ch}
 /* how low the free part of the screen is, taken once per screen size so that the table does not shift from phase to phase */
@@ -676,9 +715,9 @@ const skin=renderer.domElement,fingers=new Map();let from=null,moved=false;skin.
 skin.addEventListener('pointerdown',e=>{if(e.button>0)return;try{skin.setPointerCapture(e.pointerId)}catch{}fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});if(fingers.size===1){from={x:e.clientX,y:e.clientY,t:performance.now()};moved=false}else moved=true});
 skin.addEventListener('pointermove',e=>{
  const p=fingers.get(e.pointerId);if(!p)return;const x=p.x,y=p.y;if(chosen>=0||aloft){p.x=e.clientX;p.y=e.clientY;if(from&&Math.hypot(p.x-from.x,p.y-from.y)>16)moved=true;return}
- if(fingers.size===2){const q=[...fingers.values()].find(k=>k!==p),d0=Math.hypot(x-q.x,y-q.y),m0=[(x+q.x)/2,(y+q.y)/2];p.x=e.clientX;p.y=e.clientY;const m1=[(p.x+q.x)/2,(p.y+q.y)/2];if(d0>12)zoomAt(Math.hypot(p.x-q.x,p.y-q.y)/d0,m1[0],m1[1]);shift(m0[0],m0[1],m1[0],m1[1]);return}
+ if(fingers.size===2){const q=[...fingers.values()].find(k=>k!==p),d0=Math.hypot(x-q.x,y-q.y),m0=[(x+q.x)/2,(y+q.y)/2];p.x=e.clientX;p.y=e.clientY;const m1=[(p.x+q.x)/2,(p.y+q.y)/2];if(d0>12)zoomAt(Math.hypot(p.x-q.x,p.y-q.y)/d0,m0[0],m0[1]);shift(m0[0],m0[1],m1[0],m1[1]);return}
  p.x=e.clientX;p.y=e.clientY;if(!moved){if(from&&Math.hypot(p.x-from.x,p.y-from.y)>10)moved=true;else return}
- if(own.zoom>1.02)shift(x,y,p.x,p.y);else orbit(p.x-x,p.y-y)
+ if(own.zoom>1.02||e.shiftKey)shift(x,y,p.x,p.y);else orbit(p.x-x,p.y-y)
 });
 const lifted=e=>{const tap=fingers.size===1&&fingers.has(e.pointerId)&&!moved&&from&&performance.now()-from.t<900;fingers.delete(e.pointerId);if(!fingers.size)from=null;if(tap&&e.type==='pointerup'&&opt.onTap)opt.onTap({...hitAt(e.clientX,e.clientY),x:e.clientX,y:e.clientY})};
 skin.addEventListener('pointerup',lifted);skin.addEventListener('pointercancel',lifted);
@@ -690,13 +729,13 @@ function where(o){const p=o.type==='hand'?hand[o.j].g.position.clone():o.type===
 function build(s){
  seats.forEach(leave);hand.forEach(h=>drop(h.g));held.forEach(drop);held.clear();hand=[];aloft=null;cubes.length=0;tweens.length=0;snap=null;n=s.n;me=s.me;seats=Array.from({length:n},(_,i)=>newSeat(i,(s.seats[i].who??i)%5))
 }
-function reset(){faceTex.forEach(t=>t.dispose());faceTex.clear();seats.forEach(leave);hand.forEach(h=>drop(h.g));held.forEach(drop);held.clear();hand=[];aloft=null;seats=[];cubes.length=0;ghosts=[];tweens.length=0;snap=null;n=0;rowFor='';spread=-1;chosen=-1;Object.assign(own,{yaw:0,tilt:0,zoom:1,x:0,z:0});if(opt.onView)opt.onView(false);veilTo=0;veil.visible=false;veil.material.opacity=0;rush=false;coins.forEach(c=>{c.m.visible=false;c.v=-1});tags.forEach(t=>{t.m.visible=false});cubesDirty=true}
+function reset(){recenter++;faceTex.forEach(t=>t.dispose());faceTex.clear();seats.forEach(leave);hand.forEach(h=>drop(h.g));held.forEach(drop);held.clear();hand=[];aloft=null;seats=[];cubes.length=0;ghosts=[];tweens.length=0;snap=null;n=0;rowFor='';spread=-1;chosen=-1;Object.assign(own,{yaw:0,tilt:0,zoom:1,x:0,z:0});if(opt.onView)opt.onView(false);veilTo=0;veil.visible=false;veil.material.opacity=0;rush=false;coins.forEach(c=>{c.m.visible=false;c.v=-1});tags.forEach(t=>{t.m.visible=false});cubesDirty=true}
 let on=false,raf=0,last=0,slow=0,odd=0,busy=0;
 function wake(){busy=2;if(on&&!raf&&!opt.still)raf=requestAnimationFrame(frame)}
 let seen=0;
 function ambient(t){
  moveDolls(t,clamp(t-seen,0,.1));seen=t;
- swirl.center.set(.5,.5);swirl.rotation=-t*.7;arrows.forEach((r,i)=>{r.t.offset.x=-t*(i?.62:.62)});haloMat.opacity=.72+.28*Math.sin(t*4);openMat.opacity=.85+.15*Math.sin(t*6);rune.rotation.z=t*.03;field.tick(t)
+ swirl.center.set(.5,.5);swirl.rotation=-t*.7;arrows.forEach((r,i)=>{r.t.offset.x=-t*(i?.62:.62)});haloMat.opacity=.72+.28*Math.sin(t*4);openMat.opacity=.85+.15*Math.sin(t*6);rune.rotation.z=t*.03;field.surround(camera,cam.p.distanceTo(cam.t)/own.zoom,turned(),cam.t.x+own.x,cam.t.z+own.z);field.tick(t)
 }
 function draw(now){ambient(calm?0:now/1000);if(cubesDirty||tweens.length||busy>0||opt.still)renderer.shadowMap.needsUpdate=true;if(cubesDirty)writeCubes();writeGhosts(calm?0:now/1000);renderer.render(scene,camera)}
 function frame(now){

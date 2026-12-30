@@ -120,6 +120,36 @@ const WWReact=(()=>{
   const remaining=Math.min(stock,MAX-(u.eggs||0));
   return {i,p,u,slot,stock,remaining,stamps:STAMPS-(u.stamps||0),id:g.party.id}
  }
+ // An apprentice can redraw once. Observe the public flag before a newer
+ // snapshot can replace it in the render queue. Never consult a hand.
+ function trackRedraws(owner,G){
+  if(G.phase==='lobby'){owner.redrawState={used:[],fresh:true};return}
+  const id=G.party?.id;
+  if(!id)return;
+  const last=owner.redrawState;
+  const used=G.ps.map(p=>p.redrawn??(p.k===0&&!!p.spent));
+  owner.redrawState={id,used,fresh:!!G.win?.length};
+  if(!last||last.id!==id&&!last.fresh)return;
+  const prior=last.id===id?last.used:[];
+  used.forEach((yes,i)=>{if(yes&&!prior[i])redrawn(G,i)})
+ }
+ function redrawn(G,i){
+  if(document.hidden||!G.ps[i])return;
+  let stack=document.getElementById('exchanges');
+  if(!stack){
+   stack=document.createElement('div');stack.id='exchanges';
+   stack.setAttribute('role','status');stack.setAttribute('aria-live','polite');
+   document.body.append(stack)
+  }
+  const card=document.createElement('div');
+  card.className='hand-exchange';
+  const backs='<i></i>'.repeat(4);
+  card.innerHTML='<span class="exchange-fan" aria-hidden="true"><span>'+backs+'</span><span>'+backs+'</span></span>'+
+   '<span><b>'+esc(G.ps[i].name)+'</b> が手札を交換</span>';
+  stack.append(card);
+  if(stack.childElementCount===1)cue('card');
+  setTimeout(()=>{card.remove();if(!stack.childElementCount)stack.remove()},2450)
+ }
  function refresh(){
   const b=$('react');if(!b)return;
   const s=state(),k=s?s.id+':'+s.i:'';
@@ -343,5 +373,5 @@ const WWReact=(()=>{
   }
   requestAnimationFrame(tick)
  }
- return {open,send,reconcile,receive,host,refresh,reward,drag,atSeat,enabled:()=>!!state()}
+ return {open,send,reconcile,receive,host,refresh,trackRedraws,redrawn,reward,drag,atSeat,enabled:()=>!!state()}
 })();

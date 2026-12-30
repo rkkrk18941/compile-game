@@ -307,7 +307,7 @@ async function advance(){
   if(s==='pick'){
    let a=think[i]||ask('pick',i);
    if(a.then){busy=true;const t=setTimeout(()=>{if(!gone())thinking()},180);a=await a;clearTimeout(t);if(gone())return}
-   if(a.redraw){redraw(g,p);a=await (think[i]=ask('pick',i,{noRedraw:true}));if(gone())return}
+   if(a.redraw){redraw(g,p);WWReact.redrawn(g,i);a=await (think[i]=ask('pick',i,{noRedraw:true}));if(gone())return}
    if(a.random){p.random=true;const j=Math.floor(Math.random()*p.hand.length),f=a.order&&a.order.find(x=>x>>1===p.hand[j].id);selectCard(p,j,!!(f&1));power(p,0,ask('dare',i))}
    else selectCard(p,Math.max(0,p.hand.findIndex(c=>c.id===a.id)),a.flip)
   }
@@ -913,7 +913,7 @@ function dispatch(key){
  if(a==='unpick'){sel=null;return render()}
  if(a==='turn'){sel.flip=!sel.flip;cue('flip');return render()}
  if(a==='askredraw')return confirmBox('手札をすべて交換','この対戦で1度だけ使えます。','redraw','4枚引き直す');
- if(a==='redraw'){closeDialog();sel=null;redraw(g,p);return render()}
+ if(a==='redraw'){if(g.phase!=='pick'||p.k||p.spent)return;closeDialog();sel=null;redraw(g,p);WWReact.redrawn(g,g.i);return render()}
  if(a==='risk')return confirmBox('ランダムに1枚伏せる','1枚を無作為に選びます。公開前に好きなアルカナを追加で1回使えます。','random','伏せる');
  if(a==='random'){closeDialog();p.random=true;p.hand=shuffle(p.hand);sel=null;if(canTurn(p,p.hand[0]))return render();selectCard(p,0);return played(p)}
  if(a==='pick'){closeDialog();sel=null;selectCard(p,j,!!t);cue('lay');return played(p)}

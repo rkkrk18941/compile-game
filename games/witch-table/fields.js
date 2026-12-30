@@ -305,6 +305,7 @@ function picture(i,o={}){const c=o.max&&i.naturalWidth>o.max?(()=>{const k=cv(o.
 let id='',run=0,owned=[],spots=[],far=null,orrery=null,bats=null,works=null,last=null;
 const own=t=>{owned.push(t);return t};
 function clear(){
+ releaseGrid();
  owned.forEach(t=>t.dispose());owned=[];for(const g of [...spots.map(s=>s.g),far,orrery,bats,works])if(g){scene.remove(g);g.traverse(m=>{if(m.geometry)m.geometry.dispose()})}spots=[];far=orrery=bats=works=null;glows=[];film.visible=film2.visible=under.visible=dial.visible=false;
 }
 const DRIFT={sakura:[1,'#ffffff',.20,4],candy:[1,'#ffffff',.14,4]}; // what is seen of veil(): shines or not, colour, how much, how often it repeats
@@ -365,7 +366,78 @@ function tick(t){
  if(orrery){orrery.children.forEach(m=>{m.rotation.y=t*.45});orrery.rotation.set(.38,t*.2,.2)}
  if(bats)bats.children.forEach(b=>{const u=b.userData,a=t*u.v+u.p,r=11.5+Math.sin(a*.7)*1.6;b.position.set(Math.cos(a)*r,4.4+Math.sin(t*1.3+u.p)*.8,-6+Math.sin(a)*r);b.rotation.y=-a;const w=Math.sin(t*13+u.p)*.8;b.children[0].rotation.z=-w;b.children[1].rotation.z=w})
 }
-/* the ring behind everything is only drawn when the view is low enough to see it */
-const low_=v=>{if(far)far.visible=dome.visible=v};
-return {set,load,layout,tick,low:low_,get fog(){return id?PLACES[id].fog:'#1a0b22'},get id(){return id},parts:()=>({base,dome,far,spots,lamps,air})}
+/* Reuse the stage's own props in a fixed-size grid. The seed belongs to
+   the world tile, so visiting the same place again gives the same scene. */
+const details={atelier:[3,0],forest:[1,4],tower:[4,5],grave:[2,3],lava:[1,4],ice:[2,1],sea:[0,2],sakura:[0,4],candy:[4,5],cloud:[2,1],desert:[4,1],clock:[3,5]};
+const stars=new T.Mesh(new T.SphereGeometry(1,48,32),dome.material);
+stars.renderOrder=-9;stars.visible=false;scene.add(stars);
+const dummy=new T.Object3D(),clipSpace=new T.Matrix4(),bounds=new T.Frustum(),ballTest=new T.Sphere();
+let groups=[],cell='';
+const lastView=new T.Matrix4(),lastProj=new T.Matrix4();
+function releaseGrid(){
+ for(const group of groups)for(const m of group){scene.remove(m);m.dispose()}
+ groups=[];cell=''
+}
+function landscape(x,z,d,camera){
+ const r=low?3:4,step=16*Math.pow(2,Math.max(0,Math.ceil(Math.log2(d/62))));
+ const u=Math.round(x/step),v=Math.round(z/step),key=[step,u,v].join();
+ if(key===cell&&lastView.equals(camera.matrixWorldInverse)&&lastProj.equals(camera.projectionMatrix))return;
+ lastView.copy(camera.matrixWorldInverse);lastProj.copy(camera.projectionMatrix);
+ bounds.setFromProjectionMatrix(clipSpace.multiplyMatrices(lastProj,lastView));
+ cell=key;
+ if(!groups.length)groups=details[id].map(j=>spots[j].g.children.map(obj=>{
+  const copy=new T.InstancedMesh(obj.geometry,obj.material,(2*r+1)**2);
+  copy.frustumCulled=false;scene.add(copy);return copy
+ }));
+ for(const group of groups)for(const m of group)m.count=0;
+ for(let i=-r;i<=r;i++)for(let j=-r;j<=r;j++){
+  const a=u+i,b=v+j,R=dice(Math.imul(a,182527)^Math.imul(b,76463)^id.length);
+  const X=(a+.64*R()-.32)*step,Z=(b+.64*R()-.32)*step;
+  if(Math.hypot(X,Z)<Math.max(29,.65*step))continue;
+  const group=groups[R()>.5?1:0],s=(.10+.18*R())*step;
+  dummy.position.set(X,id==='tower'?-s*(1+R()):0,Z);
+  ballTest.center.copy(dummy.position);ballTest.radius=2.4*s;
+  if(!bounds.intersectsSphere(ballTest))continue;
+  dummy.rotation.y=R()*2*PI;dummy.scale.setScalar(s);dummy.updateMatrix();
+  for(const m of group)m.setMatrixAt(m.count++,dummy.matrix)
+ }
+ for(const group of groups)for(const m of group)m.instanceMatrix.needsUpdate=true
+}
+/* Keep UVs fixed in world space, even when the ground plane is recycled.
+   Its edge stays beyond the fog, including the corners on wide screens. */
+function surround(camera,d,free,x,z){
+ if(!id||!far)return;
+ const P=PLACES[id],eye=camera.position,extra=Math.max(0,d-24);
+ const reach=P.far[1]+1.7*extra,radius=reach*Math.hypot(1,Math.tan(camera.fov*PI/360)*Math.hypot(1,camera.aspect))*1.1;
+ scene.fog.near=P.far[0]+extra;scene.fog.far=reach;
+ const clip=Math.max(160,radius*2),near=Math.max(.08,d*.003);
+ if(camera.far!==clip||camera.near!==near){
+  camera.far=clip;camera.near=near;camera.updateProjectionMatrix()
+ }
+ far.visible=free||eye.y<d*.9;
+ stars.visible=id==='tower';dome.visible=!stars.visible;
+ if(stars.visible){stars.position.copy(eye);stars.scale.setScalar(radius)}
+ else{
+  const s=radius/52;
+  dome.scale.set(s,s*1.35,s);dome.position.set(eye.x,eye.y-4*s,eye.z+5*s)
+ }
+ const snap=(a,n)=>Math.round(a/n)*n;
+ if(P.size){
+  const n=P.size,span=Math.ceil((2*radius+2*n)/76)*76;
+  base.scale.setScalar(span/76);base.position.set(snap(eye.x,n),0,snap(eye.z,n));
+  for(const t of [base.material.map,base.material.normalMap])if(t){
+   t.repeat.setScalar(span/n);
+   t.offset.set(.5+((P.at?-P.at[0]:38)-span/2)/n,.5+((P.at?P.at[1]:38)-span/2)/n)
+  }
+ }
+ if(under.visible){
+  const cloud=id==='cloud',initial=cloud?10.4:11,n=(cloud?304:76)/initial;
+  const rep=initial+2*Math.max(0,Math.ceil(radius/n+.5-initial/2));
+  under.scale.setScalar(rep*n/76);under.material.map.repeat.setScalar(rep);
+  under.position.x=snap(eye.x,n);under.position.z=snap(eye.z,n)
+ }
+ if(free)landscape(x,z,d,camera);
+ for(const group of groups)for(const m of group)m.visible=free
+}
+return {set,load,layout,tick,surround,get fog(){return id?PLACES[id].fog:'#1a0b22'},get id(){return id},parts:()=>({base,dome,far,spots,lamps,air})}
 }

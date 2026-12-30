@@ -94,6 +94,7 @@ function watchScreen(v){
  if(!N?.watching||!v)return;
  const first=!N.publicView,prev=N.publicView;
  if(prev?.games===v.games&&v.no<prev.no)return;
+ WWReact.trackRedraws(N,v);
  N.state='watch';N.publicView=v;N.me=-1;N.todo=[];
  const lobby=v.phase==='lobby',result=v.phase==='result',s=v.series;
  const status=lobby?'対戦開始を待っています':result?v.win.join('・')+' の勝利！':
@@ -299,7 +300,7 @@ let lamp=null;async function awake(){try{if(N&&navigator.wakeLock&&!document.hid
 function lobby(){
  if(N?.watching)return watchScreen(N.publicView);
  if(N?.role==='guest'&&!N.people.length)return;
- if(!N)return;run++;g=null;busy=false;bulk=null;N.shown=false;stage(false);wantTable();const host=N.role==='host',here=N.people.length,cpus=Math.max(0,N.n-here);
+ if(!N)return;N.redrawState={used:[],fresh:true};run++;g=null;busy=false;bulk=null;N.shown=false;stage(false);wantTable();const host=N.role==='host',here=N.people.length,cpus=Math.max(0,N.n-here);
  const seg=(a,vs,v)=>vs.map(([k,t,off])=>btn(a+':'+k,t,v===k?'sel':'',off)).join('');
  const page=`<div class="landing inroom"><div class="jacket"><img width="666" height="636" src="jacket.webp" alt="WHIRLING WITCHCRAFT"></div><section class="setup paper room"><small>友達と対戦</small><h1>部屋コード <span class="code">${N.code}</span></h1>
  ${host?btn('invite','招待リンクを送る　›','primary full')+btn('watchinvite','観戦リンクを送る','full')+'<p class="prompt">友達がリンクを開いて名前を入れると、ここに並びます。対戦が終わるまで、この画面を開いたままにしてください。</p>':'<p class="prompt">'+N.people[0].name+'さんが始めるのを待っています。</p>'}
@@ -331,7 +332,7 @@ function leaveRoom(){
 /* ------------------------------------------------------------------ the game as this page sees it */
 function receive(v){
  if(!N||v.games===N.games&&v.no<=N.no)return;
- WWReact.reconcile(v.g,v.me);N.no=v.no;const q=N.queue,l=q[q.length-1];if(l&&l.step===v.step&&l.games===v.games)q[q.length-1]=v;else q.push(v);follow()
+ WWReact.trackRedraws(N,v.g);WWReact.reconcile(v.g,v.me);N.no=v.no;const q=N.queue,l=q[q.length-1];if(l&&l.step===v.step&&l.games===v.games)q[q.length-1]=v;else q.push(v);follow()
 }
 async function follow(){
  if(!N||N.running)return;const n=N;n.running=true;

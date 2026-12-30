@@ -145,7 +145,7 @@
    series:G.series&&{number:G.series.number,goal:G.series.goal,wins:G.series.wins.slice()},
    ps:G.ps.map((p,i)=>({
     name:p.name,who:p.who,cpu:this.seats[i].cpu,away:this.seats[i].away,ready:!this.todo.includes(i),
-    score:sum(p.circle),forceGain:p.forceGain||0,pourGain:shipment?sum(shipment[i].overflow):0,stock:draft?null:p.s.slice(),pot:draft?null:p.pot.slice(),
+    redrawn:p.k===0&&!!p.spent,score:sum(p.circle),forceGain:p.forceGain||0,pourGain:shipment?sum(shipment[i].overflow):0,stock:draft?null:p.s.slice(),pot:draft?null:p.pot.slice(),
     cards:draft?[]:p.cards.map(c=>[c.id,0,(c.flip?1:0)|(c.used?2:0),0])
    }))}
  };

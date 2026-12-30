@@ -194,10 +194,8 @@ const WWReact=(()=>{
   }
  }
  function atSeat(i){
-  if(!g?.ps[i]||g.mask)return false;
-  reactToTap(i);
-  if(!state())return false;
-  open(i);return true
+  if(!g?.ps[i]||!state())return false;
+  reactToTap(i);return true
  }
  function open(seat){
   const s=state();if(!s)return;

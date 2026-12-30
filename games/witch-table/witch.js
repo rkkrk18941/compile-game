@@ -114,7 +114,7 @@ function poseField(sample=false,who=null){
  return `${choices?`<div class="field guest-poses"><b>${who==null&&!withFriends()?'ゲストの駒':'構図'}</b><div class="seg">${choices}</div></div>`:''}
  <div class="field guest-size"><b>大きさ</b><div class="seg figure-sizes">${resize}</div></div>
  ${sample&&who==null?`
- <p class="pose-hint">${choices?'「上半身・大」は顔と肩を大きく映します。':''}対戦中は誰のキャラでもタップしてスタンプを送れます。拡大は「立ち絵」から。奥の駒は盤面に合わせて縮小します。</p>`:''}`
+ <p class="pose-hint">${choices?'「上半身・大」は顔と肩を大きく映します。':''}キャラをタップすると表情が変わります。スタンプは長押しか上の「💬」から。拡大は「立ち絵」から。奥の駒は盤面に合わせて縮小します。</p>`:''}`
 }
 function figureMenu(who,idx){
  if(!scalable(who)||!casting())return;
@@ -709,7 +709,7 @@ function flatPiece(k,m){
 }
 function board(p,compact=false,mark=null){
  const seat=g.ps.indexOf(p),react=flat&&WWReact.enabled()&&seat>=0;
- const icon=casting()&&flat&&(react||scalable(p.who))?`<button type="button" class="flat-piece" style="--portrait:${48*portraitScale()}px" data-a="${react?'reactseat:'+seat:'figuremenu:'+p.who}" aria-label="${CAST.name(p.who)}の${react?'生卵とスタンプ':'構図と大きさ'}" data-id="${p.who}" data-m="${mood(g.ps.indexOf(p))}">${flatPiece(p.who,mood(g.ps.indexOf(p)))}</button>`:face(p);
+ const icon=casting()&&flat&&(react||scalable(p.who))?`<button type="button" class="flat-piece" style="--portrait:${48*portraitScale()}px" data-a="${react?'reactseat:'+seat:'figuremenu:'+p.who}" aria-label="${CAST.name(p.who)}の${react?'表情を見る。長押しでスタンプ':'構図と大きさ'}" data-id="${p.who}" data-m="${mood(g.ps.indexOf(p))}">${flatPiece(p.who,mood(g.ps.indexOf(p)))}</button>`:face(p);
  return `<div data-board-seat="${seat}" class="board ${compact?'mini':''}"><div class="score"><b>${icon}${p.name}</b><span class="circle">✧ ${sum(p.circle)} / 5</span></div>
  ${all.map(i=>`<div class="row">${sym(i)}<span class="cubes col${i}">${stockSlots(i,p.s[i],mark?mark[i]:0)}</span><b>${p.s[i]}<small>/${cap[i]}</small></b></div>`).join('')}</div>`
 }
@@ -952,6 +952,51 @@ function dispatch(key){
  if(a==='gift'){p.gift=j;if(j>=0)power(p,4,j);return advance()}
 }
 // Touch browsers can retarget the click after pointerup has opened the picker.
+// Keep touching the same character to open its tray. One-finger movement,
+// a second pointer or a changing seat cancels the hold without sending anything.
+function bindCharacterHold(){
+ let held=null;
+ function cancel(){
+  if(!held)return;
+  clearTimeout(held.timer);held.hint.remove();held=null
+ }
+ function figure(node,x,y){
+  if(node.closest('#stage canvas')){
+   const hit=table?.hitAt(x,y);
+   if(hit?.type==='figure'||hit?.type==='name')return hit.seat
+  }
+  const b=node.closest('button[data-a]');
+  if(b&&(b.matches('.flat-piece[data-a^="reactseat:"]')||
+   b.matches('.chip[data-a^="look:"],[data-face-seat]')&&node.closest('.face')))
+   return Number(b.dataset.faceSeat??b.dataset.a.split(':')[1]);
+  return -1
+ }
+ document.addEventListener('pointerdown',e=>{
+  cancel();
+  if(!e.isPrimary||e.button!==0||!$('shroud').hidden||!WWReact.enabled())return;
+  const {clientX:x,clientY:y}=e,i=figure(e.target,x,y),p=g.ps[i];
+  if(!p)return;
+  const hint=document.createElement('div');
+  hint.className='hold-hint';hint.textContent='💬';hint.setAttribute('aria-hidden','true');
+  hint.style.left=x+'px';hint.style.top=y+'px';document.body.append(hint);
+  const match=g.party.id,who=p.who;
+  held={id:e.pointerId,x,y,hint,timer:setTimeout(()=>{
+   cancel();
+   if(document.hidden||!$('shroud').hidden||!WWReact.enabled()||g.party.id!==match||g.ps[i]?.who!==who)return;
+   const node=document.elementFromPoint(x,y);
+   if(node&&figure(node,x,y)===i)WWReact.open(i)
+  },500)}
+ },true);
+ document.addEventListener('pointermove',e=>{
+  if(held&&e.pointerId===held.id&&Math.hypot(e.clientX-held.x,e.clientY-held.y)>9)cancel()
+ },true);
+ for(const type of ['pointerup','pointercancel','visibilitychange','scroll'])document.addEventListener(type,cancel,true);
+ window.addEventListener('blur',cancel);
+ document.addEventListener('contextmenu',e=>{
+  if(held||e.target.closest('#stage canvas,.flat-piece,.chip .face,[data-face-seat] .face'))e.preventDefault()
+ },true)
+}
+bindCharacterHold();
 WWReact.drag($('react'));
 let downOnShade=false;
 document.addEventListener('pointerdown',e=>{downOnShade=e.target===$('shroud')},true);
@@ -966,19 +1011,7 @@ document.addEventListener('click',e=>{
   if(!b||b.dataset.a.startsWith('look:'))return
  }
  if(hasten&&!(b&&/^(react|toss|stamp|audio|music|guide|place|cuts|trycut|figure|matchcast|swapcast)/.test(b.dataset.a)))hasten();
- if(e.target===$('shroud')){
-  // Another tap outside the tray may land on a different figure.
-  if(downOnShade&&$('dialog').querySelector('.party-menu')){
-   const below=document.elementsFromPoint(e.clientX,e.clientY).find(el=>el!==$('shroud'));
-   const face=below?.closest('.face'),button=face?.closest('button[data-a]');
-   if(button?.matches('.flat-piece,.chip,[data-face-seat]')&&WWReact.atSeat(Number(button.dataset.faceSeat??button.dataset.a.split(':')[1])))return;
-   if(table&&below?.closest('#stage')){
-    const t=table.hitAt(e.clientX,e.clientY);
-    if((t.type==='figure'||t.type==='name')&&WWReact.atSeat(t.seat))return
-   }
-  }
-  return dismiss()
- }
+ if(e.target===$('shroud'))return dismiss();
  if(!b||b.disabled||(!$('shroud').hidden&&!$('dialog').contains(b)))return;
  dispatch(b.dataset.a)
 });

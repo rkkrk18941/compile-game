@@ -87,3 +87,8 @@ header #react.loaded{background:linear-gradient(125deg,#912749,#b34615);box-shad
 @keyframes exchange-out{45%{transform:translateY(-3px)}to{transform:translate(-16px,12px) rotate(-26deg) scale(.6);opacity:0}}
 @keyframes exchange-in{from{transform:translate(22px,-12px) rotate(26deg) scale(.65);opacity:0}65%{transform:scale(1.12)}to{transform:none;opacity:1}}
 @media(prefers-reduced-motion:reduce){.hand-exchange,.exchange-fan span,.exchange-fan span+span{animation:none}.exchange-fan span:first-child{display:none}}
+
+.flat-piece,.chip .face,[data-face-seat] .face,#stage canvas{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-user-drag:none}
+.hold-hint{pointer-events:none;position:fixed;z-index:9;padding:5px 8px;border-radius:20px;background:#411634;color:#fff;box-shadow:0 0 0 2px #ffdf97,0 3px 10px #18062255;transform:translate(-50%,-175%);font-size:16px;animation:hold-hint .32s .18s both}
+@keyframes hold-hint{from{opacity:0;transform:translate(-50%,-135%) scale(.55)}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){.hold-hint{animation:none}}

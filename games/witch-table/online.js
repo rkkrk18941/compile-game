@@ -142,6 +142,7 @@ function heard(cid,m){ // something from a guest
  if(!N||N.role!=='host')return;const back=(why,end)=>{N.hub.send(cid,{k:'no',why});if(end){const hub=N.hub;setTimeout(()=>hub.drop(cid),900)}};
  if(watchingId(cid))return spectatorMessage(cid,m);
  if(cid===N.people[0].cid)return;
+ if(m.k==='reaction')return WWReact.host(cid,m);
  if(m.k==='character'){
   const error=roomCharacter(cid,m.who,m.games);
   return N.hub.send(cid,{k:'characterResult',who:m.who,games:m.games,error})
@@ -247,6 +248,7 @@ function pair(){if(N.watching)return null;const l=N.state==='lobby'?N.people:N.s
 function news(m){ // something from the person who opened the room
  N.heard=Date.now();N.tries=0;if(m.k==='who')return hello(); // the room was opened again and asks who is there
  if(m.k==='paused'){const l=N.link;forgetRoom(true);if(l)WWNET.quiet(l);cfg.mode=1;home();return netSay('部屋主が一時中断しました。再開後に「戻る」を押してください。')}
+ if(m.k==='reactionEvent'||m.k==='reactionSync')return WWReact.receive(m);
  if(N.watching&&m.k!=='no')return m.k==='public'?watchScreen(m.view):undefined;
  if(m.k==='characterResult'){
   const req=N.pendingCast;
@@ -333,7 +335,8 @@ function leaveRoom(){
 
 /* ------------------------------------------------------------------ the game as this page sees it */
 function receive(v){
- if(!N||v.games===N.games&&v.no<=N.no)return;N.no=v.no;const q=N.queue,l=q[q.length-1];if(l&&l.step===v.step&&l.games===v.games)q[q.length-1]=v;else q.push(v);follow()
+ if(!N||v.games===N.games&&v.no<=N.no)return;
+ WWReact.reconcile(v.g,v.me);N.no=v.no;const q=N.queue,l=q[q.length-1];if(l&&l.step===v.step&&l.games===v.games)q[q.length-1]=v;else q.push(v);follow()
 }
 async function follow(){
  if(!N||N.running)return;const n=N;n.running=true;

@@ -48,8 +48,8 @@ function recipe(c,action,sub='',disabled=false){
 const short=c=>`<span class="lc"><b>${String(c.id).padStart(2,'0')}</b>${blank(c)?'アルカナだけ':translated(c.a,'無料')+'<u>→</u>'+translated(c.b,'なし')}<span>${mark(c)}</span></span>`;
 const readSave=()=>{try{const o=JSON.parse(localStorage.getItem(saveKey));return o&&o.ps&&o.n===o.ps.length?o:null}catch{return null}};
 function storeGame(){if(N)return;try{localStorage.setItem(saveKey,JSON.stringify(g))}catch{if(!warned){warned=true;notice('この端末では自動保存できません')}}}
-function main(html,reset=false){$('main').innerHTML=html;$('brand').innerHTML=g?g.series?'第'+g.series.number+'戦　R'+g.round+'<i>'+g.series.goal+'勝先取</i>':'第 '+g.round+' ラウンド':'✦ PLAYROOM ✦';if(reset)window.scrollTo(0,0);
- const t=document.querySelector('.hud .tally');if(t&&getComputedStyle(t).position==='absolute'){t.style.left=Math.round($('brand').getBoundingClientRect().right)+12+'px';t.style.right=Math.round(innerWidth-$('everyone').getBoundingClientRect().left)+12+'px'} // on a flat screen the wins stand in the line of the header
+function main(html,reset=false){WWReact.refresh();$('main').innerHTML=html;$('brand').innerHTML=g?g.series?'第'+g.series.number+'戦　R'+g.round+'<i>'+g.series.goal+'勝先取</i>':'第 '+g.round+' ラウンド':'✦ PLAYROOM ✦';if(reset)window.scrollTo(0,0);
+ const t=document.querySelector('.hud .tally');if(t&&getComputedStyle(t).position==='absolute'){t.style.left=Math.round($('brand').getBoundingClientRect().right)+12+'px';t.style.right=Math.round(innerWidth-$($('react').hidden?'everyone':'react').getBoundingClientRect().left)+12+'px'} // on a flat screen the wins stand in the line of the header
  const w=document.querySelector('.tally');if(w&&[...w.querySelectorAll('b')].some(b=>b.scrollWidth>b.clientWidth))w.classList.add('tight')} // a long name needs the room of the stars: ★2 instead of ★★☆
 function modal(html,wide=false,ownClose=false){
  if($('shroud').hidden)focusBefore=document.activeElement;
@@ -267,6 +267,7 @@ const calm=()=>!!window.WW_STILL||matchMedia('(prefers-reduced-motion: reduce)')
 let hasten=null;const read=ms=>new Promise(r=>{const go=()=>{clearTimeout(t);if(hasten===go)hasten=null;r()},t=setTimeout(go,window.WW_STILL?0:ms);hasten=go});
 function begin(){closeDialog();g=create(cfg.n,cfg.h,cfg.advanced,cfg.goal,null,null,!cfg.chain);g.level=cfg.level;g.field=takePlace(cfg.field);seatNames(WW.seating(cfg.n));return enter()}
 async function enter(){ // from the title screen into a game
+ if(g.party)WWReact.reconcile(g);else g.party=WWROOM.party();
  const openSeats=CAST.order.filter(k=>!g.ps.some(p=>p.who===k));g.ps.forEach(p=>{if(!CAST.order.includes(p.who))p.who=openSeats.shift()??0});if(casting())CAST.all(g.ps.map(p=>p.who));if(table)table.cast(casting());
  if(loading){const r=++run;main('<div class="pass paper"><h2>卓を用意しています…</h2></div>',true);await loading;if(r!==run||!g)return}
  {const r=++run,t=setTimeout(()=>{if(r===run)main('<div class="pass paper"><h2>卓を用意しています…</h2></div>',true)},400);await goTo(placeFor(g.field||(g.field=takePlace(cfg.field))));clearTimeout(t);if(r!==run||!g)return}
@@ -319,7 +320,7 @@ async function advance(){
 }
 async function finishRound(gone){
  if(table){busy=true;pouring();await table.sync(snapshot(),{kind:'collect'});if(gone())return;await wait(200);if(gone())return}
- settle(g);WWRank.record(g,casting());g.mask=false;storeGame();
+ settle(g);WWReact.reconcile(g);WWRank.record(g,casting());g.mask=false;storeGame();
  if(await ending(gone))return;
  return nextRound()
 }
@@ -332,7 +333,7 @@ async function ending(gone){
  const cutTime=(!N||N.queue.length<2)&&WWCutins.show(g.ps,g.ship.map(x=>sum(x.overflow)))||0;
  if(win){
   if(table){cue('win');table.cheer(g.ps.map((p,i)=>g.win.includes(p.name)?i:-1).filter(i=>i>=0))}
-  await wait(Math.max(cutTime,table?1500:1700));if(!gone()){WWCutins.clear();if(!$('shroud').hidden&&$('dialog').querySelector('.figure-picker,.match-cast,[data-a=matchcast]'))closeDialog();if($('shroud').hidden)victory()}return true
+  await wait(Math.max(cutTime,table?1500:1700));if(!gone()){WWCutins.clear();if(!$('shroud').hidden&&$('dialog').querySelector('.party-menu,.figure-picker,.match-cast,[data-a=matchcast]'))closeDialog();if($('shroud').hidden)victory()}return true
  }
  const scored=g.ps.some(p=>sum(p.bonus));await read(document.hidden||N&&N.queue.length>1?0:Math.max(cutTime,table?scored?1900:1100:scored?4200:2600));if(gone())return true;WWCutins.clear();busy=false
 }
@@ -619,7 +620,7 @@ function seatBody(i,o){
 }
 const allBody=()=>head('全員の場',btn('menu',N?'部屋を出る':'中断','small')+btn('look:-1','もどる','small'))+'<p class="tip">鍋は、上から順に下の人へ渡します。いちばん下の人は、いちばん上の人へ。</p>'+g.ps.map((p,i)=>`<button type="button" class="seatrow c${tone(p)}" data-a="look:${i===viewer()?-1:i}">${face(p)}<b>${p.name}</b><span>${talent(p)}</span>${arcLine(p)}<i>✧${sum(p.circle)}</i></button>`).join('');
 function resultBody(){
- return head(headingWin(),filmed()?btn('movie','▶ ムービー','small'):'')+WWRank.summary(g)+`<div class="lines">${g.ship.map((x,i)=>{const p=g.ps[i];return `<div class="res c${tone(p)}"><b>${nick(p)}<small>→ ${nick(target(g,i))}</small></b><span>${pieces(x.sent,'空の鍋')}</span><strong>${sum(p.bonus)?'＋'+sum(p.bonus):''}</strong><i>✧${sum(p.circle)}</i></div>`}).join('')}</div><p class="tip">得点 → 種類の多さ → 作業台の少なさの順で比べます。</p>
+ return head(headingWin(),filmed()?btn('movie','▶ ムービー','small'):'')+WWReact.reward()+WWRank.summary(g)+`<div class="lines">${g.ship.map((x,i)=>{const p=g.ps[i];return `<div class="res c${tone(p)}"><b>${nick(p)}<small>→ ${nick(target(g,i))}</small></b><span>${pieces(x.sent,'空の鍋')}</span><strong>${sum(p.bonus)?'＋'+sum(p.bonus):''}</strong><i>✧${sum(p.circle)}</i></div>`}).join('')}</div><p class="tip">得点 → 種類の多さ → 作業台の少なさの順で比べます。</p>
  <div class="actions">${N?endButtons():btn('menu','タイトル')+btn('again',againText(),'primary')}</div>`
 }
 function scored(i,n){const q=table.where({type:'circle',seat:i}),e=document.createElement('div');e.className='plus';e.textContent='＋'+n;e.style.left=q.x+'px';e.style.top=q.y+'px';$('stage').append(e);setTimeout(()=>e.remove(),1500);cue('score')}
@@ -754,7 +755,7 @@ function render2(reset=false){
 function results(){
  const winners=g.win,win=winners.length>0;
  main(`<section class="results paper"><div class="resulthead"><img src="${win?'guest':'scholar'}.webp" alt=""><div><small>${win?'魔法陣が完成しました':'第 '+g.round+' ラウンド'}</small><h2>${win?headingWin():'鍋を右隣へ'}</h2><p>${win?'得点 → 種類数 → 作業台の少なさで判定。':'あふれた分は、渡した人の魔法陣へ。'}</p></div></div>
- ${win?WWRank.summary(g):standings()}${g.ship.map((x,i)=>{const p=g.ps[i];return `<div class="line" style="--delay:${i*.11}s"><div class="score"><b>${p.name} → ${target(g,i).name}</b><span class="circle">${sum(p.circle)} / 5</span></div>
+ ${win?WWReact.reward()+WWRank.summary(g):standings()}${g.ship.map((x,i)=>{const p=g.ps[i];return `<div class="line" style="--delay:${i*.11}s"><div class="score"><b>${p.name} → ${target(g,i).name}</b><span class="circle">${sum(p.circle)} / 5</span></div>
  <div class="sent"><img src="brewpot.webp" alt="鍋">${pieces(x.sent,'空の鍋')}<strong>＋${sum(p.bonus)}点</strong></div>
  ${sum(x.overflow)?'<div>あふれた素材　'+pieces(x.overflow)+'</div>':''}${sum(x.other)?'<div>能力による得点　'+pieces(x.other)+'</div>':''}
  ${win?'<p>魔法陣 '+pieces(p.circle)+'　'+score(p)[1]+'種類 ／ 作業台 '+sum(p.s)+'個</p>':''}</div>`}).join('')}
@@ -802,6 +803,8 @@ function played(p){
 }
 function dispatch(key){
  const [a,x,y]=key.split(':'),j=Number(x),t=Number(y),p=g&&g.ps[g.i];
+ if(a==='react')return WWReact.open();
+ if(a==='toss'||a==='stamp')return WWReact.send(a,j);
  if(a==='close')return dismiss();
  if(a==='level'&&!x)return table&&table.level();
  if(a==='goal'){cfg.goal=WW.seriesGoal(j);return home()}
@@ -954,7 +957,7 @@ document.addEventListener('click',e=>{
   showSymbol([+mark.dataset.symbol],box.left+box.width/2,box.top+box.height/2);
   if(!b||b.dataset.a.startsWith('look:'))return
  }
- if(hasten&&!(b&&/^(audio|music|guide|place|cuts|trycut|figure|matchcast|swapcast)/.test(b.dataset.a)))hasten();
+ if(hasten&&!(b&&/^(react|toss|stamp|audio|music|guide|place|cuts|trycut|figure|matchcast|swapcast)/.test(b.dataset.a)))hasten();
  if(e.target===$('shroud'))return dismiss();
  if(!b||b.disabled||(!$('shroud').hidden&&!$('dialog').contains(b)))return;
  dispatch(b.dataset.a)

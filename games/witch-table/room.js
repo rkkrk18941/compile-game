@@ -39,6 +39,7 @@
       pick   which recipe (with it: the three ingredients of the uncontrolled one before, the extra effect of the daredevil after)
       brew   the whole turn, arcana first
     Nobody waits for the arcana of somebody else, and nobody has to say that the next round may begin. */
+ function party(){return {id:Date.now().toString(36)+"-"+Math.random().toString(36).slice(2),used:{}}}
  function Room(opt){
   this.opt=opt;this.goal=W.seriesGoal(opt.saved?.goal??opt.goal);this.no=0;this.step=0;this.todo=[];this.before={};this.games=0; // before: each player as they were before their decision, for back()
   if(opt.saved){const o=opt.saved;Object.assign(this,{G:o.G,no:o.no,step:o.step,todo:o.todo,before:o.before||{},seats:o.seats,advanced:o.advanced,bench:o.bench===undefined||!!o.bench,level:o.level,games:o.games})}
@@ -48,7 +49,7 @@
  R.save=function(){return copy({goal:this.goal,G:this.G,no:this.no,step:this.step,todo:this.todo,before:this.before,seats:this.seats,advanced:this.advanced,bench:this.bench,level:this.level,games:this.games})};
  R.start=function(){ // every game has its own seating
   const n=this.seats.length,o=W.seating(n,!!this.G);this.seats=o.map(i=>this.seats[i]);
-  const G=this.G=W.create(n,n,this.advanced,this.goal,this.G,o,this.bench);G.level=this.level;G.field=this.opt.field?this.opt.field():null;G.next=this.opt.ahead?this.opt.ahead():null;this.games++;
+  const G=this.G=W.create(n,n,this.advanced,this.goal,this.G,o,this.bench);G.party=party();G.level=this.level;G.field=this.opt.field?this.opt.field():null;G.next=this.opt.ahead?this.opt.ahead():null;this.games++;
   G.ps.forEach((p,i)=>{const s=this.seats[i];p.id=s.id;p.name=s.name;p.who=s.who;p.cpu=s.cpu});
   if(this.advanced)return this.enter('witch');W.fresh(G);return this.enter('pick')
  };
@@ -68,7 +69,7 @@
  };
  /* a game that was loaded again: a CPU may have been thinking when it was saved, and earlier versions had more questions than these */
  R.renew=function(){
-  const G=this.G;if(!G)return;const s=G.phase,go=name=>{G.phase=name;this.step++;this.todo=all(G);this.before={}};
+  const G=this.G;if(!G)return;G.party??=party();const s=G.phase,go=name=>{G.phase=name;this.step++;this.todo=all(G);this.before={}};
   this.seats.forEach((x,i)=>{if(x.id===undefined)x.id=i;if(G.ps[i].id===undefined)G.ps[i].id=x.id});
   if(s==='force')go('pick');else if(s==='dare'){G.ps.forEach(p=>{p.extra=false;W.reveal(p)});go('brew')}else if(s==='arc')go('brew');else if(s==='result'&&!G.win.length){W.pass(G);go('pick')}
   const step=this.step;for(const i of this.todo.slice())if(this.step===step&&this.absent(i))this.stand(i,true)
@@ -132,7 +133,7 @@
  R.view=function(i){
   const G=this.G,dark=DARK.includes(G.phase),knows=c=>c.seen>>i&1?card(c):0,mix=l=>l.map(knows).sort((a,b)=>(b?b[1]:0)-(a?a[1]:0));
   return {no:this.no,step:this.step,games:this.games,todo:this.todo.slice(),me:i,boss:Math.max(0,this.seats.findIndex(s=>s.cid&&s.cid===this.opt.host)),on:this.seats.map(s=>s.cpu?2:s.away?1:0),
-   g:{n:G.n,series:G.series&&copy(G.series),advanced:G.advanced,round:G.round,level:G.level,field:G.field,next:G.next,phase:G.phase,ranking:G.ranking&&copy(G.ranking),win:G.win||[],ship:G.phase==='result'?G.ship:null,last:G.phase==='pick'&&G.last||null,gone:G.discard.filter(c=>c.seen>>i&1).map(card),
+   g:{n:G.n,party:G.party&&{id:G.party.id,used:{[i]:copy(G.party.used[i]||{})}},series:G.series&&copy(G.series),advanced:G.advanced,round:G.round,level:G.level,field:G.field,next:G.next,phase:G.phase,ranking:G.ranking&&copy(G.ranking),win:G.win||[],ship:G.phase==='result'?G.ship:null,last:G.phase==='pick'&&G.last||null,gone:G.discard.filter(c=>c.seen>>i&1).map(card),
     ps:G.ps.map((p,j)=>{const {hand,cards,picked,log,choice,...rest}=p,mine=i===j;return {...rest,cards:cards.map(card),hand:mine?hand.map(card):mix(dark&&picked?hand.concat(picked):hand),picked:picked&&(mine||!dark)?card(picked):null,choice:mine?choice:[]}})}}
  };
  // Build a public view directly. Never serialize a hand, deck, card identity,
@@ -140,7 +141,7 @@
  R.spectate=function(){
   const G=this.G,draft=G.phase==='witch';
   const shipment=G.phase==='result'?G.ship:G.last?.ship;
-  return {round:G.round,phase:G.phase,games:this.games,no:this.no,win:(G.win||[]).slice(),
+  return {round:G.round,phase:G.phase,party:G.party&&{id:G.party.id},games:this.games,no:this.no,win:(G.win||[]).slice(),
    series:G.series&&{number:G.series.number,goal:G.series.goal,wins:G.series.wins.slice()},
    ps:G.ps.map((p,i)=>({
     name:p.name,who:p.who,cpu:this.seats[i].cpu,away:this.seats[i].away,ready:!this.todo.includes(i),
@@ -158,5 +159,5 @@
   const g=copy(v.g);g.h=1;g.i=v.me;g.draw=[];g.discard=g.gone.map(uncard);g.refill=0;
   g.ps.forEach(p=>{p.cards=p.cards.map(uncard);p.hand=p.hand.map(uncard);p.picked=p.picked?uncard(p.picked):null});return g
  }
- return {Room,arcana,replay,keyOf,open,card,uncard,DARK}
+ return {Room,party,arcana,replay,keyOf,open,card,uncard,DARK}
 });

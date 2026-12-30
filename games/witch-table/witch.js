@@ -114,7 +114,7 @@ function poseField(sample=false,who=null){
  return `${choices?`<div class="field guest-poses"><b>${who==null&&!withFriends()?'ゲストの駒':'構図'}</b><div class="seg">${choices}</div></div>`:''}
  <div class="field guest-size"><b>大きさ</b><div class="seg figure-sizes">${resize}</div></div>
  ${sample&&who==null?`
- <p class="pose-hint">${choices?'「上半身・大」は顔と肩を大きく映します。':''}対戦中は自分の立ち絵か名札をタップすると拡大します。奥の駒は盤面に合わせて縮小します。</p>`:''}`
+ <p class="pose-hint">${choices?'「上半身・大」は顔と肩を大きく映します。':''}対戦中は自分のキャラをタップしてスタンプを送れます。拡大は「立ち絵」から。奥の駒は盤面に合わせて縮小します。</p>`:''}`
 }
 function figureMenu(who){
  if(!scalable(who)||!casting())return;
@@ -631,6 +631,7 @@ function tapped(t){
   // The icon column is safe for inspection, even while choosing ingredients.
   if(t.icon||(look===t.seat&&t.seat!==viewer())||raised!==null||(t.type==='hand'&&t.chosen===t.j))return
  }
+ if((t.type==='figure'||t.type==='name')&&WWReact.atSeat(t.seat))return;
  if(t.type==='figure'&&scalable(g.ps[t.seat]?.who))return figureMenu(g.ps[t.seat].who);
  if(raised!==null)return dispatch('lower');
  if(busy){table.skip();if(hasten)hasten();return}
@@ -704,8 +705,9 @@ function flatPiece(k,m){
  return CAST.preview(k,m,portraitPose(k))
 }
 function board(p,compact=false,mark=null){
- const icon=casting()&&scalable(p.who)&&flat?`<button type="button" class="flat-piece" style="--portrait:${48*portraitScale()}px" data-a="figuremenu:${p.who}" aria-label="${CAST.name(p.who)}の構図と大きさを選ぶ" data-id="${p.who}" data-m="${mood(g.ps.indexOf(p))}">${flatPiece(p.who,mood(g.ps.indexOf(p)))}</button>`:face(p);
- return `<div class="board ${compact?'mini':''}"><div class="score"><b>${icon}${p.name}</b><span class="circle">✧ ${sum(p.circle)} / 5</span></div>
+ const seat=g.ps.indexOf(p),react=flat&&WWReact.enabled()&&seat>=0;
+ const icon=casting()&&flat&&(react||scalable(p.who))?`<button type="button" class="flat-piece" style="--portrait:${48*portraitScale()}px" data-a="${react?'reactseat:'+seat:'figuremenu:'+p.who}" aria-label="${CAST.name(p.who)}の${react?'生卵とスタンプ':'構図と大きさ'}" data-id="${p.who}" data-m="${mood(g.ps.indexOf(p))}">${flatPiece(p.who,mood(g.ps.indexOf(p)))}</button>`:face(p);
+ return `<div data-board-seat="${seat}" class="board ${compact?'mini':''}"><div class="score"><b>${icon}${p.name}</b><span class="circle">✧ ${sum(p.circle)} / 5</span></div>
  ${all.map(i=>`<div class="row">${sym(i)}<span class="cubes col${i}">${stockSlots(i,p.s[i],mark?mark[i]:0)}</span><b>${p.s[i]}<small>/${cap[i]}</small></b></div>`).join('')}</div>`
 }
 function details(){
@@ -804,6 +806,7 @@ function played(p){
 function dispatch(key){
  const [a,x,y]=key.split(':'),j=Number(x),t=Number(y),p=g&&g.ps[g.i];
  if(a==='react')return WWReact.open();
+ if(a==='reactseat')return WWReact.atSeat(j);
  if(a==='toss'||a==='stamp')return WWReact.send(a,j);
  if(a==='close')return dismiss();
  if(a==='level'&&!x)return table&&table.level();
@@ -946,11 +949,13 @@ function dispatch(key){
  if(a==='gift'){p.gift=j;if(j>=0)power(p,4,j);return advance()}
 }
 // Touch browsers can retarget the click after pointerup has opened the picker.
+WWReact.drag($('react'));
 let downOnShade=false;
 document.addEventListener('pointerdown',e=>{downOnShade=e.target===$('shroud')},true);
 document.addEventListener('click',e=>{
- if(e.target===$('shroud')&&!downOnShade&&$('dialog').querySelector('.figure-picker'))return;
+ if(e.target===$('shroud')&&!downOnShade&&$('dialog').querySelector('.figure-picker,.party-menu'))return;
  const b=e.target.closest('button[data-a]');
+ if(b?.matches('.chip[data-a^="look:"]')&&e.target.closest('.face')&&$('shroud').hidden&&WWReact.atSeat(Number(b.dataset.a.split(':')[1])))return;
  const mark=e.target.closest('[data-symbol]')||e.target.closest('.board .row,.stockrow,.piece')?.querySelector('[data-symbol]');
  if(mark){
   const box=mark.getBoundingClientRect();

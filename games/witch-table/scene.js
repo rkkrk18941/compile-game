@@ -33,7 +33,8 @@ if(!T)throw err;
 const [pic,sig,places]=await Promise.all([img('ingredients.webp'),img('sigils.webp'),import('./fields.js'+new URL(import.meta.url).search)]);
 const low=(navigator.hardwareConcurrency||4)<=4,calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance',preserveDrawingBuffer:!!opt.still});
-let ratio=Math.min(window.devicePixelRatio||1,low?1.75:2);renderer.setPixelRatio(ratio);
+const minRatio=Math.min(window.devicePixelRatio||1,1.5);
+let ratio=Math.min(window.devicePixelRatio||1,low?2:2.5);renderer.setPixelRatio(ratio);
 renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;
 host.appendChild(renderer.domElement);renderer.domElement.style.touchAction='none';
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(44,1,.1,120);scene.add(camera);
@@ -633,7 +634,7 @@ function hitAt(cx,cy){
   list.push(q.hit);
   if(chosen<0){q.cards.forEach(o=>list.push(o.g.userData.face));list.push(q.pot.children[0])}
   // Preserve the raised card's priority, but leave exposed characters tappable.
-  if(chosen<0||q.doll.portrait){
+  if(chosen<0||q.doll.body.visible){
    list.push(q.doll.plate);
    if(q.doll.body.visible)list.push(q.doll.body)
   }
@@ -686,7 +687,7 @@ function draw(now){ambient(calm?0:now/1000);if(cubesDirty||tweens.length||busy>0
 function frame(now){
  raf=0;if(!on)return;const dt=Math.min(.05,(now-last)/1000||.016);last=now;clock+=dt*1000;const moving=tweens.length>0||alive>0;runTweens();runSparks(dt);
  // when nothing moves, every other frame is enough for the flames and the liquid
- if(moving||busy>0||!(odd=(odd+1)%2)){if(busy>0)busy--;const a=performance.now();draw(now);if(moving){slow=lerp(slow,dt*1000,.06);if(slow>30&&ratio>1.1){ratio=Math.max(1,ratio-.25);renderer.setPixelRatio(ratio);resize();slow=16}}}
+ if(moving||busy>0||!(odd=(odd+1)%2)){if(busy>0)busy--;const a=performance.now();draw(now);if(moving){slow=lerp(slow,dt*1000,.06);if(slow>30&&ratio>minRatio){ratio=Math.max(minRatio,ratio-.25);renderer.setPixelRatio(ratio);resize();slow=16}}}
  if(!calm||moving||busy>0)raf=requestAnimationFrame(frame)
 }
 function start(){if(on)return;on=true;last=performance.now();resize();if(!opt.still)raf=requestAnimationFrame(frame)}
@@ -704,7 +705,27 @@ function frameOf(){
   const X=P.map(a=>a[0]),Y=P.map(a=>a[1]);const up=new T.Vector3(0,1,0).applyQuaternion(camera.quaternion).multiplyScalar(q.doll.to.h),b=[q.doll.to.x,q.doll.to.z],P2=(x,y,z)=>{pv.set(x,y,z).project(camera);return [(pv.x+1)/2*size.w,(1-pv.y)/2*size.h]},lo=P2(b[0],.07,b[1]),hi=P2(b[0]+up.x,.07+up.y,b[1]+up.z),hh=lo[1]-hi[1];
   return {rel:rel(q.i),bench,mood:q.doll.mood,face:{l:lo[0]-hh/2,r:lo[0]+hh/2,t:hi[1],b:lo[1]},box:{l:Math.min(...X),r:Math.max(...X),t:Math.min(...Y),b:Math.max(...Y)}}})
 }
+// Sprite anchors are at the feet. Apply the same scale, centre and rotation
+// as the sprite shader so effects track the face during camera and pose changes.
+function dollPoint(i){
+ const d=seats[i]?.doll;
+ if(!d?.at||!d.g.visible)return null;
+ const obj=DOLL&&d.body.visible?d.body:d.plate,b=renderer.domElement.getBoundingClientRect();
+ if(!b.width||!b.height)return null;
+ camera.updateMatrixWorld();
+ const p=obj.getWorldPosition(new T.Vector3()).applyMatrix4(camera.matrixWorldInverse);
+ if(p.z>=0)return null;
+ const unit=b.height*camera.projectionMatrix.elements[5]/(-2*p.z);
+ p.applyMatrix4(camera.projectionMatrix);
+ const x=b.left+(1+p.x)*b.width/2,y=b.top+(1-p.y)*b.height/2;
+ if(obj===d.plate)return {x,y,h:26};
+ const h=obj.scale.y*unit,r=obj.material.rotation;
+ const pose=obj.material.map?.image?.pose||'';
+ const level=d.full?.86:pose.startsWith('round')?.61:pose==='close'?.48:.56;
+ const dx=(.5-obj.center.x)*obj.scale.x*unit,dy=(level-obj.center.y)*h;
+ return {x:x+dx*Math.cos(r)-dy*Math.sin(r),y:y-dx*Math.sin(r)-dy*Math.cos(r),h:d.full?h*.4:h}
+}
 function spotsOf(i){const q=seats[i],o={bench:where({type:'row',seat:i,t:2}),pot:null,name:null},v=(x,y,z)=>{pv.set(x,y,z);pv.project(camera);const b=renderer.domElement.getBoundingClientRect();return {x:b.left+(pv.x+1)/2*b.width,y:b.top+(1-pv.y)/2*b.height}};o.pot=v(q.home.x,.35*q.home.s,q.home.z+.2);q.doll.plate.getWorldPosition(P3);o.name=v(P3.x,P3.y,P3.z);const up=new T.Vector3(0,1,0).applyQuaternion(camera.quaternion).multiplyScalar(q.doll.at.h*.6),dp=q.doll.g.position;o.face=v(dp.x+up.x,.07+up.y,dp.z+up.z);q.cards.forEach((c,j)=>{o['recipe'+j]=where({type:'card',seat:i,j})});return o}
-return {bare:v=>{seats.forEach(q=>[q.g,q.pot,q.doll.g,...q.cards.map(o=>o.g)].forEach(o=>{o.visible=!v}));coins.forEach(c=>{c.m.visible=!v});hand.forEach(h=>{h.g.visible=!v});arrows.forEach(r=>{r.m.visible=!v});tags.forEach(t=>{t.m.visible=!v&&!!t.s});solid.forEach(m=>{m.visible=!v});ghostMesh.visible=ghostEdge.visible=!v;rune.visible=!v},field:k=>field.set(k).then(()=>{host.style.setProperty('--dusk',field.fog);wake()}),ahead:k=>field.load(k),intro,swing:(yaw,pitch,k,lift)=>{const g=solve(view);swing(g,yaw,pitch,g.p.distanceTo(g.t)*k,lift)},audit,frameOf,spotsOf,peek,get aloft(){return !!aloft},cast,level:()=>level(true),turned,own,start,stop,skip,sync,setHand,lay,choose,pour,cheer,show,insets,hurry,reset,burst,where,hitAt,faces,resize,busy:()=>tweens.length>0,still:(t=0)=>{hurry();cubesDirty=true;draw(t)},step:(ms,show)=>{clock+=ms;runTweens();runSparks(ms/1000);if(show){cubesDirty=true;draw(clock)}}, // the last two are for the tests
+return {bare:v=>{seats.forEach(q=>[q.g,q.pot,q.doll.g,...q.cards.map(o=>o.g)].forEach(o=>{o.visible=!v}));coins.forEach(c=>{c.m.visible=!v});hand.forEach(h=>{h.g.visible=!v});arrows.forEach(r=>{r.m.visible=!v});tags.forEach(t=>{t.m.visible=!v&&!!t.s});solid.forEach(m=>{m.visible=!v});ghostMesh.visible=ghostEdge.visible=!v;rune.visible=!v},field:k=>field.set(k).then(()=>{host.style.setProperty('--dusk',field.fog);wake()}),ahead:k=>field.load(k),intro,swing:(yaw,pitch,k,lift)=>{const g=solve(view);swing(g,yaw,pitch,g.p.distanceTo(g.t)*k,lift)},audit,frameOf,spotsOf,dollPoint,peek,get aloft(){return !!aloft},cast,level:()=>level(true),turned,own,start,stop,skip,sync,setHand,lay,choose,pour,cheer,show,insets,hurry,reset,burst,where,hitAt,faces,resize,busy:()=>tweens.length>0,still:(t=0)=>{hurry();cubesDirty=true;draw(t)},step:(ms,show)=>{clock+=ms;runTweens();runSparks(ms/1000);if(show){cubesDirty=true;draw(clock)}}, // the last two are for the tests
  get view(){return view},info:()=>({...renderer.info.render,...renderer.info.memory})}
 }

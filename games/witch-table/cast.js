@@ -2,7 +2,7 @@
 /* ワーリング・ウィッチクラフト — the characters. chara/chara.js says which pictures and movies there are; whatever is missing is
    filled with the stand-ins in chara/kari. Used by the game and by the page that shows the slots. */
 const WWCAST=(()=>{
- const MOODS=['normal','panic','sleepy','happy'],SIZE=320,here=new URL('chara/',document.currentScript.src),list=Array.isArray(window.WWCHARA)?window.WWCHARA:[];
+ const MOODS=['normal','panic','sleepy','happy'],here=new URL('chara/',document.currentScript.src),list=Array.isArray(window.WWCHARA)?window.WWCHARA:[];
  const BLANK='data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
  const ready=new Map(),wait=new Map(),frames=new Map(),ears=new Set();
  const entry=k=>list[k]||{},own=(k,m)=>entry(k)[m]||entry(k).normal||'',stand=(k,m)=>`kari/${k%5+1}-${m}.svg`;
@@ -57,17 +57,58 @@ const WWCAST=(()=>{
   })());return frames.get(k)
  }
  function draw(i,f){
-  const c=document.createElement('canvas'),x=c.getContext('2d'),W=i.naturalWidth||512,H=i.naturalHeight||512;c.width=c.height=SIZE;x.imageSmoothingQuality='high';
+  const c=document.createElement('canvas'),x=c.getContext('2d'),W=i.naturalWidth||512,H=i.naturalHeight||512,SIZE=Math.min(896,Math.max(320,Math.round(Math.max(W*f.w,H*f.h))));c.width=c.height=SIZE;x.imageSmoothingQuality='high';
   const sx=f.x*W,sy=f.y*H,sw=f.w*W,sh=f.h*H;
   if(f.solid){const s=Math.min(sw,sh);x.save();x.beginPath();x.arc(SIZE/2,SIZE/2,SIZE/2-5,0,7);x.clip();x.drawImage(i,sx+(sw-s)/2,sy+(sh-s)*.25,s,s,0,0,SIZE,SIZE);x.restore();x.beginPath();x.arc(SIZE/2,SIZE/2,SIZE/2-7,0,7);x.lineWidth=10;x.strokeStyle='#ffe3a3';x.stroke();return c}
   const s=Math.min(SIZE/sw,SIZE/sh);x.drawImage(i,sx,sy,sw,sh,(SIZE-sw*s)/2,SIZE-sh*s,sw*s,sh*s);return c
  }
  /* -> {canvas, url}. A missing file falls back to the stand-in, so a typing error in the table never leaves an empty seat. */
  // Each guest sheet holds four transparent, foot-aligned poses in mood order.
- const sheets=new Map();
+ const sheets=new Map(),detail={6:'ram',9:'mao'},expressions=[6,1,7,0];
+ const asset=file=>new URL('detail/'+file+'.webp',here).href;
+ function sheet(file){
+  if(!sheets.has(file))sheets.set(file,img(file));
+  return sheets.get(file)
+ }
+ // High-detail faces and standing artwork have independent compositions.
+ // Only the four moods needed on the board are decoded into reusable textures.
+ function portraitTile(n){
+  const top=n<4?0:444;
+  return {x:Math.round(n%4*443.5)/1774,y:top/887,w:443/1774,h:443/887}
+ }
+ async function portraits(k,n){
+  const file=detail[k],tile=portraitTile(expressions[n]);
+  const [face,long]=await Promise.all([sheet(asset(file)),sheet(asset(file+'-long'))]);
+  const near={x:tile.x+.021,y:tile.y,w:.208,h:.416};
+  const full={x:n/4,y:0,w:.25,h:1};
+  return [draw(face,tile),draw(long,full),draw(face,near)]
+ }
+ // Extra reaction tiles are fetched on demand. The browser shares one atlas
+ // for the whole set, including the copies displayed on remote boards.
+ function sticker(k,n){
+  if(detail[k])return atlas(detail[k],n%4,Math.floor(n/4),2);
+  if(k===12){
+   const m=['happy','panic','sleepy','normal'][n-4];
+   return m?preview(k,m,2):null
+  }
+  const trio=[20,21,23].indexOf(k);
+  if(trio>=0){
+   const x=[1,3,4,5].indexOf(n);
+   return x>=0?atlas('trio',x,trio,3):n===2?tag(k,'panic'):null
+  }
+  if(k>=0&&k<5){
+   const x=[2,3,4,5].indexOf(n);
+   if(x>=0)return k<3?atlas('witches',x,k,3):atlas('duo',x,k-3,2)
+  }
+  return null
+ }
+ function atlas(file,x,y,rows){
+  return '<span class="stamp-tile"><span style="background-image:url('+asset(file)+');background-size:400% '+rows*100+'%;background-position:'+x*100/3+'% '+y*100/(rows-1)+'%"></span></span>'
+ }
  async function poses(k,m){
-  if(!sheets.has(k))sheets.set(k,img(entry(k).stand));
-  const i=await sheets.get(k),n=Math.max(0,MOODS.indexOf(m));
+  const n=Math.max(0,MOODS.indexOf(m));
+  if(detail[k])try{return await portraits(k,n)}catch(e){console.warn(e.message)}
+  const i=await sheet(entry(k).stand);
   const tile={x:(n%2)/2,y:Math.floor(n/2)/2,w:.5,h:.5};
   if(entry(k).roundArt){
    // Compact characters occupy a square rather than a tall standing pose.
@@ -78,7 +119,12 @@ const WWCAST=(()=>{
   // Square crop from the original sheet. Leave the hair and shoulders in frame.
   const side=k===12?184:168;
   const close={x:tile.x+.25-(side/2+(k===6?7:0))/i.naturalWidth,y:tile.y,w:side/i.naturalWidth,h:side/i.naturalHeight};
-  return [draw(i,bust),draw(i,tile),draw(i,close)]
+  let near;
+  if(own(k,m))try{
+   const [face,f]=await Promise.all([img(own(k,m)),frame(k)]);
+   if(face.naturalWidth>side)near=draw(face,f)
+  }catch(e){console.warn(e.message)}
+  return [draw(i,bust),draw(i,tile),near||draw(i,close)]
  }
  function load(k,m){
   const id=k+':'+m;
@@ -114,9 +160,9 @@ const WWCAST=(()=>{
   const source=(pose===2?r.close:pose?r.full:null)||r.canvas;
   const key=source===r.close?'detail':source===r.full?'standing':'piece';
   if(!r[key]){
-   const c=document.createElement('canvas'),x=c.getContext('2d'),edge=r.full?4:6;
+   const c=document.createElement('canvas'),x=c.getContext('2d'),SIZE=source.width,edge=Math.round(SIZE*(r.full?.009:.014));
    c.pose=entry(k).roundArt?('round'+pose):r.full?(pose===2?'close':pose?'full':'bust'):'';
-   c.width=c.height=SIZE;
+   c.width=c.height=SIZE;x.imageSmoothingQuality='high';
    const stamp=(dx,dy)=>x.drawImage(source,edge+dx,edge+dy,SIZE-2*edge,SIZE-2*edge);
    for(let n=0;n<12;n++){const a=n*Math.PI/6;stamp((edge-1)*Math.cos(a),(edge-1)*Math.sin(a))}
    x.globalCompositeOperation='source-in';x.fillStyle='#ffdfa1';x.fillRect(0,0,SIZE,SIZE);
@@ -128,5 +174,5 @@ const WWCAST=(()=>{
  // Display order is independent of saved seat and ranking IDs.
  const order=Array.from({length:Math.max(5,list.length)},(_,k)=>k).filter(k=>k<5||list[k]).sort((a,b)=>(list[a]?.displayOrder??a)-(list[b]?.displayOrder??b));
  const count=order.length;
- return {MOODS,order,count,name,movie,nextMovie,speech,voice,drawTake,own,load,tag,preview,canvas,all,listen:f=>ears.add(f)}
+ return {MOODS,order,count,name,movie,nextMovie,speech,voice,drawTake,own,load,tag,preview,sticker,canvas,all,listen:f=>ears.add(f)}
 })();

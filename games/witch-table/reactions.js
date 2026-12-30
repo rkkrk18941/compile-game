@@ -9,6 +9,8 @@ const WWReact=(()=>{
   ['normal','すごい！','👏','#c9acff'],['sleepy','おつかれ','💤','#addbb0']
  ];
  const reactions={
+  6:['当然よ','はぁ？','不覚だわ','黙りなさい','感謝するわ','悪かったわ','やるわね','休むわよ'],
+  9:['大当たり！','まさか…','しょんぼり','何か？','どうも','失礼しました','興味深い','ひと休み'],
   20:['ヤッター！','ワッ!!','わァ……','ヤダッ','エヘヘ','アワワ','ワァ！','すやぁ'],
   21:['やったね！','えッ!?','泣いちゃった','むむっ','ありがとッ','ごめんね','すごいッ','おつかれ！'],
   23:['やりました！','ええッ！','ぐすん…','むぅ〜','感謝です！','すみません','さすがです','お疲れ様！']
@@ -132,35 +134,80 @@ const WWReact=(()=>{
  }
  function sticker(who,n){
   const [m,label,icon,hue]=designs[n];
-  return '<div class="party-sticker" style="--dye:'+hue+'">'+CAST.tag(who,m)+'<i>'+icon+'</i><b>'+(reactions[who]?.[n]||label)+'</b></div>'
+  return '<div class="party-sticker" style="--dye:'+hue+'">'+(CAST.sticker?.(who,n)||CAST.tag(who,m))+'<i>'+icon+'</i><b>'+(reactions[who]?.[n]||label)+'</b></div>'
  }
- function open(){
+ function atSeat(i){
+  if(!state()||!g.ps[i])return false;
+  open(i);return true
+ }
+ function open(seat){
   const s=state();if(!s)return;
   const options=g.ps.map((p,i)=>({p,i})).filter(({i})=>i!==s.i);
+  if(!options.length)return;
+  if(options.some(x=>x.i===seat))lastTarget=seat;
   if(!options.some(x=>x.i===lastTarget))lastTarget=options[0].i;
-  const target=options.map(({p,i})=>'<button type="button" data-egg-seat="'+i+'" aria-pressed="'+(i===lastTarget)+'">'+CAST.tag(p.who,'normal')+'<b>'+esc(p.name)+'</b></button>').join('');
+  const target=options.map(({p,i})=>'<option value="'+i+'" '+(i===lastTarget?'selected':'')+'>'+esc(p.name)+'</option>').join('');
   const stamps=designs.map((_,j)=>btn('stamp:'+j,sticker(s.p.who,j),'',!s.stamps)).join('');
-  modal('<div class="party-menu"><h2>生卵とスタンプ</h2><div class="party-row"><b>🥚 投げる相手</b><strong>所持 '+s.stock+'個</strong></div>'+
-   '<div class="party-target">'+target+'</div><div class="party-throw">'+btn('toss:1','🥚 1個投げる','',!s.remaining)+btn('toss:10','⚡ 10連射','',s.remaining<MAX)+'</div>'+
-   '<small>今使えるのは'+s.remaining+'個。1戦10個まで、1勝で＋5個！</small>'+
-   '<div class="party-row"><b>'+esc(CAST.name(s.p.who))+' のスタンプ</b><strong>あと'+s.stamps+'回</strong></div>'+
-   '<div class="party-grid">'+stamps+'</div><small>タップで全員に送信 ・ 1戦6回まで</small>'+
-   '<label><input type="checkbox" id="partyMute" '+(muted?'checked':'')+'> この端末で卵・スタンプの演出を隠す</label></div>');
-  const d=$('dialog');
-  d.querySelectorAll('[data-egg-seat]').forEach(b=>b.onclick=()=>{
-   lastTarget=Number(b.dataset.eggSeat);
-   d.querySelectorAll('[data-egg-seat]').forEach(t=>t.setAttribute('aria-pressed',String(b===t)))
-  });
+  const who=g.ps[seat??s.i].who;
+  const zoom=casting()&&scalable(who)?btn('figuremenu:'+who,'立ち絵','small'):'';
+  const eggs='<div class="party-throw"><select id="eggSeat" aria-label="投げる相手">'+target+'</select>'+
+   btn('toss:1','🥚 1個投げる','',!s.remaining)+btn('toss:10','⚡ 10連射','',s.remaining<MAX)+'</div>';
+  modal('<div class="party-menu"><div class="party-row"><b>'+esc(CAST.name(s.p.who))+'のスタンプ</b><strong>あと'+s.stamps+'回</strong>'+zoom+'</div>'+
+   (seat===s.i?'':eggs)+'<div class="party-grid">'+stamps+'</div>'+
+   (seat===s.i?eggs:'')+'<div class="party-foot">卵 残り'+s.remaining+'個／今の試合<label><input type="checkbox" id="partyMute" '+(muted?'checked':'')+'> 演出を隠す</label></div></div>');
+  $('eggSeat').onchange=e=>{lastTarget=Number(e.target.value)};
   $('partyMute').onchange=e=>{muted=e.target.checked;if(muted)document.querySelectorAll('.party-fx').forEach(f=>f.remove())}
  }
- function send(kind,value){
-  const s=state();if(!s||active!==s.id+':'+s.i||$('shroud').hidden||!$('dialog').querySelector('.party-menu'))return;
+ // A tap opens the tray. A deliberate drag from the egg to another player
+ // throws one directly; a missed drop never consumes an egg.
+ function drag(button){
+  let start,ghost,ignore=false;
+  const clear=()=>{ghost?.remove();start=ghost=null};
+  function target(e){
+   const hit=table?.hitAt(e.clientX,e.clientY);
+   if(hit?.type==='figure'||hit?.type==='name')return hit.seat;
+   const node=document.elementFromPoint(e.clientX,e.clientY);
+   const seat=node?.closest('.chip[data-a^="look:"]')?.dataset.a.split(':')[1]??
+    node?.closest('.flat-piece')?.closest('[data-board-seat]')?.dataset.boardSeat;
+   return seat==null?-1:Number(seat)
+  }
+  button.addEventListener('pointerdown',e=>{
+   if(!e.isPrimary||e.button!==0)return;
+   ignore=false;clear();
+   const s=state();if(!s?.remaining||!$('shroud').hidden)return;
+   start={key:active,id:e.pointerId,x:e.clientX,y:e.clientY,i:s.i};
+   button.setPointerCapture(e.pointerId)
+  });
+  button.addEventListener('pointermove',e=>{
+   if(start?.id!==e.pointerId)return;
+   if(!ghost&&Math.hypot(e.clientX-start.x,e.clientY-start.y)<12)return;
+   if(!ghost){
+    ignore=true;ghost=document.createElement('span');ghost.className='party-fx flying-egg drag-egg';document.body.append(ghost)
+   }
+   const i=target(e);
+   ghost.classList.toggle('aimed',i>=0&&i!==start.i);
+   ghost.style.transform='translate('+e.clientX+'px,'+e.clientY+'px) translate(-50%,-85%) rotate(22deg)'
+  });
+  button.addEventListener('pointerup',e=>{
+   if(start?.id!==e.pointerId)return;
+   const i=ghost&&start.key===active?target(e):-1;
+   const ok=i>=0&&i!==start.i&&g?.ps[i]&&$('shroud').hidden;
+   clear();if(ok)send('toss',1,i)
+  });
+  button.addEventListener('lostpointercapture',clear);
+  button.addEventListener('pointercancel',clear);
+  button.addEventListener('click',e=>{if(ignore&&e.detail){e.stopPropagation();e.preventDefault()}ignore=false})
+ }
+ function send(kind,value,drop){
+  const s=state();if(!s||active!==s.id+':'+s.i)return;
+  if(drop===undefined&&($('shroud').hidden||!$('dialog').querySelector('.party-menu')))return;
+  if(drop!==undefined&&(kind!=='toss'||value!==1||drop===s.i||!g.ps[drop]))return;
   if(pending)return notice('送信を確認しています');
   if((!N||s.u===latest?.counts)&&Date.now()<(s.u.until||0))return notice('少し待ってね！');
   if(kind==='toss'?s.remaining<value:!s.stamps)return;
-  const m={k:'reaction',id:s.id,seq:(s.u.seq||0)+1,to:lastTarget,kind,value,budget:Math.min(MAX,s.stock+(s.u.eggs||0))};
+  const m={k:'reaction',id:s.id,seq:(s.u.seq||0)+1,to:drop??lastTarget,kind,value,budget:Math.min(MAX,s.stock+(s.u.eggs||0))};
   if(N?.role==='guest'&&(!N.link||N.down))return notice('接続が戻るまでお待ちください');
-  closeDialog();
+  if(drop===undefined)closeDialog();
   if(!N){
    const ev=accept(g,s.i,m,Date.now());if(!ev)return;
    reconcile(g);storeGame();refresh();receive(ev);return
@@ -179,43 +226,80 @@ const WWReact=(()=>{
   gain.gain.exponentialRampToValueAtTime(.001,t+.099);
   osc.connect(gain).connect(a.destination);osc.start(t);osc.stop(t+.1)
  }
+ // Project each seat on this viewer's own board, including spectators and flat mode.
+ function anchor(i){
+  let pt=N?.watching?null:table?.dollPoint(i);
+  if(!pt){
+   const panel=N?.watching?document.querySelectorAll('.watch-seat')[i]:document.querySelector('[data-board-seat="'+i+'"]');
+   const node=panel?.querySelector('.face')||panel?.querySelector('h3 span,.score b')||document.querySelector('[data-a="look:'+i+'"] .face')||document.querySelector('[data-a="look:'+i+'"]');
+   if(!node){
+    // In compact mode only two boards are shown. Use the appropriate
+    // edge of the table for an absent neighbour.
+    if(!flat||N?.watching)return null;
+    return {x:(i+1)%g.ps.length===viewer()?18:innerWidth-18,y:innerHeight*.4,h:38}
+   }
+   const b=node.getBoundingClientRect();
+   pt={x:b.left+b.width/2,y:b.top+b.height/2,h:b.height}
+  }
+  return {x:Math.max(12,Math.min(innerWidth-12,pt.x)),y:Math.max(12,Math.min(innerHeight-12,pt.y)),h:pt.h}
+ }
  function play(G,m){
   const f=document.createElement('div'),source=G.ps[m.from],who=CAST.order.includes(m.who)?m.who:source.who;
   const reduced=calm(),toss=m.kind==='toss',burst=m.value===10;
   f.className='party-fx '+(toss?'party-flight':'party-say');
   f.setAttribute('role','status');
-  const current=[...document.querySelectorAll('.party-fx')];if(current.length>=2)current[0].remove();
-  f.style.setProperty('--lane',current.length?1:0);
   if(!toss){
+   const current=[...document.querySelectorAll('.party-say')];if(current.length>=2)current[0].remove();
+   f.style.setProperty('--lane',current.length?1:0);
    f.innerHTML=sticker(who,m.value)+'<strong>'+esc(source.name)+'</strong>';
    document.body.append(f);setTimeout(()=>f.remove(),2050);return
   }
-  const target=G.ps[m.to],self=N?!N.watching&&m.to===N.me:m.to===G.i;
-  f.innerHTML='<div class="egg-face">'+CAST.tag(who,'happy')+'<b>'+esc(source.name)+'</b></div>'+
-    '<strong>'+(burst?'ズダダダダッ！':'生卵！')+' ×'+m.value+'</strong><div class="egg-face recipient">'+CAST.tag(target.who,'panic')+'<b>'+esc(target.name)+(self?'（あなた）':'')+'</b></div>';
+  f.setAttribute('aria-label',source.name+'から'+G.ps[m.to].name+'に生卵'+m.value+'個');
   document.body.append(f);
-  const to=f.querySelector('.recipient'),width=f.clientWidth-76;
-  function shot(i){
-   if(!f.isConnected)return;
-   const egg=document.createElement('span');egg.className='flying-egg';f.append(egg);
-   const dy=burst?Math.sin(i*4.2)*18:0,dx=width+(burst?Math.sin(i*1.4)*19:0);
-   egg.animate([{transform:'translate(0,0) rotate(-25deg)'},{transform:'translate('+dx*.48+'px,'+(-62+dy)+'px) rotate(147deg)'},{transform:'translate('+dx+'px,'+dy+'px) rotate(318deg)'}],{duration:330,easing:'linear'}).onfinish=()=>{egg.remove();impact(i)}
+  const count=reduced?1:m.value,duration=reduced?0:burst?390:480,linger=burst?510:930;
+  const shots=Array.from({length:count},(_,j)=>({delay:j*98,j}));
+  function item(tag,cls){
+   const e=document.createElement(tag);e.className=cls;f.append(e);return e
   }
-  function impact(i){
-   if(!f.isConnected)return;
-   const y=document.createElement('i');y.className='egg-splat';
-   y.style.left=(burst?19+Math.sin(i*2)*17:19)+'px';y.style.top=(burst?18+Math.cos(i*4)*14:17)+'px';
-   y.style.rotate=(i*51-14)+'deg';to.append(y);pop();
-   if(reduced)return;
-   to.animate([{transform:'translateX(5px) rotate(7deg)'},{transform:'translateX(0) rotate(0)'}],{duration:110});
-   for(let j=0;j<6;j++){
-    const d=document.createElement('u'),angle=j*Math.PI/3+i;
-    y.append(d);d.animate([{transform:'translate(0,0)'},{transform:'translate('+Math.cos(angle)*43+'px,'+Math.sin(angle)*44+'px)',opacity:0}],{duration:310,easing:'ease-out',fill:'forwards'})
+  function impact(j){
+   const y=item('i','egg-splat');pop();
+   if(!reduced)for(let a=0;a<6;a++){
+    const d=document.createElement('u'),angle=a*Math.PI/3+j;
+    y.append(d);d.animate([{transform:'translate(0,0)'},{transform:'translate('+Math.cos(angle)*39+'px,'+Math.sin(angle)*42+'px)',opacity:0}],{duration:310,easing:'ease-out',fill:'forwards'})
    }
-   setTimeout(()=>y.remove(),burst?510:960)
+   return y
   }
-  if(reduced)impact(0);else for(let i=0;i<m.value;i++)setTimeout(()=>shot(i),i*98);
-  setTimeout(()=>f.remove(),burst?2180:1580)
+  function place(el,x,y,deg,scale){
+   el.style.transform='translate3d('+x+'px,'+y+'px,0) translate(-50%,-50%) rotate('+deg+'deg) scale('+scale+')'
+  }
+  let start;
+  function tick(now){
+   if(!f.isConnected)return;
+   start??=now;
+   const a=anchor(m.from),b=anchor(m.to);
+   if(!a||!b)return f.remove();
+   const size=Math.min(1.85,Math.max(.54,b.h/72));
+   const arc=Math.min(115,Math.min(a.y,b.y)*.68,32+Math.hypot(a.x-b.x,a.y-b.y)*.22);
+   for(const s of shots){
+    const j=s.j,t=now-start-s.delay;
+    if(t<0||s.done)continue;
+    const x=b.x+(burst?Math.sin(j*2)*11*size:0),y=b.y+(burst?Math.cos(j*4)*8*size:0);
+    if(t<duration){
+     s.egg??=item('span','flying-egg');
+     const u=t/duration,lift=4*u*(1-u);
+     place(s.egg,a.x+(x-a.x)*u+(Math.abs(x-a.x)<55?(x<innerWidth/2?32:-32):0)*lift,a.y+(y-a.y)*u-arc*lift,-30+u*380,.75+.52*lift);
+    }else{
+     s.egg?.remove();s.egg=null;
+     s.hit??=impact(j);
+     const age=(t-duration)/linger;
+     place(s.hit,x,y+(reduced?0:age*5),j*51-14,size);
+     s.hit.style.opacity=Math.min(1,(1-age)*4);
+     if(age>=1){s.hit.remove();s.done=true}
+    }
+   }
+   if(shots.every(s=>s.done))f.remove();else requestAnimationFrame(tick)
+  }
+  requestAnimationFrame(tick)
  }
- return {open,send,reconcile,receive,host,refresh,reward}
+ return {open,send,reconcile,receive,host,refresh,reward,drag,atSeat,enabled:()=>!!state()}
 })();

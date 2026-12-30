@@ -49,3 +49,12 @@ window.WWCHARA[6]={
  stand:ramPath+'-stand.webp'+outfitRev,cover:ramPath+'.webp?v=20261228ram3',
  movie:ramPath+'.mp4?v=20261228ram3'
 };
+
+// Stable IDs outside the reserved guest slots. Four expressions per square sheet.
+for(const [id,name,file,spell] of [
+ [20,'ちいかわ','chiikawa','わァ…ァ…'],
+ [21,'ハチワレ','hachiware','わッ 泣いちゃった!!'],
+ [23,'シーサー','shisa','やりましたッ！']
+]){
+ window.WWCHARA[id]={name,stand:'trio/'+file+'.webp',roundArt:true,lines:{},spell,panel:'trio/panel.webp'};
+}

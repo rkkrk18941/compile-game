@@ -1,0 +1,57 @@
+/* Same stage for previews and live scores. Each simultaneous gain gets its own lane. */
+#score-cuts,.cut-demo{display:grid;justify-items:center;align-content:center;gap:4px;pointer-events:none}
+#score-cuts{position:fixed;z-index:9;inset:0;animation:cut-fade 1.45s both}
+.cut-strip{position:relative;isolation:isolate;container-type:size;width:min(100%,760px);height:min(43vw,290px,calc(80dvh / var(--rows,1)));color:#fff;overflow:hidden;filter:drop-shadow(0 4px 6px #17081f80);line-height:1.15}
+.cut-strip *{pointer-events:none}
+.cut-band,.cut-band:before,.cut-band:after{position:absolute;inset:0;content:""}
+.cut-band{inset:10% 0 6%;background:linear-gradient(128deg,#ffffe3,var(--lit) 21%,#ffdc78 62%,#fff9d9);clip-path:polygon(0 14%,100% 0,100% 85%,0 100%);animation:cut-edge .32s cubic-bezier(.1,.8,.18,1) both}
+.cut-band:before{inset:2% 0;clip-path:inherit;background:radial-gradient(ellipse at 26% 45%,var(--lit),transparent 41%),repeating-linear-gradient(-9deg,#fff2 0 1px,transparent 2px 9px),linear-gradient(110deg,var(--deep) 36%,#1c112d 72%,var(--deep))}
+.cut-band:after{clip-path:inherit;background:linear-gradient(117deg,transparent 30%,#fff9 47%,transparent 56%) no-repeat;animation:cut-light .7s ease-out both}
+.cut-dial{position:absolute;height:75%;aspect-ratio:1;left:21%;top:16%;translate:-50%;border:1.2cqh double #fff4aa;border-radius:50%;box-shadow:0 0 14px var(--lit),inset 0 0 12px var(--lit);animation:cut-turn 4s linear infinite}
+.cut-dial:before,.cut-dial:after{position:absolute;content:"";inset:12%;border:.55cqh solid #fff6a9;rotate:45deg}
+.cut-dial:after{rotate:0deg}
+.cut-figure{position:absolute;inset:0 60% 0 0;display:flex;align-items:flex-end;justify-content:center;animation:cut-arrive .42s cubic-bezier(.15,.85,.22,1.14) both}
+.cut-strip .cut-figure .face{flex:none;width:min(48cqw,104cqh);height:auto;margin:0;filter:drop-shadow(0 2px 0 #fff) drop-shadow(0 3px 5px #170c28aa)}
+.cut-title{position:absolute;left:40%;top:51%;translate:0 -50%;rotate:-3deg;text-align:left;text-shadow:0 2px 3px #180a2b;font-weight:900;animation:cut-name .36s .07s both}
+.cut-title small,.cut-title b{display:block;white-space:nowrap;letter-spacing:.025em}
+.cut-title small{font-size:min(3.25cqw,10cqh);color:var(--lit);margin-bottom:3cqh}
+.cut-title b{font-size:min(4.8cqw,15cqh);font-weight:900}
+.cut-strip strong{position:absolute;right:4%;top:46%;translate:0 -50%;rotate:-5deg;font:bold italic min(12cqw,38cqh)/1 Georgia,serif;color:#ffed8c;text-shadow:0 .07em 0 #812b19,0 0 12px #f67c2d;animation:cut-pop .38s .14s both}
+.cut-strip strong i{font:900 .36em system-ui}
+.cut-stars{position:absolute;inset:17% 5% auto 6%;display:flex;justify-content:space-between;color:#fff5a9;text-shadow:0 0 8px #fff;font-size:min(4cqw,11cqh);animation:cut-pop .5s .2s both}
+.cut-stars span{margin:0 20% 0 0;font-size:.7em}
+.cut-1 .cut-band{clip-path:polygon(0 0,100% 13%,100% 100%,0 88%);animation-name:cut-rise}
+.cut-1 .cut-band:before{background:radial-gradient(circle at 81% 50%,var(--lit),transparent 32%),repeating-conic-gradient(from 11deg at 81% 50%,#fff1 0 4deg,transparent 5deg 11deg),linear-gradient(105deg,#1b0c28,var(--deep))}
+.cut-1 .cut-dial{left:80%;height:88%;top:6%}
+.cut-1 .cut-figure{inset:0 0 0 60%;animation-name:cut-rise}
+.cut-1 .cut-title{left:26%;rotate:3deg}
+.cut-1 strong{right:auto;left:5%;rotate:2deg}
+.cut-2 .cut-band{clip-path:polygon(0 16%,23% 16%,25% 5%,100% 5%,100% 84%,67% 84%,65% 95%,0 95%);animation-direction:normal;transform-origin:right}
+.cut-2 .cut-band:before{background:radial-gradient(ellipse at 18% 50%,var(--lit),transparent 39%),repeating-linear-gradient(124deg,#fff2 0 3px,transparent 3px 16px),linear-gradient(120deg,var(--deep),#191433 75%,var(--deep))}
+.cut-2 .cut-figure{animation-name:cut-zoom;bottom:-9%}
+.cut-2 .cut-figure .face{width:min(52cqw,119cqh)}
+.cut-2 .cut-title,.cut-2 strong{rotate:0deg;top:50%}
+.cut-2 .cut-dial{border-radius:15%;border-width:2cqh}
+@keyframes cut-edge{from{scale:0 1}to{scale:1}}
+@keyframes cut-turn{to{rotate:90deg}}
+@keyframes cut-arrive{from{transform:translateX(-105%) rotate(-10deg)}}
+@keyframes cut-zoom{from{transform:scale(1.7);opacity:0}}
+@keyframes cut-rise{from{transform:translateY(80%);opacity:0}}
+@keyframes cut-name{from{transform:translateX(40%);opacity:0}}
+@keyframes cut-light{from{transform:translateX(-100%)}to{transform:translateX(110%)}}
+@keyframes cut-pop{from{scale:0;opacity:0}65%{scale:1.13}to{scale:1}}
+@keyframes cut-fade{0%,85%{opacity:1}100%{opacity:0}}
+.cut-demo{margin:8px 0;background:#24132e;border-radius:12px;overflow:hidden}
+.cut-demo .cut-strip{height:min(36vw,26dvh,245px)}
+.cut-select{display:grid;grid-template-columns:repeat(auto-fit,minmax(76px,1fr));gap:5px;margin:12px 0}
+.cut-select button{padding:4px 0;display:grid;justify-items:center}
+.cut-select .face{width:52px;height:52px}
+.cut-select small{font-size:11px}
+.cut-select .sel,.cut-modes .sel{background:#762048;color:white}
+.cut-modes button{flex:1}
+#show .trio-panel{position:relative;width:min(95vw,110dvh);margin-bottom:20dvh;border-radius:12px;box-shadow:0 14px 48px #17061788}
+@media(prefers-reduced-motion:reduce){#score-cuts,.cut-strip,.cut-strip *,.cut-band:after{animation:none!important}.cut-band:after{display:none}}
+.cut-modes{width:100%}
+.cut-controls .seg{width:47%}
+#dialog .cut-select + .primary{margin-bottom:8px}
+@media(max-height:440px){.cut-demo .cut-strip{height:34dvh}.cut-select .face{width:30px;height:30px}}

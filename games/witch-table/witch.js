@@ -137,7 +137,7 @@ function placeMenu(){
  const who=myCharacter();
  const enlarge=casting()&&scalable(who)&&!g?.mask?btn('figuremenu:'+who,CAST.name(who)+'を拡大','full'):'';
  const change=canChangeCast()?btn('matchcast','キャラ変更　'+CAST.name(who)+'　›','full primary'):'';
- modal('<h2>表示設定</h2>'+change+(withFriends()?friendDisplay():'')+enlarge+poseField(true)+'<h3>背景</h3>'+(N||g?'<p class="prompt">自分の画面だけ変わります。</p>':'')
+ modal('<h2>表示設定</h2>'+change+(withFriends()?friendDisplay():'')+enlarge+WWCutins.controls()+poseField(true)+'<h3>背景</h3>'+(N||g?'<p class="prompt">自分の画面だけ変わります。</p>':'')
  +(g?`<div class="field stay"><b>次の対戦では</b><div class="seg">${btn('placestay:0','また変わる',fixed?'':'sel')}${btn('placestay:1','このまま',fixed?'sel':'')}</div></div>`:'')
  +'<div class="placelist">'+(g?'':btn('place:auto','<span class="any">'+PLACES.slice(0,4).map(([id])=>'<i style="background-image:url('+view(id)+')"></i>').join('')+'</span><b>一戦ごとに変わる</b>',fixed?'':'sel'))
  +PLACES.map(([id,t])=>btn('place:'+id,'<img src="'+view(id)+'" alt="" width="320" height="200" loading="lazy"><b>'+t+'</b>',id===value?'sel':'')).join('')+'</div>',true)
@@ -162,6 +162,7 @@ function standings(){
  return `<div class="standings"><b>第${s.number}戦　${s.goal}勝先取</b>${g.ps.map((p,i)=>`<span class="${s.wins[i]>=s.goal?'gold':s.wins[i]===s.goal-1?'near':''}">${p.name} <b>${s.wins[i]}勝</b>${s.wins[i]===s.goal-1&&!WW.finished(g)?' 王手':''}</span>`).join('')}</div>`
 }
 function home(){
+ WWCutins.clear();
  run++;g=null;busy=false;bulk=pickup=null;stage(false);document.body.classList.remove('playing');if(table)goTo(nextPlace(cfg.field));
  const x=readSave(),seg=(a,vs,v)=>vs.map(([k,t])=>btn(a+':'+k,t,v===k?'sel':'')).join(''),upto=(a,b)=>Array.from({length:b-a+1},(_,i)=>[a+i,a+i]),cpus=cfg.n-cfg.h;
  keep();
@@ -184,7 +185,7 @@ function home(){
  <div class="prompt">${cpus?'<b>CPU '+AI.LEVELS[cfg.level]+'</b>　'+LEVEL_NOTE[cfg.level]+'<br>':''}<b>できた素材</b>　${chainNote(cfg.chain)}<br>${cfg.advanced?'魔女は12種から各自2枚引き、1枚を選びます。':'全員が見習い。1度だけ手札を交換できます。'}</div>
  ${btn('start',(x?'新しく始める':'対戦開始')+'　›　'+cfg.h+'人'+(cpus?' ＋ CPU '+cpus+'人':''),x?'full':'primary full')}
  <div class="fine">${cfg.h>1?'同じ端末で交代します。':''}レシピは原作の60枚です。 ${btn('guide','詳細','text')}</div>`}
- </section></div><footer><nav><a href="${pdf}" target="_blank" rel="noopener">公式説明書 PDF ↗</a><a href="https://tabletopia.com/games/whirling-witchcraft" target="_blank" rel="noopener">Tabletopia ↗</a><a href="chara/?v=20261228outfit">魔女の肖像画・ボイス・勝利ムービー ›</a><a href="stardust.html">星屑のまわし鍋 ›</a></nav>Game by Erik Andersson Sundén　·　Illustration by Weberson Santiago<br>© 2021 Alderac Entertainment Group</footer>`);
+ </section></div><footer><nav><a href="${pdf}" target="_blank" rel="noopener">公式説明書 PDF ↗</a><a href="https://tabletopia.com/games/whirling-witchcraft" target="_blank" rel="noopener">Tabletopia ↗</a><a href="chara/?v=20261230cut1">魔女の肖像画・ボイス・勝利ムービー ›</a><a href="stardust.html">星屑のまわし鍋 ›</a></nav>Game by Erik Andersson Sundén　·　Illustration by Weberson Santiago<br>© 2021 Alderac Entertainment Group</footer>`);
  wantTable()
 }
 
@@ -281,7 +282,10 @@ async function enter(){ // from the title screen into a game
 const byNumber=()=>g.ps.map((_,i)=>i).sort((i,j)=>g.ps[i].picked.id-g.ps[j].picked.id||i-j);
 function phase(name){
  g.phase=name;g.queue=name==='brew'?byNumber():g.ps.map((_,i)=>i).sort((i,j)=>g.ps[i].cpu-g.ps[j].cpu||i-j);sel=look=pickup=raised=null; // nobody waits for a CPU to choose
- if(name==='pick')prepare();
+ if(name==='pick'){
+  prepare();
+  WWCutins.force(g.ps);
+ }
  return advance()
 }
 function prepare(){think={};if(g.level===5)g.ps.forEach((p,i)=>{if(p.cpu&&!p.picked)think[i]=ask('pick',i)})}
@@ -325,11 +329,12 @@ async function ending(gone){
  const win=g.win.length>0;if(win)g.ps.forEach(p=>{if(g.win.includes(p.name))fetchMovie(p.who)});
  if(table&&!document.hidden){cue('pour');await table.pour(snapshot(),g.ship.map(x=>({points:sum(x.overflow)})));if(gone())return true}
  busy=!win;render(true);if(!table)showFlight();
+ if(!N||N.queue.length<2)WWCutins.show(g.ps,g.ship.map(x=>sum(x.overflow)));
  if(win){
   if(table){cue('win');table.cheer(g.ps.map((p,i)=>g.win.includes(p.name)?i:-1).filter(i=>i>=0))}
-  await wait(table?1500:1700);if(!gone()){if(!$('shroud').hidden&&$('dialog').querySelector('.figure-picker,.match-cast,[data-a=matchcast]'))closeDialog();if($('shroud').hidden)victory()}return true
+  await wait(table?1500:1700);if(!gone()){WWCutins.clear();if(!$('shroud').hidden&&$('dialog').querySelector('.figure-picker,.match-cast,[data-a=matchcast]'))closeDialog();if($('shroud').hidden)victory()}return true
  }
- const scored=g.ps.some(p=>sum(p.bonus));await read(document.hidden||N&&N.queue.length>1?0:table?scored?1900:1100:scored?4200:2600);if(gone())return true;busy=false
+ const scored=g.ps.some(p=>sum(p.bonus));await read(document.hidden||N&&N.queue.length>1?0:table?scored?1900:1100:scored?4200:2600);if(gone())return true;WWCutins.clear();busy=false
 }
 const pouring=()=>say('鍋を右隣へ','<p>できた素材を鍋に入れて、いっせいに渡します。</p>');
 function nextRound(){pass(g);cue('hands');return phase('force')}
@@ -344,6 +349,7 @@ function fetchMovie(k){
 const filmed=()=>casting()||g.ps.some(p=>g.win.includes(p.name)&&CAST.movie(p.who));
 async function victory(asked){ // several winners with movies of their own are shown one after the other
  if(window.WW_STILL===true&&!asked||!g||!g.win||!g.win.length||closing)return;
+ WWCutins.clear();
  const match=g,list=winningSeats(),own=list.filter(p=>CAST.movie(p.who)),rest=list.filter(p=>!CAST.movie(p.who));
  WWMusic.hold(true);
  try{for(const p of own){if(g!==match)return;await reel([p],true)}if(g===match&&rest.length&&casting())await reel(rest,false)}
@@ -355,6 +361,12 @@ function reel(ps,real){return new Promise(done=>{
  const standIn=()=>{ // confetti, rays and the winner jumping for joy
   if(over)return;clearTimeout(timer);if(v){v.onended=v.onerror=v.ontimeupdate=v.onplaying=v.onwaiting=null;v.pause();v.remove();v=null}s.style.removeProperty('--still');s.classList.remove('real','reveal','waiting','wide');const say=s.querySelector('[data-a="loud"]');if(say)say.remove();
   s.querySelector('.screen').innerHTML='<div class="rays"></div>'+(quick?'':Array.from({length:46},(_,i)=>`<i class="bit" style="left:${(i*37)%100}%;animation-delay:${-(i*.37%3.4).toFixed(2)}s;animation-duration:${(2.6+i%5*.4).toFixed(1)}s;background:${['#ffd34d','#ff7aa8','#7fe3dc','#b6ef8e','#b9b1ff'][i%5]}"></i>`).join(''))+`<div class="heroes n${Math.min(3,ps.length)}">${ps.map(p=>CAST.tag(p.who,'happy','hero')).join('')}</div>`;
+  const panel=ps.length===1&&window.WWCHARA[ps[0].who]?.panel;
+  if(panel){
+   const pic=new Image();pic.className='trio-panel';pic.alt='泣くちいかわを見守るハチワレとシーサー';
+   pic.onload=()=>{if(!over)s.querySelector('.heroes')?.replaceWith(pic)};
+   pic.src='chara/'+panel
+  }
   cue('win');timer=setTimeout(end,quick?3000:6500);setTimeout(()=>{if(!over)s.onclick=end},900)
  };
  s.onclick=null;s.className='c'+tone(ps[0])+(real?' real':'');s.hidden=false;closing=end;
@@ -795,7 +807,14 @@ function dispatch(key){
  if(a==='goal'){cfg.goal=WW.seriesGoal(j);return home()}
  if(a==='rank')return WWRank.open(x);
  if(a==='music')return WWMusic.open();
+ if(a==='cuts'){cfg.cuts=!!j;keep();WWCutins.clear();return placeMenu()}
+ if(a==='usecut'&&!g&&!N&&CAST.order.includes(j)){
+  if(cfg.mode)cfg.onlineCast=true;else cfg.cast=true;
+  cfg.cuts=true;rememberCast(0,j);closeDialog();redrawSetup();notice(CAST.name(j)+'を選びました');return
+ }
+ if(a==='trycut')return WWCutins.demo(j,t);
  if(a==='friendcast'){
+  if(!j)WWCutins.clear();
   const dialog=!$('shroud').hidden;
   cfg.onlineCast=!!j;keep();
   if(!j)WWMusic.quiet();
@@ -860,6 +879,7 @@ function dispatch(key){
  if(a==='menu'){WWMusic.quiet();storeGame();window.scrollTo(0,0);return home()}
  if(!g||busy)return;
  if(a==='again'&&g.win?.length){
+  WWCutins.clear();
   const prev=g,o=WW.seating(prev.n,true);g=create(prev.n,prev.h,prev.advanced,prev.series?.goal,prev,o,prev.ps[0].bench??!cfg.chain);g.level=prev.level||cfg.level;g.field=takePlace(cfg.field);
   g.ps.forEach((q,i)=>{const b=prev.ps[o[i]];Object.assign(q,{id:b.id??o[i],name:b.name,who:b.who,cpu:b.cpu})});
   run++;if(table)table.reset();shown=g.ps.findIndex(q=>!q.cpu);return enter()
@@ -927,7 +947,7 @@ document.addEventListener('click',e=>{
   showSymbol([+mark.dataset.symbol],box.left+box.width/2,box.top+box.height/2);
   if(!b||b.dataset.a.startsWith('look:'))return
  }
- if(hasten&&!(b&&/^(audio|music|guide|place|figure|matchcast|swapcast)/.test(b.dataset.a)))hasten();
+ if(hasten&&!(b&&/^(audio|music|guide|place|cuts|trycut|figure|matchcast|swapcast)/.test(b.dataset.a)))hasten();
  if(e.target===$('shroud'))return dismiss();
  if(!b||b.disabled||(!$('shroud').hidden&&!$('dialog').contains(b)))return;
  dispatch(b.dataset.a)
@@ -1006,6 +1026,10 @@ async function renew(){
 }
 document.addEventListener('visibilitychange',renew);addEventListener('pageshow',renew);
 WWMusic.init();
-if(!onlineStart())home();
+if(!onlineStart()){
+ home();
+ const sample=new URLSearchParams(location.search).get('cutin');
+ if(sample!==null&&CAST.order.includes(Number(sample)))WWCutins.demo(Number(sample),1)
+}
 try{if(sessionStorage.getItem('ww.back')){sessionStorage.removeItem('ww.back');if(readSave())dispatch('resume')}}catch{}
 renew();

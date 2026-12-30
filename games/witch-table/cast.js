@@ -69,6 +69,11 @@ const WWCAST=(()=>{
   if(!sheets.has(k))sheets.set(k,img(entry(k).stand));
   const i=await sheets.get(k),n=Math.max(0,MOODS.indexOf(m));
   const tile={x:(n%2)/2,y:Math.floor(n/2)/2,w:.5,h:.5};
+  if(entry(k).roundArt){
+   // Compact characters occupy a square rather than a tall standing pose.
+   const crop=(left,top,size)=>draw(i,{x:tile.x+left,y:tile.y+top,w:size,h:size});
+   return [crop(.03,.005,.44),draw(i,tile),crop(.072,.024,.356)]
+  }
   const bust={...tile,x:tile.x+.0625,w:.375,h:.1875};
   // Square crop from the original sheet. Leave the hair and shoulders in frame.
   const side=k===12?184:168;
@@ -110,7 +115,7 @@ const WWCAST=(()=>{
   const key=source===r.close?'detail':source===r.full?'standing':'piece';
   if(!r[key]){
    const c=document.createElement('canvas'),x=c.getContext('2d'),edge=r.full?4:6;
-   c.pose=r.full?(pose===2?'close':pose?'full':'bust'):'';
+   c.pose=entry(k).roundArt?('round'+pose):r.full?(pose===2?'close':pose?'full':'bust'):'';
    c.width=c.height=SIZE;
    const stamp=(dx,dy)=>x.drawImage(source,edge+dx,edge+dy,SIZE-2*edge,SIZE-2*edge);
    for(let n=0;n<12;n++){const a=n*Math.PI/6;stamp((edge-1)*Math.cos(a),(edge-1)*Math.sin(a))}

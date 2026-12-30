@@ -125,14 +125,14 @@
  function fresh(g){
   g.ps.forEach((p,i)=>{
    deal(g,p);p.hand.forEach(c=>c.seen|=1<<i);p.out=zero();p.pot=zero();p.book=zero();p.pending=[0,0,0];p.cards.forEach(c=>c.used=false);
-   p.picked=null;p.random=false;p.extra=false;p.bonus=zero();p.scholar=false;p.brewer=0;p.forced=-1;p.raven=0;p.done=false;
+   p.picked=null;p.random=false;p.extra=false;p.bonus=zero();p.scholar=false;p.brewer=0;p.forced=-1;p.forceGain=0;p.raven=0;p.done=false;
   })
  }
  function insert(p,sender,v){
   const over=v.map((n,i)=>Math.max(0,n+p.s[i]-cap[i]));
   p.s=diff(add(p.s,v),over);sender.circle=add(sender.circle,over);sender.bonus=add(sender.bonus,over);return over
  }
- function force(g,i,t){let v=zero();v[t]=3;g.ps[i].forced=t;insert(g.ps[i],g.ps[(i+g.n-1)%g.n],v)}
+ function force(g,i,t){let v=zero();v[t]=3;g.ps[i].forced=t;const sender=g.ps[(i+g.n-1)%g.n];sender.forceGain=sum(insert(g.ps[i],sender,v))}
  function redraw(g,p){g.discard.push(...p.hand.splice(0));deal(g,p);p.hand.forEach(c=>c.seen|=1<<g.ps.indexOf(p));p.spent=true}
  function selectCard(p,j,flip=false){const c=p.hand.splice(j,1)[0];c.at=j;p.picked=flip&&canTurn(p,c)?rotate(c):c}
  /* the recipe that lies face down goes back into the hand, to its old place and the way up it had there */

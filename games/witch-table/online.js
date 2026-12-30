@@ -111,7 +111,12 @@ function watchScreen(v){
     recipes.reverse().map(c=>'<p>'+short(c)+(c.used?' 使用済':'')+'</p>').join('')+'</details>':'')+'</article>'
  }).join('');
  main('<section class="watch-top"><div><small>観戦中　／　部屋 '+N.code+(lobby?'':'　'+(s?'第'+s.number+'戦　':'')+'第'+v.round+'ラウンド')+'</small><h2 aria-live="polite">'+status+'</h2></div>'+btn('leaveroom','観戦を終了')+'</section><div class="watch-grid">'+cards+'</div><p class="watch-note">自動更新中　・　手札と伏せたカードは表示されません。</p>',first);
- $('brand').textContent='観戦中'
+ $('brand').textContent='観戦中';
+ if(!prev||prev.games!==v.games||lobby){WWCutins.clear();return}
+ if(v.no===prev.no)return;
+ const poured=v.round===prev.round+1||result&&prev.phase!=='result'&&prev.round===v.round;
+ const gains=WWCutins.forcedSince(v.ps,v.round===prev.round?prev.ps:null);
+ WWCutins.show(v.ps,gains.map((n,i)=>n+(poured?v.ps[i].pourGain||0:0)))
 }
 function updateWatchers(){
  const e=$('roomwatchers');
@@ -319,7 +324,7 @@ async function invite(watch=false){
  if(navigator.share)try{return await navigator.share({title:'ワーリング・ウィッチクラフト',text,url})}catch(e){if(e&&e.name==='AbortError')return}
  try{await navigator.clipboard.writeText(text+'\n'+url);notice('招待リンクをコピーしました')}catch{modal('<h2>招待リンク</h2><p>長押しでコピーして、友達に送ってください。</p><p class="copy">'+url+'</p>')}
 }
-function forgetRoom(preserve=false){const n=N;N=null;if(closing)closing();$('roommenu').hidden=true;closeDialog();if(!preserve)remember(null);sameTab('');online_('');clearInterval(begun.t);if(!alias)history.replaceState(null,'',address(''));try{lamp&&lamp.release()}catch{}lamp=null;return n}
+function forgetRoom(preserve=false){WWCutins.clear();const n=N;N=null;if(closing)closing();$('roommenu').hidden=true;closeDialog();if(!preserve)remember(null);sameTab('');online_('');clearInterval(begun.t);if(!alias)history.replaceState(null,'',address(''));try{lamp&&lamp.release()}catch{}lamp=null;return n}
 function leaveRoom(){
  const n=forgetRoom(N?.role==='guest');if(!n)return home();
  if(n.role==='host'){n.watchers.forEach((_,cid)=>n.hub.send(cid,{k:'no',why:'closed'}));n.people.forEach((p,i)=>{if(i)n.hub.send(p.cid,{k:'no',why:'closed'})});setTimeout(()=>n.hub.close(),700)}else if(n.link)WWNET.part(n.link);
@@ -365,6 +370,7 @@ async function showView(v){
   within(G,me);const k=N.kept; // a finished turn that was taken back goes on where it was
   if(k&&k.step===v.step&&k.games===v.games&&same&&!mine()&&['arc','brew'].includes(G.phase)){G.ps[me]={...k.p,name:G.ps[me].name,who,cpu:false};G.phase='brew';undo=k.undo;N.kept=null}
  }
+ if(old&&N.games===v.games&&G.round===old.round)WWCutins.force(G.ps,old.ps);
  if(same&&mine()&&todo.includes(me)){ // others went on while this person is still deciding: their part is new, the own part stays
   if(['dare','arc','brew','gift'].includes(was)||g.ps[me].random){G.ps[me]=g.ps[me];G.ps[me].who=who;G.phase=was}else if(G.ps[me].hand.map(c=>c.u).join()!==g.ps[me].hand.map(c=>c.u).join())sel=null;
   g=G;set();if(changed||$('shroud').hidden)render();else if(table)table.sync(snapshot());return
@@ -387,7 +393,7 @@ async function showView(v){
   const M=WWROOM.open(v);M.phase='arc';M.win=[];M.ps.forEach((p,i)=>{const o=old.ps[i];p.s=o.s.slice();p.circle=o.circle.slice();p.out=zero();p.pot=zero();p.done=false;p.cards.forEach(c=>{c.used=false})});
   g=M;set();busy=true;table.setHand(null,{keep:M.ps[me].picked?keyOf(M.ps[me].picked,me):null});opened();cue('reveal');await table.sync(snapshot(),{kind:'reveal'});if(gone())return;await wait(450);if(gone())return;busy=false
  }
- if(over)cue('hands');
+ if(over){cue('hands');WWCutins.force(G.ps)}
  if(!table&&!same)look=null;g=G;set();render(!same)
 }
 /* the decision of the person at this device is complete */

@@ -26,7 +26,14 @@ header #react.loaded{background:linear-gradient(125deg,#912749,#b34615);box-shad
 .party-row{padding-right:4px;min-height:36px;margin-bottom:5px}
 .party-row strong{font-size:12px;background:#501738;padding:3px 9px;border-radius:15px;color:#ffedb4;white-space:nowrap}
 .party-row b{font-size:clamp(11px,3.35vw,14px)}
-.party-row button{margin-left:auto;min-height:32px;padding:3px 6px}
+.party-row #stampSet{font:inherit;font-weight:800;font-size:clamp(12px,3.5vw,14px);background:#fff9ec;color:#651844;border:1px solid #b98b65;min-width:0;max-width:42%;border-radius:10px;padding:5px;min-height:35px}
+.party-use{display:flex;align-items:center;justify-content:space-between;gap:5px;min-height:34px;margin:6px 0;color:#6a3150}
+.party-use small{font-size:11px;overflow-wrap:anywhere}
+#stampActions{display:flex;flex:none;gap:4px}
+#stampActions button{font-size:12px;padding:5px 8px;min-height:34px}
+.seats .seatrow .lobby-face{min-width:42px;min-height:42px;border:0;padding:0;background:none;box-shadow:none;margin:0 4px 0 0}
+.seats .seatrow .lobby-face img.face{margin:0;height:40px;width:40px;object-fit:contain}
+.chip .who img.face,[data-face-seat] img.face{pointer-events:auto;cursor:pointer}
 .party-throw{display:grid;grid-template-columns:minmax(0,1fr) 1.15fr 1fr;gap:4px;margin-block:7px}
 .party-throw select{width:100%;font:inherit;font-size:13px;color:#531841;background:#fff7e7;border-radius:10px;border:1px solid #a46754;padding-left:4px}
 .party-throw button{background:#511737;color:#ffe7aa;font-size:clamp(11px,3.5vw,14px);padding-inline:2px;white-space:nowrap}

@@ -214,7 +214,7 @@ let spread=-1;                                   // the seat across that is bein
 const trio=()=>n===4&&!wide;let row=.6;           // on an upright phone the three others sit side by side, all the same size: row, see share()
 const benchArt=[];                               // painted once per seat colour and kept
 /* give back what belongs to one game only */
-function leave(q){scene.remove(q.g,q.pot);q.cards.forEach(o=>drop(o.g));for(const o of [q.g,q.pot])o.traverse(m=>{if(m.geometry&&m.geometry!==potBody&&m.geometry!==cGeo)m.geometry.dispose()});q.t.dispose();q.info.material.dispose();scene.remove(q.doll.g);const n=q.doll.plate.material;if(n.map)n.map.dispose();n.dispose();[q.doll.body,...q.doll.fx].forEach(m=>m.material.dispose())}
+function leave(q){clearTimeout(q.doll.tapTimer);scene.remove(q.g,q.pot);q.cards.forEach(o=>drop(o.g));for(const o of [q.g,q.pot])o.traverse(m=>{if(m.geometry&&m.geometry!==potBody&&m.geometry!==cGeo)m.geometry.dispose()});q.t.dispose();q.info.material.dispose();scene.remove(q.doll.g);const n=q.doll.plate.material;if(n.map)n.map.dispose();n.dispose();[q.doll.body,...q.doll.fx].forEach(m=>m.material.dispose())}
 function newSeat(i,tone){
  const g=new T.Group(),top=new T.Mesh(new T.PlaneGeometry(BW,BD),new T.MeshStandardMaterial({map:benchArt[tone]||(benchArt[tone]=tex(paintBench(tone))),roughness:.7,transparent:true,alphaTest:.4})),body=new T.Mesh(softBox(1,.05,1),new T.MeshStandardMaterial({color:SEAT[tone%5][1],roughness:.7}));
  top.rotation.x=-Math.PI/2;top.position.y=BH;top.receiveShadow=true;body.scale.set(BW-.04,BH*2-.02,BD-.04);body.castShadow=body.receiveShadow=true;g.add(body,top);
@@ -426,7 +426,22 @@ function dollAt(q,counts){
  const e=edge(r);return {x:p.x+e*(BW/2-dollWidth(r)/2+.03)*p.s,z:p.z-1.66*p.s,h:DOLL*1.02*p.s,tag:2.5*p.s,tx:0,tz:.06*p.s}
 }
 function dress(d){ // the picture for its mood, once the page has it
- if(!DOLL){d.body.visible=false;d.portrait=false;d.plate.userData.tap.type='name';return}const c=opt.face&&opt.face(d.who,d.mood);if(!c)return;const k=d.who+d.mood+(c.pose||'');d.full=c.pose==='full';d.portrait=!!c.pose||!!opt.guest?.(d.who);d.plate.userData.tap.type=d.portrait?'figure':'name';d.body.userData.tap={type:d.portrait?'figure':'name',seat:d.plate.userData.tap.seat,half:d.full?.2:c.pose==='bust'?.37:.47};let t=dolls.get(k);if(!t){t=tex(c);dolls.set(k,t)}if(d.body.material.map!==t){d.body.material.map=t;d.body.material.needsUpdate=true}d.body.visible=true
+ if(!DOLL){d.body.visible=false;d.portrait=false;d.plate.userData.tap.type='name';return}
+ const mood=d.tapMood||d.mood;
+ const c=opt.face&&opt.face(d.who,mood);if(!c)return;
+ const k=d.who+mood+(c.pose||'');d.full=c.pose==='full';d.portrait=!!c.pose||!!opt.guest?.(d.who);d.plate.userData.tap.type=d.portrait?'figure':'name';d.body.userData.tap={type:d.portrait?'figure':'name',seat:d.plate.userData.tap.seat,half:d.full?.2:c.pose==='bust'?.37:.47};let t=dolls.get(k);if(!t){t=tex(c);dolls.set(k,t)}if(d.body.material.map!==t){d.body.material.map=t;d.body.material.needsUpdate=true}d.body.visible=true
+}
+// Tap feedback belongs to the seat, never to the shared character texture.
+function tapDoll(i,mood){
+ const d=seats[i]?.doll;
+ if(!d||!DOLL)return;
+ clearTimeout(d.tapTimer);
+ d.tapMood=mood;dress(d);
+ if(!calm)d.pop=1;
+ wake();
+ d.tapTimer=setTimeout(()=>{
+  d.tapMood=null;dress(d);wake()
+ },1050)
 }
 function faces(resize=false){
  seats.forEach(q=>dress(q.doll));
@@ -440,7 +455,7 @@ function setDolls(s,still){
  const c=s.seats.map(p=>p.cards.length);
  for(const q of seats){
   const d=q.doll,x=s.seats[q.i],r=rel(q.i),far=r>1&&r<n-1,to=dollAt(q,c),text=(x.short||x.name)+(far&&spread!==q.i?' ✧'+x.circle.reduce((a,b)=>a+b,0):'')+(x.ok?' ✓':'');
-  if(d.who!==x.who||d.mood!==x.mood){if(d.mood&&!still)d.pop=1;if(d.who!==x.who)d.body.visible=false;d.who=x.who;d.mood=x.mood||'normal';dress(d);d.fx.forEach(f=>{const t=DOLL?FX[d.mood]:null;f.visible=!!t;if(t&&f.material.map!==t){f.material.map=t;f.material.needsUpdate=true}})}
+  if(d.who!==x.who||d.mood!==x.mood){if(d.mood&&!still)d.pop=1;if(d.who!==x.who){clearTimeout(d.tapTimer);d.tapMood=null;d.body.visible=false}d.who=x.who;d.mood=x.mood||'normal';dress(d);d.fx.forEach(f=>{const t=DOLL?FX[d.mood]:null;f.visible=!!t;if(t&&f.material.map!==t){f.material.map=t;f.material.needsUpdate=true}})}
   if(d.text!==text){d.text=text;const m=d.plate.material;if(m.map)m.map.dispose();m.map=tex(word(text,{pill:SEAT[q.tone%5][1]+'f0',edge:SEAT[q.tone%5][2],size:74,max:far?380:292}));m.needsUpdate=true}
   d.to=to;if(still||!d.at||calm||opt.still===true)d.at={...to}
  }
@@ -726,6 +741,6 @@ function dollPoint(i){
  return {x:x+dx*Math.cos(r)-dy*Math.sin(r),y:y-dx*Math.sin(r)-dy*Math.cos(r),h:d.full?h*.4:h}
 }
 function spotsOf(i){const q=seats[i],o={bench:where({type:'row',seat:i,t:2}),pot:null,name:null},v=(x,y,z)=>{pv.set(x,y,z);pv.project(camera);const b=renderer.domElement.getBoundingClientRect();return {x:b.left+(pv.x+1)/2*b.width,y:b.top+(1-pv.y)/2*b.height}};o.pot=v(q.home.x,.35*q.home.s,q.home.z+.2);q.doll.plate.getWorldPosition(P3);o.name=v(P3.x,P3.y,P3.z);const up=new T.Vector3(0,1,0).applyQuaternion(camera.quaternion).multiplyScalar(q.doll.at.h*.6),dp=q.doll.g.position;o.face=v(dp.x+up.x,.07+up.y,dp.z+up.z);q.cards.forEach((c,j)=>{o['recipe'+j]=where({type:'card',seat:i,j})});return o}
-return {bare:v=>{seats.forEach(q=>[q.g,q.pot,q.doll.g,...q.cards.map(o=>o.g)].forEach(o=>{o.visible=!v}));coins.forEach(c=>{c.m.visible=!v});hand.forEach(h=>{h.g.visible=!v});arrows.forEach(r=>{r.m.visible=!v});tags.forEach(t=>{t.m.visible=!v&&!!t.s});solid.forEach(m=>{m.visible=!v});ghostMesh.visible=ghostEdge.visible=!v;rune.visible=!v},field:k=>field.set(k).then(()=>{host.style.setProperty('--dusk',field.fog);wake()}),ahead:k=>field.load(k),intro,swing:(yaw,pitch,k,lift)=>{const g=solve(view);swing(g,yaw,pitch,g.p.distanceTo(g.t)*k,lift)},audit,frameOf,spotsOf,dollPoint,peek,get aloft(){return !!aloft},cast,level:()=>level(true),turned,own,start,stop,skip,sync,setHand,lay,choose,pour,cheer,show,insets,hurry,reset,burst,where,hitAt,faces,resize,busy:()=>tweens.length>0,still:(t=0)=>{hurry();cubesDirty=true;draw(t)},step:(ms,show)=>{clock+=ms;runTweens();runSparks(ms/1000);if(show){cubesDirty=true;draw(clock)}}, // the last two are for the tests
+return {bare:v=>{seats.forEach(q=>[q.g,q.pot,q.doll.g,...q.cards.map(o=>o.g)].forEach(o=>{o.visible=!v}));coins.forEach(c=>{c.m.visible=!v});hand.forEach(h=>{h.g.visible=!v});arrows.forEach(r=>{r.m.visible=!v});tags.forEach(t=>{t.m.visible=!v&&!!t.s});solid.forEach(m=>{m.visible=!v});ghostMesh.visible=ghostEdge.visible=!v;rune.visible=!v},field:k=>field.set(k).then(()=>{host.style.setProperty('--dusk',field.fog);wake()}),ahead:k=>field.load(k),intro,swing:(yaw,pitch,k,lift)=>{const g=solve(view);swing(g,yaw,pitch,g.p.distanceTo(g.t)*k,lift)},audit,frameOf,spotsOf,dollPoint,tapDoll,peek,get aloft(){return !!aloft},cast,level:()=>level(true),turned,own,start,stop,skip,sync,setHand,lay,choose,pour,cheer,show,insets,hurry,reset,burst,where,hitAt,faces,resize,busy:()=>tweens.length>0,still:(t=0)=>{hurry();cubesDirty=true;draw(t)},step:(ms,show)=>{clock+=ms;runTweens();runSparks(ms/1000);if(show){cubesDirty=true;draw(clock)}}, // the last two are for the tests
  get view(){return view},info:()=>({...renderer.info.render,...renderer.info.memory})}
 }

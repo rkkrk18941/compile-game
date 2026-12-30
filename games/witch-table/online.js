@@ -34,7 +34,7 @@ const pressed=(on,t)=>{document.querySelectorAll('.setup button').forEach(b=>{b.
 
 /* ------------------------------------------------------------------ the person who opens the room */
 const unique=(t,used)=>{let x=t;for(let k=2;used.includes(x);k++)x=t.slice(0,7)+k;return x};
-const freeWho=(want,used)=>!used.includes(want)&&CAST.order.includes(want)?want:CAST.order.find(k=>!used.includes(k))??0;
+const freeWho=(want,used)=>CAST.order.includes(want)?want:CAST.order.find(k=>!used.includes(k))??0;
 async function openRoom(){
  const name=named();if(!name)return;pressed(true,'部屋をつくっています…');let hub,code;
  for(let k=0;;k++){code=WWNET.makeCode();try{hub=await WWNET.host(code);break}catch(e){if(e&&e.code==='taken'&&k<4)continue;console.warn('room',e);pressed(false);return netSay(netError(e),true)}}
@@ -56,7 +56,6 @@ function roomCharacter(cid,who,games){
  if(N.state!=='game'||!game||games!==room.games||game.phase==='result'||game.win?.length)return '試合が終了しました';
  const i=room.seats.findIndex(s=>s.cid===cid),person=N.people.find(p=>p.cid===cid);
  if(!cid||i<0||!person||room.absent(i)||!CAST.order.includes(who))return 'キャラを変更できませんでした';
- if(room.seats.some((s,j)=>j!==i&&s.who===who))return 'そのキャラは使用中です';
  person.who=room.seats[i].who=game.ps[i].who=who;
  room.tell();
  return ''
@@ -159,7 +158,7 @@ function heard(cid,m){ // something from a guest
    return spread()
   }
   if(m.k==='me'&&i>0){
-   if(CAST.order.includes(m.who)&&!N.people.some((p,j)=>i!==j&&p.who===m.who))N.people[i].who=m.who;
+   if(CAST.order.includes(m.who))N.people[i].who=m.who;
    return spread()
   }
   return
@@ -261,13 +260,9 @@ function news(m){ // something from the person who opened the room
  }
  if(m.k==='lobby'){
   N.pendingCast=null;
-  if(!N.people.length&&m.people[m.you]?.who!==cfg.who[0]){
-   notice('希望のキャラは使用中です。「キャラ変更」から選び直せます')
-  }
-  if(N.requestedWho!=null){
-   if(N.requestedWho!==m.people[m.you]?.who)notice('そのキャラは使用中です。別のキャラを選んでください');
-   N.requestedWho=null
-  }
+  if(m.people[m.you]?.who!==(N.requestedWho??cfg.who[0])&&(!N.people.length||N.requestedWho!=null))
+   notice('キャラが反映されない場合は、部屋主も最新版を開いてください');
+  N.requestedWho=null;
   N.state='lobby';N.me=m.you;Object.assign(N,{people:m.people,n:m.n,advanced:m.advanced,chain:m.chain,goal:WW.seriesGoal(m.goal),level:m.level,no:-1,step:-1,queue:[],shown:false,sent:null,half:null});remember({role:'guest',code:N.code});return lobby()}
  if(m.k==='view'){if(N.state!=='game'){N.state='game';remember({role:'guest',code:N.code})}if(m.again){N.sent=N.half=null;N.no=-1}return receive(m.v)}
  if(m.k==='book'){const q=pair(),lack=q?WWRank.merge(m.list,...q):[];if(lack.length)N.link.send({k:'book',list:lack});return}
@@ -308,7 +303,7 @@ function lobby(){
  const seg=(a,vs,v)=>vs.map(([k,t,off])=>btn(a+':'+k,t,v===k?'sel':'',off)).join('');
  const page=`<div class="landing inroom"><div class="jacket"><img width="666" height="636" src="jacket.webp" alt="WHIRLING WITCHCRAFT"></div><section class="setup paper room"><small>友達と対戦</small><h1>部屋コード <span class="code">${N.code}</span></h1>
  ${host?btn('invite','招待リンクを送る　›','primary full')+btn('watchinvite','観戦リンクを送る','full')+'<p class="prompt">友達がリンクを開いて名前を入れると、ここに並びます。対戦が終わるまで、この画面を開いたままにしてください。</p>':'<p class="prompt">'+N.people[0].name+'さんが始めるのを待っています。</p>'}
- <div class="seats">${N.people.map((p,i)=>`<div class="seatrow c${p.who%5}">${casting()?CAST.tag(p.who):''}<b>${p.name}</b><span>${i===N.me?'あなた':!p.on?'接続待ち':i?'参加中':'部屋をつくった人'}</span>${i===N.me?btn('cast:0','キャラ変更','small'):host&&i?btn('kick:'+i,'×','small','').replace('data-a','aria-label="'+p.name+'さんを外す" data-a'):''}</div>`).join('')}${Array.from({length:cpus},(_,k)=>`<div class="seatrow empty"><b>空席</b><span>${host?'友達を待つか、CPUが入ります':'友達かCPU'}</span></div>`).join('')}</div>
+ <div class="seats">${N.people.map((p,i)=>`<div class="seatrow c${p.who%5}">${casting()?btn('lobbyface:'+i,CAST.tag(p.who),'lobby-face').replace('data-a','aria-label="'+CAST.name(p.who)+'を選ぶ" data-a'):''}<b>${p.name}</b><span>${i===N.me?'あなた':!p.on?'接続待ち':i?'参加中':'部屋をつくった人'}</span>${i===N.me?btn('cast:0','キャラ変更','small'):host&&i?btn('kick:'+i,'×','small','').replace('data-a','aria-label="'+p.name+'さんを外す" data-a'):''}</div>`).join('')}${Array.from({length:cpus},(_,k)=>`<div class="seatrow empty"><b>空席</b><span>${host?'友達を待つか、CPUが入ります':'友達かCPU'}</span></div>`).join('')}</div>
  ${N.n>2?'<p class="prompt">席順はくじで決まり、一戦ごとに変わります。</p>':''}
  ${friendDisplay()}
  ${placeField(cfg.field)}
@@ -449,9 +444,15 @@ function onlineDo(a,x,j,t){
  if(a==='leavenow'){closeDialog();leaveRoom();return true}
  if(a==='menu'){return onlineDo('roommenu')}
  if(N.watching)return !['audio','guide'].includes(a);
+ if(a==='lobbyface'){
+  if(N.state!=='lobby'||!N.people[j])return true;
+  const who=N.people[j].who;
+  if(j===N.me)castMenu(0);
+  else confirmBox(CAST.name(who)+'を使いますか？','相手のキャラはそのままです。','pickcast:0:'+who,'このキャラを使う');
+  return true
+ }
  if(a==='pickcast'){
   if(N.state!=='lobby'||!CAST.order.includes(t))return true;
-  if(N.people.some((p,i)=>i!==N.me&&p.who===t)){castMenu(0);notice('そのキャラは使用中です');return true}
   if(N.role==='guest'&&(!N.link||N.down)){notice('再接続してから選んでください');return true}
   cfg.onlineCast=true;rememberCast(0,t);closeDialog();
   if(N.role==='guest'){N.requestedWho=t;N.link.send({k:'me',who:t})}

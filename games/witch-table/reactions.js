@@ -64,6 +64,7 @@ const WWReact=(()=>{
   let eggs=u.eggs||0,stamps=u.stamps||0,budget=u.budget;
   if(m.kind==='stamp'){
    if(!safe(m.value)||!designs[m.value]||stamps>=STAMPS)return null;
+   if(m.stampWho!==undefined&&!CAST.order.includes(m.stampWho))return null;
    stamps++
   }else if(m.kind==='toss'){
    if(![1,10].includes(m.value)||!safe(m.to)||!G.ps[m.to]||m.to===i||!safe(m.budget)||m.budget>MAX)return null;
@@ -72,7 +73,7 @@ const WWReact=(()=>{
    eggs+=m.value
   }else return null;
   G.party.used[i]={eggs,stamps,budget,seq:m.seq,until:now+(m.value===10?1950:1150)};
-  return {k:'reactionEvent',id:m.id,from:i,who:G.ps[i].who,to:m.kind==='toss'?m.to:null,kind:m.kind,value:m.value,seq:m.seq}
+  return {k:'reactionEvent',id:m.id,from:i,who:m.kind==='stamp'?(m.stampWho??G.ps[i].who):G.ps[i].who,to:m.kind==='toss'?m.to:null,kind:m.kind,value:m.value,seq:m.seq}
  }
  function host(cid,m){
   if(N?.role!=='host'||N.state!=='game'||!N.room||!cid)return;
@@ -136,8 +137,36 @@ const WWReact=(()=>{
   const [m,label,icon,hue]=designs[n];
   return '<div class="party-sticker" style="--dye:'+hue+'">'+(CAST.sticker?.(who,n)||CAST.tag(who,m))+'<i>'+icon+'</i><b>'+(reactions[who]?.[n]||label)+'</b></div>'
  }
+ // Browsing stamp sets is local. Only an explicit send spends a use.
+ const touches=new WeakMap();
+ let stampWho=null;
+ function reactToTap(i){
+  const p=g.ps[i];
+  if(!p||!casting())return;
+  const previous=touches.get(p)||mood(i);
+  const next=previous==='happy'?'panic':'happy';
+  touches.set(p,next);
+  table?.tapDoll(i,next);
+  cue('tok');
+  // The flat board and the small face on each neighbour's card are DOM images.
+  // Temporarily replace only this seat's image, even for a shared character.
+  const nodes=document.querySelectorAll('[data-board-seat="'+i+'"] .flat-piece img.face,.chip[data-a="look:'+i+'"] img.face,[data-face-seat="'+i+'"] img.face');
+  for(const face of nodes){
+   const original=face.beforeTap||face;
+   const pose=face.hasAttribute('data-long')?1:face.hasAttribute('data-near')?2:0;
+   const temp=document.createElement('template');
+   temp.innerHTML=CAST.preview(p.who,next,pose);
+   const alt=temp.content.firstElementChild;
+   alt.beforeTap=original;
+   face.replaceWith(alt);
+   if(!calm())alt.animate([{transform:'scale(1)'},{transform:'translateY(-5px) rotate(-7deg) scale(1.15)'},{transform:'scale(1)'}],{duration:360});
+   setTimeout(()=>{if(alt.isConnected)alt.replaceWith(original)},1050)
+  }
+ }
  function atSeat(i){
-  if(!state()||!g.ps[i])return false;
+  if(!g?.ps[i]||g.mask)return false;
+  reactToTap(i);
+  if(!state())return false;
   open(i);return true
  }
  function open(seat){
@@ -147,14 +176,26 @@ const WWReact=(()=>{
   if(options.some(x=>x.i===seat))lastTarget=seat;
   if(!options.some(x=>x.i===lastTarget))lastTarget=options[0].i;
   const target=options.map(({p,i})=>'<option value="'+i+'" '+(i===lastTarget?'selected':'')+'>'+esc(p.name)+'</option>').join('');
-  const stamps=designs.map((_,j)=>btn('stamp:'+j,sticker(s.p.who,j),'',!s.stamps)).join('');
-  const who=g.ps[seat??s.i].who;
-  const zoom=casting()&&scalable(who)?btn('figuremenu:'+who,'立ち絵','small'):'';
+  const tapped=seat??s.i;
+  stampWho=g.ps[tapped].who;
+  const sets=CAST.order.map(k=>'<option value="'+k+'" '+(k===stampWho?'selected':'')+'>'+esc(CAST.name(k))+'</option>').join('');
+  const stamps=()=>designs.map((_,j)=>btn('stamp:'+j,sticker(stampWho,j),'',!s.stamps)).join('');
+  const actions=()=>{
+   const zoom=casting()&&scalable(stampWho)?btn('figuremenu:'+stampWho+':'+tapped,'立ち絵','small'):'';
+   const use=stampWho!==s.p.who?btn('swapcast:'+s.i+':'+stampWho,'自分も使う','small primary'):'';
+   return zoom+use
+  };
   const eggs='<div class="party-throw"><select id="eggSeat" aria-label="投げる相手">'+target+'</select>'+
    btn('toss:1','🥚 1個投げる','',!s.remaining)+btn('toss:10','⚡ 10連射','',s.remaining<MAX)+'</div>';
-  modal('<div class="party-menu"><div class="party-row"><b>'+esc(CAST.name(s.p.who))+'のスタンプ</b><strong>あと'+s.stamps+'回</strong>'+zoom+'</div>'+
-   (seat===s.i?'':eggs)+'<div class="party-grid">'+stamps+'</div>'+
+  modal('<div class="party-menu"><div class="party-row"><select id="stampSet" aria-label="スタンプのキャラ">'+sets+'</select><b>スタンプ</b><strong>あと'+s.stamps+'回</strong></div>'+
+   (seat===s.i?'':eggs)+'<div id="stampGrid" class="party-grid">'+stamps()+'</div>'+
+   '<div class="party-use"><small>'+esc(s.p.name)+' の名前で送信</small><div id="stampActions">'+actions()+'</div></div>'+
    (seat===s.i?eggs:'')+'<div class="party-foot">卵 残り'+s.remaining+'個／今の試合<label><input type="checkbox" id="partyMute" '+(muted?'checked':'')+'> 演出を隠す</label></div></div>');
+  $('stampSet').onchange=e=>{
+   const k=Number(e.target.value);
+   if(!CAST.order.includes(k))return;
+   stampWho=k;$('stampGrid').innerHTML=stamps();$('stampActions').innerHTML=actions()
+  };
   $('eggSeat').onchange=e=>{lastTarget=Number(e.target.value)};
   $('partyMute').onchange=e=>{muted=e.target.checked;if(muted)document.querySelectorAll('.party-fx').forEach(f=>f.remove())}
  }
@@ -206,6 +247,7 @@ const WWReact=(()=>{
   if((!N||s.u===latest?.counts)&&Date.now()<(s.u.until||0))return notice('少し待ってね！');
   if(kind==='toss'?s.remaining<value:!s.stamps)return;
   const m={k:'reaction',id:s.id,seq:(s.u.seq||0)+1,to:drop??lastTarget,kind,value,budget:Math.min(MAX,s.stock+(s.u.eggs||0))};
+  if(kind==='stamp')m.stampWho=stampWho;
   if(N?.role==='guest'&&(!N.link||N.down))return notice('接続が戻るまでお待ちください');
   if(drop===undefined)closeDialog();
   if(!N){

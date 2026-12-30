@@ -329,12 +329,12 @@ async function ending(gone){
  const win=g.win.length>0;if(win)g.ps.forEach(p=>{if(g.win.includes(p.name))fetchMovie(p.who)});
  if(table&&!document.hidden){cue('pour');await table.pour(snapshot(),g.ship.map(x=>({points:sum(x.overflow)})));if(gone())return true}
  busy=!win;render(true);if(!table)showFlight();
- if(!N||N.queue.length<2)WWCutins.show(g.ps,g.ship.map(x=>sum(x.overflow)));
+ const cutTime=(!N||N.queue.length<2)&&WWCutins.show(g.ps,g.ship.map(x=>sum(x.overflow)))||0;
  if(win){
   if(table){cue('win');table.cheer(g.ps.map((p,i)=>g.win.includes(p.name)?i:-1).filter(i=>i>=0))}
-  await wait(table?1500:1700);if(!gone()){WWCutins.clear();if(!$('shroud').hidden&&$('dialog').querySelector('.figure-picker,.match-cast,[data-a=matchcast]'))closeDialog();if($('shroud').hidden)victory()}return true
+  await wait(Math.max(cutTime,table?1500:1700));if(!gone()){WWCutins.clear();if(!$('shroud').hidden&&$('dialog').querySelector('.figure-picker,.match-cast,[data-a=matchcast]'))closeDialog();if($('shroud').hidden)victory()}return true
  }
- const scored=g.ps.some(p=>sum(p.bonus));await read(document.hidden||N&&N.queue.length>1?0:table?scored?1900:1100:scored?4200:2600);if(gone())return true;WWCutins.clear();busy=false
+ const scored=g.ps.some(p=>sum(p.bonus));await read(document.hidden||N&&N.queue.length>1?0:Math.max(cutTime,table?scored?1900:1100:scored?4200:2600));if(gone())return true;WWCutins.clear();busy=false
 }
 const pouring=()=>say('鍋を右隣へ','<p>できた素材を鍋に入れて、いっせいに渡します。</p>');
 function nextRound(){pass(g);cue('hands');return phase('force')}
@@ -370,7 +370,7 @@ function reel(ps,real){return new Promise(done=>{
   cue('win');timer=setTimeout(end,quick?3000:6500);setTimeout(()=>{if(!over)s.onclick=end},900)
  };
  s.onclick=null;s.className='c'+tone(ps[0])+(real?' real':'');s.hidden=false;closing=end;
- s.innerHTML=`<div class="screen"></div><div class="credit"><small>WINNER</small><b>${ps.map(p=>p.name).join('・')}<span>${g.series&&WW.finished(g)?'の総合優勝！':'の勝利！'}</span></b></div><div class="knobs">${real?btn('loud',sound?'消音':'音を出す'):''}${btn('skip','とばす　›')}</div>`;
+ s.innerHTML=`<div class="screen"></div><div class="credit"><small>WINNER</small><b>${ps.map(p=>p.name).join('・')}<span>${g?.series&&WW.finished(g)?'の総合優勝！':'の勝利！'}</span></b></div><div class="knobs">${real?btn('loud',sound?'消音':'音を出す'):''}${btn('skip','とばす　›')}</div>`;
  if(!real)return standIn();
  const k=ps[0].who,meta=window.WWCHARA?.[k]||{};
  s.classList.toggle('wide',!!meta.wide);
@@ -812,7 +812,14 @@ function dispatch(key){
   if(cfg.mode)cfg.onlineCast=true;else cfg.cast=true;
   cfg.cuts=true;rememberCast(0,j);closeDialog();redrawSetup();notice(CAST.name(j)+'を選びました');return
  }
- if(a==='trycut')return WWCutins.demo(j,t);
+ if(a==='trycut')return WWCutins.demo(j,t,Number(key.split(':')[3]));
+ if(a==='panelwin'&&!N&&!g&&!closing&&window.WWCHARA[j]?.panel){
+  closeDialog();WWMusic.hold(true);
+  return reel([{who:j,name:CAST.name(j)}],false).finally(()=>{
+   WWMusic.hold(false);
+   if(!g&&!N)WWCutins.demo(j,t,Number(key.split(':')[3]))
+  })
+ }
  if(a==='friendcast'){
   if(!j)WWCutins.clear();
   const dialog=!$('shroud').hidden;

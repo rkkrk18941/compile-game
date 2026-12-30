@@ -9,7 +9,7 @@ const WWCAST=(()=>{
  const name=k=>String(entry(k).name||'').replace(/[<>&"'`]/g,'').slice(0,8);
  // Shuffle each witch and cue independently. Persist the remaining takes across matches.
  const draws=new Map(),version='20261227trio';
- function drawTake(key,count=3){
+ function drawTake(key,count=3,lead=false){
   if(count<=1)return 1;
   const id='playroom.ww.takes.1.'+key;
   let saved=draws.get(id);
@@ -18,7 +18,7 @@ const WWCAST=(()=>{
   const values=Array.from({length:count},(_,i)=>i+1);
   let bag=Array.isArray(rest)&&rest.length&&rest.length<count&&new Set(rest).size===rest.length&&rest.every(v=>v!==last&&values.includes(v))?rest.slice():values;
   const choices=bag.filter(v=>v!==last);
-  const pick=choices[Math.floor(Math.random()*choices.length)];
+  const pick=lead&&!saved?1:choices[Math.floor(Math.random()*choices.length)];
   const state={last:pick,rest:bag.filter(v=>v!==pick)};
   draws.set(id,state);try{localStorage.setItem(id,JSON.stringify(state))}catch{}
   return pick

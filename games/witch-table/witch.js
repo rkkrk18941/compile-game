@@ -185,7 +185,7 @@ function home(){
  <div class="prompt">${cpus?'<b>CPU '+AI.LEVELS[cfg.level]+'</b>　'+LEVEL_NOTE[cfg.level]+'<br>':''}<b>できた素材</b>　${chainNote(cfg.chain)}<br>${cfg.advanced?'魔女は12種から各自2枚引き、1枚を選びます。':'全員が見習い。1度だけ手札を交換できます。'}</div>
  ${btn('start',(x?'新しく始める':'対戦開始')+'　›　'+cfg.h+'人'+(cpus?' ＋ CPU '+cpus+'人':''),x?'full':'primary full')}
  <div class="fine">${cfg.h>1?'同じ端末で交代します。':''}レシピは原作の60枚です。 ${btn('guide','詳細','text')}</div>`}
- </section></div><footer><nav><a href="${pdf}" target="_blank" rel="noopener">公式説明書 PDF ↗</a><a href="https://tabletopia.com/games/whirling-witchcraft" target="_blank" rel="noopener">Tabletopia ↗</a><a href="chara/?v=20261230cut1">魔女の肖像画・ボイス・勝利ムービー ›</a><a href="stardust.html">星屑のまわし鍋 ›</a></nav>Game by Erik Andersson Sundén　·　Illustration by Weberson Santiago<br>© 2021 Alderac Entertainment Group</footer>`);
+ </section></div><footer><nav><a href="${pdf}" target="_blank" rel="noopener">公式説明書 PDF ↗</a><a href="https://tabletopia.com/games/whirling-witchcraft" target="_blank" rel="noopener">Tabletopia ↗</a><a href="chara/?v=20261230chiwin1">魔女の肖像画・ボイス・勝利ムービー ›</a><a href="stardust.html">星屑のまわし鍋 ›</a></nav>Game by Erik Andersson Sundén　·　Illustration by Weberson Santiago<br>© 2021 Alderac Entertainment Group</footer>`);
  wantTable()
 }
 
@@ -388,7 +388,7 @@ function reel(ps,real){return new Promise(done=>{
  v.ontimeupdate=()=>{if(v&&v.currentTime>=(meta.revealAt??(meta.wide?5.8:4.18)))s.classList.add('reveal')};
  v.onended=end;v.onerror=standIn;
  const credit=s.querySelector('.credit');
- credit.querySelector('small').textContent=g.series&&WW.finished(g)?'CHAMPION':'VICTORY';
+ credit.querySelector('small').textContent=g?.series&&WW.finished(g)?'CHAMPION':'VICTORY';
  const sub=document.createElement('em');sub.textContent=[CAST.name(k),meta.spells?.[variant]||meta.spell].filter(Boolean).join('　✦　');credit.append(sub);
  try{v.currentTime=0}catch{}v.muted=!sound;s.querySelector('.screen').append(v);
  if(v.error)return standIn();
@@ -815,7 +815,7 @@ function dispatch(key){
  if(a==='trycut')return WWCutins.demo(j,t,Number(key.split(':')[3]));
  if(a==='panelwin'&&!N&&!g&&!closing&&window.WWCHARA[j]?.panel){
   closeDialog();WWMusic.hold(true);
-  return reel([{who:j,name:CAST.name(j)}],false).finally(()=>{
+  return reel([{who:j,name:CAST.name(j)}],!!CAST.movie(j)).finally(()=>{
    WWMusic.hold(false);
    if(!g&&!N)WWCutins.demo(j,t,Number(key.split(':')[3]))
   })

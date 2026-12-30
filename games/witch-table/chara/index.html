@@ -91,7 +91,7 @@ summary{cursor:pointer;color:#fff3dc;margin:22px 0 14px}
 <video id="clip" playsinline controls preload="none"></video><p id="fault" hidden>再生できませんでした。<a href="#">動画を開く</a></p>
 <div id="selector"><button id="prev">‹　前へ</button><button id="again">再生し直す</button><button id="next">次へ　›</button></div></dialog>
 <h1 id="voices">キャラクターとボイス</h1>
-<p>猫猫の「間に合え！」、ブチャラティの「ウソの味」、ラムの「豚のように」を再生できます。魔女5人は、番号で対戦ボイスと勝利ムービーを選べます。</p>
+<p>猫猫の「間に合え！」、ブチャラティの「ウソの味」、ラムの「豚のように」、ちいかわの「わァ…ァ…」を再生できます。魔女5人は、番号で対戦ボイスと勝利ムービーを選べます。</p>
 <div id="slots"></div>
 <dialog id="zoom" aria-label="肖像画"><form method="dialog"><button aria-label="閉じる">×</button></form><div></div><b></b></dialog>
 <details><summary>画像・動画の登録状況と差し替え方法</summary>
@@ -122,7 +122,7 @@ summary{cursor:pointer;color:#fff3dc;margin:22px 0 14px}
 <button data-copy="ask3">この文をコピー</button>
 <p style="margin:11px 0 0">1人だけ、表情が1枚だけでも入れられます。足りない分は、ふつうの絵か仮の絵で動きます。</p></section>
 </details></main>
-<script src="chara.js?v=20261230cut1"></script>
+<script src="chara.js?v=20261230chiwin1"></script>
 <script src="../cast.js?v=20261230cut1"></script>
 <script>
 'use strict';
@@ -132,6 +132,7 @@ document.getElementById('slots').innerHTML=WWCAST.order.map((k,position)=>{const
  return `<section id="witch-${k+1}" class="c${k%5}"><h2>${position+1}　${WWCAST.name(k)||COLOR[k%5]}<small>${WWCAST.name(k)?COLOR[k%5]:'名前は未定'}</small></h2><div class="four">${WWCAST.MOODS.map(m=>`<div><button class="pic" type="button" aria-label="${WWCAST.name(k)||COLOR[k%5]}の${LABEL[m][0]}を拡大">${WWCAST.tag(k,m)}</button><b>${LABEL[m][0]}</b><span>${LABEL[m][1]||'　'}</span><em class="${(e[m]||e.stand)?'ok':'kari'}" data-file="${e[m]||e.stand||''}">${(e[m]||e.stand)?'入っています':e.normal?'ふつうで代用':'仮'}</em></div>`).join('')}</div>
  ${e.wide||e.panel?'':`<div class="takes" role="group" aria-label="${e.name}のボイス選択"><small>ボイス</small>${['ランダム','1','2','3'].map((label,i)=>`<button data-take="${i}" aria-pressed="${!i}">${label}</button>`).join('')}</div>
  <div class="voices">${['選択','調合','得点','ピンチ'].map((label,j)=>`<button data-voice="${k+1}-${['select','brew','point','panic'][j]}" aria-pressed="false" aria-label="${e.name}の${label}ボイス">${label}</button>`).join('')}</div>`}
+ ${e.panel&&WWCAST.movie(k)?`<div class="film"><button data-reel="${k}"><b>▶　${e.spell}</b>勝利ムービー　›</button></div>`:''}
  ${e.panel?`<div class="film"><a href="../?cutin=${k}">得点カットインを見る　›</a><a href="${e.panel}">勝利イラスト　›</a></div>`:e.spells?`<div class="film tracks">${e.spells.map((title,t)=>`<button data-reel="${k}" data-cut="${t+1}"><b>▶　${title}</b>0${t+1}　›</button>`).join('')}</div>`:`<div class="film">${WWCAST.movie(k)?`<button data-reel="${k}"><b>▶　${e.spell||"勝利ムービー"}</b>勝利ムービー　›</button>`:'<span>勝利ムービー</span><em class="kari">空き（仮の演出）</em>'}</div>`}</section>`}).join('');
 const sample=new Audio();
 let active=null;

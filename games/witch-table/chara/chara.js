@@ -58,3 +58,6 @@ for(const [id,name,file,spell] of [
 ]){
  window.WWCHARA[id]={name,stand:'trio/'+file+'.webp',roundArt:true,lines:{},spell,panel:'trio/panel.webp'};
 }
+Object.assign(window.WWCHARA[20],{
+ wide:true,cover:'trio/chiikawa-win.webp',movie:'trio/chiikawa-win.mp4',revealAt:8.2
+});

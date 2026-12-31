@@ -168,16 +168,45 @@ const WWReact=(()=>{
   return '<div class="party-sticker" style="--dye:'+hue+'">'+(CAST.sticker?.(who,n)||CAST.tag(who,m))+'<i>'+icon+'</i><b>'+(reactions[who]?.[n]||label)+'</b></div>'
  }
  // Browsing stamp sets is local. Only an explicit send spends a use.
- const touches=new WeakMap();
+ // A room update can replace all the player objects. Track the draw bag by
+ // seat and match, keeping duplicate characters independent.
+ const touches=new Map();
  let stampWho=null;
  function reactToTap(i){
   const p=g.ps[i];
   if(!p||!casting())return;
-  const previous=touches.get(p)||mood(i);
-  const next=previous==='happy'?'panic':'happy';
-  touches.set(p,next);
-  table?.tapDoll(i,next);
+  const who=p.who,pose=portraitPose(who),base=mood(i);
+  const key=[g.party.id,p.id??i,who,pose].join(':');
+  let bag=touches.get(i);
+  if(!bag||bag.key!==key){
+   bag={key,seen:new Set(),last:null,seq:0};touches.set(i,bag)
+  }
+  const moods=CAST.tapMoods(who,pose);
+  const available=moods.filter(m=>m!==base&&m!==bag.last&&!bag.seen.has(m));
+  if(!available.length){
+   bag.seen.clear();
+   available.push(...moods.filter(m=>m!==base&&m!==bag.last))
+  }
+  // Start with a newly unlocked expression when one is available.
+  const bonus=available.filter(m=>who===23?['wink','shy','excited','pout'].includes(m):!CAST.MOODS.includes(m));
+  const pool=!bag.last&&bonus.length?bonus:available;
+  const next=pool[Math.floor(Math.random()*pool.length)];
+  if(!next)return;
+  bag.seen.add(next);bag.last=next;
+  const seq=++bag.seq;
   cue('tok');
+  const show=m=>{
+   if(!m||touches.get(i)!==bag||seq!==bag.seq||!g?.ps[i]||g.mask||!casting()||
+    [g.party?.id,g.ps[i].id??i,g.ps[i].who,portraitPose(who)].join(':')!==key)return;
+   table?.tapDoll(i,m);
+   tapImages(i,who,m)
+  };
+  // Don't start the on-screen timer until the image is actually ready.
+  if(CAST.ready(who,next))show(next);
+  else CAST.load(who,next).then(r=>show(r?next:CAST.MOODS.find(m=>m!==base&&CAST.ready(who,m))))
+ }
+ function tapImages(i,who,next){
+  if(!next)return;
   // The flat board and the small face on each neighbour's card are DOM images.
   // Temporarily replace only this seat's image, even for a shared character.
   const nodes=document.querySelectorAll('[data-board-seat="'+i+'"] .flat-piece img.face,.chip[data-a="look:'+i+'"] img.face,[data-face-seat="'+i+'"] img.face');
@@ -185,7 +214,7 @@ const WWReact=(()=>{
    const original=face.beforeTap||face;
    const pose=face.hasAttribute('data-long')?1:face.hasAttribute('data-near')?2:0;
    const temp=document.createElement('template');
-   temp.innerHTML=CAST.preview(p.who,next,pose);
+   temp.innerHTML=CAST.preview(who,next,pose);
    const alt=temp.content.firstElementChild;
    alt.beforeTap=original;
    face.replaceWith(alt);

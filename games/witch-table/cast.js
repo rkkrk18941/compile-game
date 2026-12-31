@@ -105,6 +105,38 @@ const WWCAST=(()=>{
  function atlas(file,x,y,rows){
   return '<span class="stamp-tile"><span style="background-image:url('+asset(file)+');background-size:400% '+rows*100+'%;background-position:'+x*100/3+'% '+y*100/(rows-1)+'%"></span></span>'
  }
+ // Extra expressions are cosmetic. Keep the four game-state moods separate
+ // so rules, speech and saved games never see the transient tap choices.
+ const comic=['surprise','angry','love','bow'],bust=['sad','angry','grateful','flustered'];
+ const specials=['wink','shy','excited','pout'];
+ function tapMoods(k,pose=0){
+  if(entry(k).roundArt)return MOODS.concat(comic,k===23?specials:[]);
+  if(k<5||detail[k]&&pose!==1)return MOODS.concat(bust);
+  return MOODS
+ }
+ function tapSource(k,m){
+  if(k===23&&specials.includes(m))return ['shisa-taps',specials.indexOf(m),2,2];
+  if(comic.includes(m)&&entry(k).roundArt)return ['trio',[20,21,23].indexOf(k)*4+comic.indexOf(m),4,3];
+  if(bust.includes(m)){
+   if(detail[k])return [detail[k],[2,3,4,5][bust.indexOf(m)],4,2];
+   if(k<5)return [k<3?'witches':'duo',(k%3)*4+bust.indexOf(m),4,k<3?3:2]
+  }
+ }
+ async function tapArt(k,src){
+  const [file,n,cols,rows]=src,i=await sheet(asset(file));
+  const tile={x:(n%cols)/cols,y:Math.floor(n/cols)/rows,w:1/cols,h:1/rows};
+  if(entry(k).roundArt){
+   // Crops stay inside a single cell, including surrounding reaction marks.
+   const crop=(x,y,w)=>draw(i,{x:tile.x+x/cols,y:tile.y+y/rows,w:w/cols,h:w/rows});
+   if(file==='shisa-taps')return [crop(.06,.01,.88),draw(i,tile),crop(.144,.048,.712)]
+   return [crop(.027,.01,.946),draw(i,tile),crop(.097,.018,.806)]
+  }
+  if(detail[k]){
+   const rect=portraitTile(n);
+   return [draw(i,rect),null,draw(i,{...rect,x:rect.x+.021,w:.208,h:.416})]
+  }
+  return [draw(i,tile)]
+ }
  async function poses(k,m){
   const n=Math.max(0,MOODS.indexOf(m));
   if(detail[k])try{return await portraits(k,n)}catch(e){console.warn(e.message)}
@@ -130,7 +162,9 @@ const WWCAST=(()=>{
   const id=k+':'+m;
   if(!wait.has(id))wait.set(id,(async()=>{
    let canvas,full,close;
-   if(entry(k).stand)try{[canvas,full,close]=await poses(k,m)}catch(e){console.warn(e.message)}
+   const src=tapSource(k,m);
+   if(src)[canvas,full,close]=await tapArt(k,src);
+   else if(entry(k).stand)try{[canvas,full,close]=await poses(k,m)}catch(e){console.warn(e.message)}
    if(!canvas){
    let i=null,f={x:0,y:0,w:1,h:1};const u=own(k,m);if(u)try{[i,f]=await Promise.all([img(u),frame(k)])}catch(e){console.warn(String(e.message||e))}
    if(!i){i=await img(stand(k,m));f={x:0,y:0,w:1,h:1}}
@@ -160,8 +194,8 @@ const WWCAST=(()=>{
   const source=(pose===2?r.close:pose?r.full:null)||r.canvas;
   const key=source===r.close?'detail':source===r.full?'standing':'piece';
   if(!r[key]){
-   const c=document.createElement('canvas'),x=c.getContext('2d'),SIZE=source.width,edge=Math.round(SIZE*(r.full?.009:.014));
-   c.pose=entry(k).roundArt?('round'+pose):r.full?(pose===2?'close':pose?'full':'bust'):'';
+   const c=document.createElement('canvas'),x=c.getContext('2d'),SIZE=source.width,edge=Math.round(SIZE*(entry(k).stand?.009:.014));
+   c.pose=entry(k).roundArt?('round'+pose):entry(k).stand?(pose===2?'close':pose?'full':'bust'):'';
    c.width=c.height=SIZE;x.imageSmoothingQuality='high';
    const stamp=(dx,dy)=>x.drawImage(source,edge+dx,edge+dy,SIZE-2*edge,SIZE-2*edge);
    for(let n=0;n<12;n++){const a=n*Math.PI/6;stamp((edge-1)*Math.cos(a),(edge-1)*Math.sin(a))}
@@ -170,9 +204,17 @@ const WWCAST=(()=>{
   }
   return r[key]
  };
- const all=ks=>Promise.all(ks.flatMap(k=>MOODS.map(m=>load(k,m))));
+ const all=ks=>{
+  const loading=Promise.all(ks.flatMap(k=>MOODS.map(m=>load(k,m))));
+  // Pre-fetch shared artwork after the normal game art without blocking play.
+  loading.then(()=>{
+   const files=new Set(ks.flatMap(k=>tapMoods(k).map(m=>tapSource(k,m)?.[0])));
+   for(const f of files)if(f)sheet(asset(f)).catch(()=>{})
+  });
+  return loading
+ };
  // Display order is independent of saved seat and ranking IDs.
  const order=Array.from({length:Math.max(5,list.length)},(_,k)=>k).filter(k=>k<5||list[k]).sort((a,b)=>(list[a]?.displayOrder??a)-(list[b]?.displayOrder??b));
  const count=order.length;
- return {MOODS,order,count,name,movie,nextMovie,speech,voice,drawTake,own,load,tag,preview,sticker,canvas,all,listen:f=>ears.add(f)}
+ return {MOODS,tapMoods,ready:(k,m)=>ready.has(k+':'+m),order,count,name,movie,nextMovie,speech,voice,drawTake,own,load,tag,preview,sticker,canvas,all,listen:f=>ears.add(f)}
 })();

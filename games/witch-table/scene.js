@@ -425,8 +425,18 @@ function dollAt(q,counts){
  if(!DOLL)return {x:p.x,z:p.z-(1.5+STRIP/2)*p.s,h:.01,tag:(r?3.3:2.9)*p.s,tx:0,tz:0};
  const e=edge(r);return {x:p.x+e*(BW/2-dollWidth(r)/2+.03)*p.s,z:p.z-1.66*p.s,h:DOLL*1.02*p.s,tag:2.5*p.s,tx:0,tz:.06*p.s}
 }
+function dollEffects(d){
+ const m=d.tapMood||d.mood;
+ // A temporary face replaces the play-state icon for the same duration.
+ const t=DOLL&&(m==='excited'||m==='grateful'||m==='wink'?FX.happy:FX[m]);
+ for(const f of d.fx){
+  f.visible=!!t;
+  if(t&&f.material.map!==t){f.material.map=t;f.material.needsUpdate=true}
+ }
+}
 function dress(d){ // the picture for its mood, once the page has it
- if(!DOLL){d.body.visible=false;d.portrait=false;d.plate.userData.tap.type='name';return}
+ if(!DOLL){dollEffects(d);d.body.visible=false;d.portrait=false;d.plate.userData.tap.type='name';return}
+ dollEffects(d);
  const mood=d.tapMood||d.mood;
  const c=opt.face&&opt.face(d.who,mood);if(!c)return;
  const k=d.who+mood+(c.pose||'');d.full=c.pose==='full';d.portrait=!!c.pose||!!opt.guest?.(d.who);d.plate.userData.tap.type=d.portrait?'figure':'name';d.body.userData.tap={type:d.portrait?'figure':'name',seat:d.plate.userData.tap.seat,half:d.full?.2:c.pose==='bust'?.37:.47};let t=dolls.get(k);if(!t){t=tex(c);dolls.set(k,t)}if(d.body.material.map!==t){d.body.material.map=t;d.body.material.needsUpdate=true}d.body.visible=true
@@ -436,7 +446,7 @@ function tapDoll(i,mood){
  const d=seats[i]?.doll;
  if(!d||!DOLL)return;
  clearTimeout(d.tapTimer);
- d.tapMood=mood;dress(d);
+ d.tapMood=mood;d.tapAge=0;dress(d);
  if(!calm)d.pop=1;
  wake();
  d.tapTimer=setTimeout(()=>{
@@ -455,7 +465,7 @@ function setDolls(s,still){
  const c=s.seats.map(p=>p.cards.length);
  for(const q of seats){
   const d=q.doll,x=s.seats[q.i],r=rel(q.i),far=r>1&&r<n-1,to=dollAt(q,c),text=(x.short||x.name)+(far&&spread!==q.i?' ✧'+x.circle.reduce((a,b)=>a+b,0):'')+(x.ok?' ✓':'');
-  if(d.who!==x.who||d.mood!==x.mood){if(d.mood&&!still)d.pop=1;if(d.who!==x.who){clearTimeout(d.tapTimer);d.tapMood=null;d.body.visible=false}d.who=x.who;d.mood=x.mood||'normal';dress(d);d.fx.forEach(f=>{const t=DOLL?FX[d.mood]:null;f.visible=!!t;if(t&&f.material.map!==t){f.material.map=t;f.material.needsUpdate=true}})}
+  if(d.who!==x.who||d.mood!==x.mood){if(d.mood&&!still)d.pop=1;if(d.who!==x.who){clearTimeout(d.tapTimer);d.tapMood=null;d.body.visible=false}d.who=x.who;d.mood=x.mood||'normal';dress(d)}
   if(d.text!==text){d.text=text;const m=d.plate.material;if(m.map)m.map.dispose();m.map=tex(word(text,{pill:SEAT[q.tone%5][1]+'f0',edge:SEAT[q.tone%5][2],size:74,max:far?380:292}));m.needsUpdate=true}
   d.to=to;if(still||!d.at||calm||opt.still===true)d.at={...to}
  }
@@ -465,9 +475,17 @@ function moveDolls(t,dt){
  for(const q of seats){
   const d=q.doll,a=d.at;if(!a)continue;for(const v in a)a[v]=lerp(a[v],d.to[v],calm||opt.still===true?1:k);
   d.g.position.set(a.x,0,a.z);d.plate.position.set(a.tx,.05,a.tz);d.plate.scale.set(a.tag/4,a.tag/4,1);
-  const w=calm?0:t+d.ph,m=d.mood;let y=0,x=0,turn=0,sy=1;
+  const w=calm?0:t+d.ph,m=d.tapMood||d.mood;let y=0,x=0,turn=0,sy=1;
   if(m==='panic'){x=.018*Math.sin(w*37);turn=.05*Math.sin(w*19);sy=1+.03*Math.sin(w*15)}else if(m==='sleepy'){turn=.075*Math.sin(w*.95);sy=.975+.025*Math.sin(w*1.4)}
   else if(m==='happy'){y=.13*Math.abs(Math.sin(w*4.6));turn=.05*Math.sin(w*4.6)}else{turn=.018*Math.sin(w*1.3);sy=1+.014*Math.sin(w*2.1)}
+  if(d.tapMood&&!calm){
+   d.tapAge+=dt;
+   const u=Math.min(1,d.tapAge/.82),s=Math.sin(Math.PI*u);
+   if(m==='surprise'||m==='excited')y=.19*Math.sin(Math.PI*Math.min(1,u*1.7));
+   if(m==='bow'||m==='grateful'||m==='sad'){turn=-.10*s;sy=1-.06*s}
+   if(m==='wink'||m==='shy'||m==='love')turn=.12*s;
+   if(m==='angry'||m==='pout'||m==='flustered')turn=.065*Math.sin(5*Math.PI*u)*s
+  }
   if(d.pop>0){d.pop=Math.max(0,d.pop-dt*2.4);sy*=1+.22*Math.sin(d.pop*9)*d.pop}
   // Grow around the feet. Distant seats share a narrow strip with the turn summary.
   const scale=d.portrait?(rel(q.i)===0?guestScale():Math.min(guestScale(),1.12)):1, height=scale*a.h;

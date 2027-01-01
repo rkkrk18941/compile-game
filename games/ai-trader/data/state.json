@@ -642,6 +642,15 @@
    "sells": 0,
    "orders": 0,
    "search": false
+  },
+  {
+   "at": "2027-01-02T01:47:21+09:00",
+   "through": "2026-12-30",
+   "days": [],
+   "buys": 0,
+   "sells": 0,
+   "orders": 0,
+   "search": true
   }
  ]
 }

@@ -34,11 +34,18 @@ window.WWCHARA[9]={
 
 const brunoPath='encore/bruno';
 window.WWCHARA[12]={
- name:'ブチャラティ',wide:true,lines:{},spell:'ウソの味',
+ name:'ブチャラティ',wide:true,lines:{},spell:'アリーヴェデルチ！',revealAt:2.1,
  normal:brunoPath+'-normal.webp',panic:brunoPath+'-panic.webp',
  sleepy:brunoPath+'-sleepy.webp',happy:brunoPath+'-happy.webp',
  stand:brunoPath+'-stand.webp?v=20261228zip',
- cover:brunoPath+'.webp?v=20261228zip',movie:brunoPath+'.mp4?v=20261228zip'
+ cover:brunoPath+'-arrivederci.webp',movie:brunoPath+'-arrivederci.mp4'
+};
+
+window.WWCHARA[24]={
+ name:'エミリア',wide:true,lines:{},displayOrder:12.5,stand:'detail/emilia-long.webp',
+ spell:'エミネム vs エミリア',spells:['エミネム vs エミリア 前半','エミネム vs エミリア 後半'],
+ cover:'encore/emilia-1.webp',covers:['encore/emilia-1.webp','encore/emilia-2.webp'],
+ movies:['encore/emilia-1.mp4','encore/emilia-2.mp4'],leadFirst:true,revealAt:8.6
 };
 
 const ramPath='encore/ram',outfitRev='?v=20261228outfit';

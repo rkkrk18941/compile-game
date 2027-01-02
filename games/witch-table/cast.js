@@ -28,7 +28,7 @@ const WWCAST=(()=>{
  function clips(k){return Array.isArray(entry(k).movies)?entry(k).movies.filter(Boolean).slice(0,5):[]}
  function nextMovie(k){
   const size=clips(k).length||((entry(k).movie||'').split('?')[0]===(k+1)+'-win.mp4'?3:1);
-  return movie(k,drawTake((k+1)+'-win-'+size,size))
+  return movie(k,drawTake((k+1)+'-win-'+size,size,!!entry(k).leadFirst))
  }
  function speech(k,cue){
   const pack=entry(k).lines;
@@ -64,7 +64,7 @@ const WWCAST=(()=>{
  }
  /* -> {canvas, url}. A missing file falls back to the stand-in, so a typing error in the table never leaves an empty seat. */
  // Each guest sheet holds four transparent, foot-aligned poses in mood order.
- const sheets=new Map(),detail={6:'ram',9:'mao'},expressions=[6,1,7,0];
+ const sheets=new Map(),detail={6:'ram',9:'mao',24:'emilia'},expressions=[6,1,7,0];
  const asset=file=>new URL('detail/'+file+'.webp',here).href;
  function sheet(file){
   if(!sheets.has(file))sheets.set(file,img(file));
